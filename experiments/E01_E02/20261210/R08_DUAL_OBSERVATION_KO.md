@@ -1,0 +1,12 @@
+# R08 — 제출 시점과 타이머 취득 시점의 비교 실험 (2026-12-10 KST)
+[English](R08_DUAL_OBSERVATION.md) | 한국어 | [R07-A](R07_A_STALE_OFFSET_KO.md)
+
+## 목적과 근거
+절대상수 Bit-perfect 100%, 디지털 불연속 0, 취득 공급 지터 최소화. R07-A에서 49 frames의 불일치 186/186가 -98 frames. 설계자가 제공한 Astra 검토는 이벤트 구동 2패킷 모드, 유효 제출/버퍼 수명/DRM/EOS/pre-roll/동기화 계약을 유지하는 조건에서 제출 콜백 즉시 취득과 재생 완료 관리의 분리가 가능하다고 제안한다. 공식 [SetRenderPacket](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/acxstreams/nc-acxstreams-evt_acx_stream_set_render_packet), [Streaming](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/acx-streaming), [NotifyPacketComplete](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/acxstreams/nf-acxstreams-acxrtstreamnotifypacketcomplete) 및 고정 [StreamEngine.cpp](https://github.com/microsoft/Windows-driver-samples/blob/bc620750290b6bd463a8168ade5e54255ab9cac7/audio/Acx/Samples/Common/StreamEngine.cpp)와 대조했다(2026-12-10). 제출 콜백 도착 지터와 후단 소비자 기상 지터까지 자동 해소된다고 가정하지 않는다. 공개 24~48 frames 장시간 무결성 사례는 Astra 검토에서 미발견이며 존재하지 않는다는 증명은 아니다.
+
+## 최소 원인 분리 실험
+E02만 48kHz/PCM16/stereo/exclusive event-driven, 49 frames/1.020833 ms, 10초 1회. 기존 R06 tuned 송신 루프, seed 및 1ms 패킷 제약 재사용. 기존 재생 타이머, 완료 통지, 반환 상태, SaveData 및 기존 ETW ID1 그대로 유지. 추가 ETW ID2는 실제 제출 packet ID, PacketCount, current before/after, status, flags, QPC, 허용된 196바이트 PCM 임시 사본 및 timer ID1 대응 번호/누적 glitch adjustment를 기록한다. 기존 SaveData 보호 조건 유지. 거부된 제출은 메타데이터만 기록; 원본의 첫 packet 0 거부 가능성도 숨기지 않는다. 사본은 진단용 스택 메모리이며 제품 소비자 큐가 아니다. 복사 중 current 변경 시 유효 사본으로 인정하지 않는다. 새 잠금·버퍼 수명 보장은 도입하지 않았으므로 제품 안전성 입증 아님. 타이머에서 읽은 PCM과 제출본을 동일 packet ID로 비교하고, 타이머 불일치가 제출본 정확/불일치/거부/미확인 중 어느 것과 대응하는지 집계한다. ETW 추가 부담은 교란 요인이다. 지터·간격·공급 공백과 사용자 제출→콜백 QPC를 보고하며 콜백 QPC는 사본 전달 완료 시간이 아니다.
+
+## 수행 및 판정
+Run_E02_DualObservation.ps1, SHA-256 b23af70983b096ff65fc9f6d92c691aba6f4c68b6501a92d18ab5224c30b6cce. 스크립트는 기존 로컬 Microsoft SHA의 E02 5개 파일에 일시 패치, Release x64 증분 빌드 및 기존 테스트 인증서 서명, 시험기 빌드 후 임시 E02 설치, 10초 1회 실험 후 finally에서 이전 E02 1ms 패키지 재설치 시도. 소스 복원, patch/ETL/dual CSV/빌드 로그/패키지 해시 보존. 시스템 설정 변경, E01 빌드, 추가 프레임 탐색 없음. 정상 종료가 아닌 시스템 장애에서는 finally 복구 보장 불가. 이전 67 frames PASS 유지.
+유효 관측과 제품 PASS를 구분한다. 양 경로 존재, 실제 PacketCount=2, ETW/sequence/연결 결함 0 여부 확인. 거부/누락/중복/틀린 PCM은 실패로 기록하고 제외하여 성공을 주장하지 않는다. 원인 분리 결과를 본 뒤에만 제품 경로 설계 및 10초×3/60초 검증. 지터 합격 수치 미확정, 실제 출력 무팝 및 DAC 클럭 지터 미검증. 48/24 frames는 후속 도전이며 이번 실험 대상 아님. 현재 스크립트 작성 및 정적 검토만 완료, Windows 컴파일·설치·실측 미실행. 스크립트 원본은 채팅 제공 파일이며 이 커밋에는 계획과 해시만 등록.
