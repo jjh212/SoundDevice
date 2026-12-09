@@ -28,6 +28,7 @@
 | R15-C | [plan](R15C_RESTORE_REFERENCE_KO.md), [result](R15C_RESULT_KO.md), [console](R15C_console.txt), [hashes](R15C_file_hashes.csv), [property hex](R15C_property_backup_hex.txt) | original package and property deletion PASS, minimum still 1.0204ms HOLD, 1ms package and property restored | 16 original local files outstanding |
 | R16 | [plan](R16_R17_CONTRACT_REFERENCE_KO.md), [result](R16_RESULT_KO.md), [contract](R16_contract.csv), [hashes](R16_file_hashes.csv) | FAIL: reported 1.0204ms and actual 67/96 open after original package and property deletion; 1ms files/property restored; zero PCM trials | 17 original local files outstanding |
 | R19 | [plan](R19_DESCENT_80_KO.md), [result](R19_RESULT_KO.md), [results](R19_results.csv), [clock](R19_clock.csv), [console](R19_console.txt), [hashes](R19_file_hashes.csv), [comparison](E02_FRAME_COMPARISON.csv) | 80 frames PCM/temporary clock 4/4 PASS; jitter P99 increased | 23 original files outstanding |
+| R20 | [plan](R20_DESCENT_72_KO.md), [result](R20_RESULT_KO.md), [results](R20_results.csv), [clock](R20_clock.csv), [console](R20_console.txt), [hashes](R20_file_hashes.csv), [comparison](E02_FRAME_COMPARISON.csv) | 72 frames PCM/temporary clock 4/4 PASS; P99 jitter 0.5522ms | 23 original files outstanding |
 
 
 ## 원본 스크립트

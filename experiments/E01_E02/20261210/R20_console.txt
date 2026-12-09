@@ -1,0 +1,20 @@
+Designer console excerpt (personal paths omitted; CSVs transcribed separately).
+RESULT_FOLDER=PCM_R20_72_20261210-062925
+DRIVER_FILE_IDENTITY=FILE_HASH_MATCH PACKAGE_SHA256=E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C INSTALLED_FILE_SHA256=E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C
+DESIGNER_REPORTED_POWER_MODE=Optimal (not high performance)
+ACTIVE_SCHEME_QUERY_EXIT=0
+전원 구성표 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (균형 조정)
+Visual Studio 2026 Developer Command Prompt v18.10.3
+SdLabTest.cpp
+R20_REPORTED_MIN_PERIOD_100NS=10204 DEFAULT_100NS=100000
+R20 E02 frames=72 trial=1/4 seconds=10
+E02 probe requested_100ns=15000 status=PASS expected=480000 matched=480000 native_min_frames=72 initial_ms=2.0222 T01_min_ms=1.9 recurring_p50_ms=1.5429 max_gap_ms=2.3582 jitter_p99_ms=0.5483 T01_p99_ms=3.4456 gaps_over_2_periods=0 trace_lost=0 reason=
+R20 E02 frames=72 trial=2/4 seconds=10
+E02 probe requested_100ns=15000 status=PASS expected=480000 matched=480000 native_min_frames=72 initial_ms=1.9984 T01_min_ms=1.7214 recurring_p50_ms=1.543 max_gap_ms=2.4583 jitter_p99_ms=0.5562 T01_p99_ms=3.4581 gaps_over_2_periods=0 trace_lost=0 reason=
+R20 E02 frames=72 trial=3/4 seconds=10
+E02 probe requested_100ns=15000 status=PASS expected=480000 matched=480000 native_min_frames=72 initial_ms=1.9727 T01_min_ms=1.5917 recurring_p50_ms=1.5425 max_gap_ms=2.4041 jitter_p99_ms=0.5531 T01_p99_ms=3.4814 gaps_over_2_periods=0 trace_lost=0 reason=
+R20 E02 frames=72 trial=4/4 seconds=60
+E02 final requested_100ns=15000 status=PASS expected=2880000 matched=2880000 native_min_frames=72 initial_ms=1.974 T01_min_ms=1.8986 recurring_p50_ms=1.5606 max_gap_ms=2.4853 jitter_p99_ms=0.5522 T01_p99_ms=3.4749 gaps_over_2_periods=0 trace_lost=0 reason=
+R20_FRAME_SCREEN_PASS=72
+R20_SCREENED_FRAMES=72 STOPPED_ON_NONPASS=0 NOT_PRODUCT_APPROVAL
+TEST_EXIT=0
