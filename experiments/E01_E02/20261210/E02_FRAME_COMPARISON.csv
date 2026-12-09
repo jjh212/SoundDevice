@@ -1,0 +1,5 @@
+run,contract,frames,seconds,nominal_ms,pcm_matched,pcm_expected,jitter_p95_ms,jitter_p99_ms,jitter_max_ms,T01_min_ms,T01_p50_ms,T01_p99_ms,T01_max_ms,source
+R01-A,original_3ms,144,180,3,8640000,8640000,0.4322,0.5417,1.1090,3.2243,5.9408,6.4603,7.0633,R01A_reference.csv+3ms_results.csv
+R13,modified_1ms,96,60,2,2880000,2880000,0.3994,0.4884,1.1326,2.1641,3.9503,4.4548,4.9966,R13_results.csv
+R14,modified_1ms,88,60,1.833333,2880000,2880000,0.380567,0.533667,0.986233,2.2425,3.6123,4.1278,4.8162,R14_results.csv
+R19,modified_1ms,80,60,1.666667,2880000,2880000,0.421133,0.647167,1.119567,2.0190,3.2719,3.9057,4.4174,R19_results.csv
