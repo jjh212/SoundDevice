@@ -1,0 +1,8 @@
+# R15 — E02 원래 3ms 계약의 지터·디지털 팝 기준 측정 (2026-12-10 KST)
+[English](R15_3MS_REFERENCE.md) | 한국어 | [R14 결과](R14_RESULT_KO.md)
+
+설계자 결정: 프레임 하향 탐색 보류. R04에서 최소 주기 제약을 1ms로 낮추기 이전의 E02 원래 3ms 계측 패키지(E01_E02_Acquisition_20261210-032631/E02)를 기준으로 144 frames/48kHz에서 공급 지터와 팝 관련 PCM 불연속을 측정한다. 1ms 패키지에서 단순히 144를 요청하는 시험과 구분한다. 현 Balanced 전원 계획 및 최적 모드 유지, 기본 D2R 변경 없음, E01 미변경. [전원 조건](POWER_MODE_CONDITION_KO.md).
+
+기존 R14 시험기 기반 P0→P1, 48kHz PCM16 stereo exclusive event-driven. 기존 시퀀스 신호 10초×3+60초, 모두 통과하면 추가 60초 평활 톤(997Hz L, 1301Hz R, 최대 진폭 16384 LSB, 10ms raised-cosine 페이드; 처음 144 frames 동기 프리앰블) 시험. 총 최대 명목 150초, 컴파일/ETL 처리/패키지 교체/복구/해시 별도. 최초 비통과 중단. 톤 생성은 송신 전 사전 계산. PCM 100%, 기존 임시 클럭 스크린 유지. 공급 간격 min/mean/P50/P95/P99/max, SD, 절대 지터 P95/P99/max, 실효 rate, 드리프트, T01 기록. 톤 전체 PCM 비교(프리앰블 포함), 프리앰블 이후 원본 대비 채널별 잔차, 잔차 비영점 프레임/연속 구간/시간차 프레임, 최대 잔차 및 최대 잔차 차분(LSB/FS) 측정. 불연속 후보 0, 완전한 계측 필요. 잔차 비영점/차분은 디지털 오류 지표이지 청감 팝 판정이 아니다. 아날로그 출력/물리 DAC 클럭 및 실제 가청 팝은 미측정; 무변형 전달 P1→P2 미검증. 숫자 지터 합격 기준은 실측 후 설계자 확정; 기준 단일 측정이 보편적 한계라는 주장 금지.
+
+[실행 스크립트](scripts/Run_E02_R15_3ms_Reference.ps1). 기존 두 서명 패키지 사용, 드라이버 재빌드/서명/보안·부팅 설정 변경 없음. E02 ROOT MEDIA 0002/ROOT AudioCodec 유일성, 기존 1ms SHA-256, Balanced 및 원래 3ms 패키지 파일 존재 확인. DevCon으로 E02 원래 3ms 패키지를 일시 적용, 파일 SHA-256 및 GetDevicePeriod 30000(100ns, ±1) 확인, 144 실제 할당 요구. 시험 종료/오류 시 finally에서 기존 1ms 패키지 복구 및 파일 해시 확인, 포인터 변경 없음. 시스템 장애/재부팅/복구 실패 시 자동 복구 보장 불가; 복구 실패 시 추가 시험 중단. 기존 1ms 원본 보존. 파일 해시는 실행 중 메모리 이미지 증명 아님. DevCon 대상/패키지 존재·실제 Windows 컴파일/실행 및 복구는 아직 미검증. Raw ETL, event/submission CSV, Results/Clock/PopResidual/PackageSwitch/PackageHashes CSV 및 로그/생성 소스/해시 보존. 공개 적합성 검토 후 원자료 등록. R11~R14 원자료 미등록 계속 추적.
