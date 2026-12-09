@@ -29,6 +29,8 @@ Preserve all successes, failures, holds and unsuccessful attempts. Separate indi
 | R16 | [plan](R16_R17_CONTRACT_REFERENCE.md), [result](R16_RESULT.md), [contract](R16_contract.csv), [hashes](R16_file_hashes.csv) | FAIL: reported 1.0204ms and actual 67/96 open after original package and property deletion; 1ms files/property restored; zero PCM trials | 17 original local files outstanding |
 | R19 | [plan](R19_DESCENT_80.md), [result](R19_RESULT.md), [results](R19_results.csv), [clock](R19_clock.csv), [console](R19_console.txt), [hashes](R19_file_hashes.csv), [comparison](E02_FRAME_COMPARISON.csv) | 80 frames PCM/temporary clock 4/4 PASS; jitter P99 increased | 23 original files outstanding |
 | R20 | [plan](R20_DESCENT_72.md), [result](R20_RESULT.md), [results](R20_results.csv), [clock](R20_clock.csv), [console](R20_console.txt), [hashes](R20_file_hashes.csv), [comparison](E02_FRAME_COMPARISON.csv) | 72 frames PCM/temporary clock 4/4 PASS; P99 jitter 0.5522ms | 23 original files outstanding |
+| R21 | [plan](R21_DESCENT_64.md), [result](R21_RESULT.md), [results](R21_results.csv), [clock](R21_clock.csv), [console](R21_console.txt), [hashes](R21_file_hashes.csv), [comparison](E02_FRAME_COMPARISON.csv) | FAIL on third 10s trial; 64 wrong-position frames; min interval 2.6us; 60s not run | 20 original files outstanding |
+| Day close | [handover](DAY_CLOSE_R21.md) | designer stop at R21; preserve 72-frame provisional candidate | no new tests authorized |
 
 
 ## Original scripts

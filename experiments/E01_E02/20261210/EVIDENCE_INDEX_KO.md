@@ -29,6 +29,8 @@
 | R16 | [plan](R16_R17_CONTRACT_REFERENCE_KO.md), [result](R16_RESULT_KO.md), [contract](R16_contract.csv), [hashes](R16_file_hashes.csv) | FAIL: reported 1.0204ms and actual 67/96 open after original package and property deletion; 1ms files/property restored; zero PCM trials | 17 original local files outstanding |
 | R19 | [plan](R19_DESCENT_80_KO.md), [result](R19_RESULT_KO.md), [results](R19_results.csv), [clock](R19_clock.csv), [console](R19_console.txt), [hashes](R19_file_hashes.csv), [comparison](E02_FRAME_COMPARISON.csv) | 80 frames PCM/temporary clock 4/4 PASS; jitter P99 increased | 23 original files outstanding |
 | R20 | [plan](R20_DESCENT_72_KO.md), [result](R20_RESULT_KO.md), [results](R20_results.csv), [clock](R20_clock.csv), [console](R20_console.txt), [hashes](R20_file_hashes.csv), [comparison](E02_FRAME_COMPARISON.csv) | 72 frames PCM/temporary clock 4/4 PASS; P99 jitter 0.5522ms | 23 original files outstanding |
+| R21 | [plan](R21_DESCENT_64_KO.md), [result](R21_RESULT_KO.md), [results](R21_results.csv), [clock](R21_clock.csv), [console](R21_console.txt), [hashes](R21_file_hashes.csv), [comparison](E02_FRAME_COMPARISON.csv) | FAIL on third 10s trial; 64 wrong-position frames; min interval 2.6us; 60s not run | 20 original files outstanding |
+| Day close | [handover](DAY_CLOSE_R21_KO.md) | designer stop at R21; preserve 72-frame provisional candidate | no new tests authorized |
 
 
 ## 원본 스크립트

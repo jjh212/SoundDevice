@@ -1,0 +1,17 @@
+Designer console excerpt (personal paths omitted; CSVs transcribed separately).
+RESULT_FOLDER=PCM_R21_64_20261210-063440
+DRIVER_FILE_IDENTITY=FILE_HASH_MATCH PACKAGE_SHA256=E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C INSTALLED_FILE_SHA256=E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C
+DESIGNER_REPORTED_POWER_MODE=Optimal (not high performance)
+ACTIVE_SCHEME_QUERY_EXIT=0
+전원 구성표 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (균형 조정)
+Visual Studio 2026 Developer Command Prompt v18.10.3
+SdLabTest.cpp
+R21_REPORTED_MIN_PERIOD_100NS=10204 DEFAULT_100NS=100000
+R21 E02 frames=64 trial=1/4 seconds=10
+E02 probe requested_100ns=13333 status=PASS expected=480000 matched=480000 native_min_frames=64 initial_ms=1.5931 T01_min_ms=1.5931 recurring_p50_ms=1.5101 max_gap_ms=2.3807 jitter_p99_ms=0.613367 T01_p99_ms=3.0985 gaps_over_2_periods=0 trace_lost=0 reason=
+R21 E02 frames=64 trial=2/4 seconds=10
+E02 probe requested_100ns=13333 status=PASS expected=480000 matched=480000 native_min_frames=64 initial_ms=1.6421 T01_min_ms=1.6421 recurring_p50_ms=1.3965 max_gap_ms=2.3911 jitter_p99_ms=0.649067 T01_p99_ms=3.1836 gaps_over_2_periods=0 trace_lost=0 reason=
+R21 E02 frames=64 trial=3/4 seconds=10
+E02 probe requested_100ns=13333 status=HOLD_OR_FAIL expected=480000 matched=479936 native_min_frames=64 initial_ms=2.0205 T01_min_ms=1.4902 recurring_p50_ms=1.3558 max_gap_ms=2.4449 jitter_p99_ms=0.661667 T01_p99_ms=3.2108 gaps_over_2_periods=0 trace_lost=0 reason=exactness/trace/continuity gate failed or no native event evidence
+R21_SCREENED_FRAMES=0 STOPPED_ON_NONPASS=1 NOT_PRODUCT_APPROVAL
+TEST_EXIT=1
