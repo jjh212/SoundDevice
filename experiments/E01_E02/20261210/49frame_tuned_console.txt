@@ -1,0 +1,118 @@
+PS C:\WINDOWS\system32> powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\Run_E02_49_Tuned.ps1"
+RESULT_FOLDER=C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_E02_49_Tuned_20261210-042019
+
+=== COMMON TEST TOOL BUILD ===
+**********************************************************************
+** Visual Studio 2026 Developer Command Prompt v18.10.3
+** Copyright (c) 2026 Microsoft Corporation
+**********************************************************************
+SdLabTest.cpp
+
+=== E02 49-FRAME SENDER TUNING ===
+10s x 3; 60s only after all three pass. If valid PCM mismatch, one additional logical CPU affinity profile. No driver rebuild or system setting changes.
+E02 reported_min_period_100ns=10204
+E02 PROFILE=tuned frames=49
+E02 tuned PROBE 1/3 (10s)
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY=unchanged
+  SENDER_TIMING interval_p50_ms=1.0231 jitter_p99_ms=0.906433 jitter_max_ms=1.16447 wake_to_submit_p99_ms=0.0128 release_p99_ms=0.0716
+  Submission finished; reading ETL and checking exact PCM...
+E02 tuned_probe requested_100ns=10208 status=HOLD_OR_FAIL expected=480000 matched=478432 native_min_frames=49 initial_ms=1.6378 T01_min_ms=0.8691 recurring_p50_ms=1.0131 max_gap_ms=1.9461 jitter_p99_ms=0.619933 T01_p99_ms=2.563 gaps_over_2_periods=0 trace_lost=0 reason=exactness/trace/continuity gate failed or no native event evidence
+E02 tuned PROBE 2/3 (10s)
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY=unchanged
+  SENDER_TIMING interval_p50_ms=1.0134 jitter_p99_ms=0.883333 jitter_max_ms=1.23697 wake_to_submit_p99_ms=0.012 release_p99_ms=0.0705
+  Submission finished; reading ETL and checking exact PCM...
+E02 tuned_probe requested_100ns=10208 status=HOLD_OR_FAIL expected=480000 matched=478971 native_min_frames=49 initial_ms=1.967 T01_min_ms=1.0299 recurring_p50_ms=1.0094 max_gap_ms=1.9545 jitter_p99_ms=0.625067 T01_p99_ms=2.6137 gaps_over_2_periods=0 trace_lost=0 reason=exactness/trace/continuity gate failed or no native event evidence
+E02 tuned PROBE 3/3 (10s)
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY=unchanged
+  SENDER_TIMING interval_p50_ms=1.0216 jitter_p99_ms=0.904133 jitter_max_ms=1.27857 wake_to_submit_p99_ms=0.0125 release_p99_ms=0.0712
+  Submission finished; reading ETL and checking exact PCM...
+E02 tuned_probe requested_100ns=10208 status=HOLD_OR_FAIL expected=480000 matched=478677 native_min_frames=49 initial_ms=1.9782 T01_min_ms=0.9721 recurring_p50_ms=1.0145 max_gap_ms=2.0001 jitter_p99_ms=0.609367 T01_p99_ms=2.6229 gaps_over_2_periods=0 trace_lost=0 reason=exactness/trace/continuity gate failed or no native event evidence
+E02 tuned PROBES_FAILED; no 60s trial for this profile
+E02 PROFILE=affinity frames=49
+E02 affinity PROBE 1/3 (10s)
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY_LOGICAL_CPU=19 (not an isolated core)
+  SENDER_TIMING interval_p50_ms=1.0371 jitter_p99_ms=0.908967 jitter_max_ms=1.02917 wake_to_submit_p99_ms=0.0125 release_p99_ms=0.0715
+  Submission finished; reading ETL and checking exact PCM...
+E02 affinity_probe requested_100ns=10208 status=HOLD_OR_FAIL expected=480000 matched=478285 native_min_frames=49 initial_ms=1.6354 T01_min_ms=0.9986 recurring_p50_ms=1.0348 max_gap_ms=2.0092 jitter_p99_ms=0.682767 T01_p99_ms=2.6266 gaps_over_2_periods=0 trace_lost=0 reason=exactness/trace/continuity gate failed or no native event evidence
+E02 affinity PROBE 2/3 (10s)
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY_LOGICAL_CPU=19 (not an isolated core)
+  SENDER_TIMING interval_p50_ms=1.0308 jitter_p99_ms=0.912133 jitter_max_ms=1.22597 wake_to_submit_p99_ms=0.0127 release_p99_ms=0.0698
+  Submission finished; reading ETL and checking exact PCM...
+E02 affinity_probe requested_100ns=10208 status=HOLD_OR_FAIL expected=480000 matched=478187 native_min_frames=49 initial_ms=1.58 T01_min_ms=0.5731 recurring_p50_ms=1.0293 max_gap_ms=2.1056 jitter_p99_ms=0.672267 T01_p99_ms=2.6426 gaps_over_2_periods=1 trace_lost=0 reason=exactness/trace/continuity gate failed or no native event evidence
+E02 affinity PROBE 3/3 (10s)
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY_LOGICAL_CPU=19 (not an isolated core)
+  SENDER_TIMING interval_p50_ms=1.0234 jitter_p99_ms=0.900467 jitter_max_ms=1.34177 wake_to_submit_p99_ms=0.012 release_p99_ms=0.0693
+  Submission finished; reading ETL and checking exact PCM...
+E02 affinity_probe requested_100ns=10208 status=HOLD_OR_FAIL expected=480000 matched=478334 native_min_frames=49 initial_ms=1.6389 T01_min_ms=0.9336 recurring_p50_ms=1.0195 max_gap_ms=1.965 jitter_p99_ms=0.670667 T01_p99_ms=2.6278 gaps_over_2_periods=0 trace_lost=0 reason=exactness/trace/continuity gate failed or no native event evidence
+E02 affinity PROBES_FAILED; no 60s trial for this profile
+E02_49_RESULT=FAIL; previous 67-frame result preserved; no further frame search
+RESULT_FOLDER=C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_E02_49_Tuned_20261210-042019
+
+=== RESULTS CSV ===
+candidate,stage,requested_period_100ns,seconds,status,allocated_frames,allocated_buffer_ms,expected_frames,matched_frames,missing_tail_frames,wrong_position_frames,nonzero_outside_frames,sequence_gaps,malformed_events,trace_loss,flagged_events,native_events,initial_acquisition_ms,native_block_min_frames,native_block_p50_frames,native_block_max_frames,recurring_min_ms,recurring_p50_ms,recurring_p95_ms,recurring_p99_ms,recurring_max_ms,T01_min_ms,T01_p50_ms,T01_p95_ms,T01_p99_ms,T01_max_ms,recurring_mean_ms,recurring_sd_ms,abs_nominal_jitter_p95_ms,abs_nominal_jitter_p99_ms,abs_nominal_jitter_max_ms,gaps_over_2_nominal_periods,reason
+E02,tuned_probe,10208,10,HOLD_OR_FAIL,49,1.020833,480000,478432,0,1568,0,0,0,0,0,9797,1.637800,49.000000,49.000000,49.000000,0.002400,1.013100,1.440400,1.576100,1.946100,0.869100,2.015500,2.431300,2.563000,3.199700,1.021140,0.233272,0.506633,0.619933,1.018433,0,"exactness/trace/continuity gate failed or no native event evidence"
+E02,tuned_probe,10208,10,HOLD_OR_FAIL,49,1.020833,480000,478971,0,1029,0,0,0,0,0,9797,1.967000,49.000000,49.000000,49.000000,0.002000,1.009400,1.413700,1.596800,1.954500,1.029900,2.015000,2.434400,2.613700,2.951200,1.021000,0.220027,0.509333,0.625067,1.018833,0,"exactness/trace/continuity gate failed or no native event evidence"
+E02,tuned_probe,10208,10,HOLD_OR_FAIL,49,1.020833,480000,478677,0,1323,0,0,0,0,0,9797,1.978200,49.000000,49.000000,49.000000,0.002400,1.014500,1.427100,1.583700,2.000100,0.972100,2.006700,2.433000,2.622900,2.995700,1.021042,0.238779,0.510633,0.609367,1.018433,0,"exactness/trace/continuity gate failed or no native event evidence"
+E02,affinity_probe,10208,10,HOLD_OR_FAIL,49,1.020833,480000,478285,0,1715,0,0,0,0,0,9797,1.635400,49.000000,49.000000,49.000000,0.001900,1.034800,1.419800,1.620200,2.009200,0.998600,2.021100,2.413700,2.626600,3.201400,1.021161,0.243822,0.509633,0.682767,1.018933,0,"exactness/trace/continuity gate failed or no native event evidence"
+E02,affinity_probe,10208,10,HOLD_OR_FAIL,49,1.020833,480000,478187,0,1813,0,0,0,0,0,9797,1.580000,49.000000,49.000000,49.000000,0.002000,1.029300,1.421500,1.617100,2.105600,0.573100,2.000400,2.427800,2.642600,3.074600,1.021090,0.246047,0.510633,0.672267,1.084767,1,"exactness/trace/continuity gate failed or no native event evidence"
+E02,affinity_probe,10208,10,HOLD_OR_FAIL,49,1.020833,480000,478334,0,1666,0,0,0,0,0,9797,1.638900,49.000000,49.000000,49.000000,0.002000,1.019500,1.416000,1.621000,1.965000,0.933600,2.000600,2.421000,2.627800,3.197800,1.021130,0.236314,0.508233,0.670667,1.018833,0,"exactness/trace/continuity gate failed or no native event evidence"
+
+=== SENDER TIMING CSV ===
+E02_49_affinity_r1_sender_stats.csv
+metric,count,min_ms,p50_ms,p95_ms,p99_ms,max_ms
+submit_interval,9794,0.009700,1.037100,1.453000,1.759200,2.050000
+submit_abs_nominal_jitter,9794,0.000033,0.100967,0.539333,0.908967,1.029167
+wake_to_submit,9795,0.000400,0.002100,0.009700,0.012500,0.031100
+release_buffer_duration,9796,0.002900,0.012300,0.060600,0.071500,0.161700
+getbuffer_and_fill,9795,0.000400,0.002100,0.009600,0.012400,0.031100
+E02_49_affinity_r2_sender_stats.csv
+metric,count,min_ms,p50_ms,p95_ms,p99_ms,max_ms
+submit_interval,9794,0.009800,1.030800,1.470400,1.775500,2.246800
+submit_abs_nominal_jitter,9794,0.000033,0.102667,0.545033,0.912133,1.225967
+wake_to_submit,9795,0.000400,0.002100,0.009600,0.012700,0.045200
+release_buffer_duration,9796,0.002900,0.012200,0.059000,0.069800,0.147700
+getbuffer_and_fill,9795,0.000400,0.002100,0.009500,0.012600,0.045200
+E02_49_affinity_r3_sender_stats.csv
+metric,count,min_ms,p50_ms,p95_ms,p99_ms,max_ms
+submit_interval,9794,0.009900,1.023400,1.440000,1.725600,2.362600
+submit_abs_nominal_jitter,9794,0.000033,0.089767,0.526467,0.900467,1.341767
+wake_to_submit,9795,0.000400,0.002000,0.009600,0.012000,0.043600
+release_buffer_duration,9796,0.002800,0.011600,0.057600,0.069300,0.185100
+getbuffer_and_fill,9795,0.000400,0.001900,0.009500,0.011800,0.043600
+E02_49_tuned_r1_sender_stats.csv
+metric,count,min_ms,p50_ms,p95_ms,p99_ms,max_ms
+submit_interval,9794,0.009800,1.023100,1.478900,1.765600,2.185300
+submit_abs_nominal_jitter,9794,0.000033,0.074367,0.560933,0.906433,1.164467
+wake_to_submit,9795,0.000400,0.002000,0.009600,0.012800,0.046400
+release_buffer_duration,9796,0.002800,0.011400,0.061100,0.071600,0.160700
+getbuffer_and_fill,9795,0.000400,0.001900,0.009500,0.012700,0.046300
+E02_49_tuned_r2_sender_stats.csv
+metric,count,min_ms,p50_ms,p95_ms,p99_ms,max_ms
+submit_interval,9794,0.010000,1.013400,1.462600,1.741000,2.257800
+submit_abs_nominal_jitter,9794,0.000033,0.045333,0.531533,0.883333,1.236967
+wake_to_submit,9795,0.000400,0.001800,0.009400,0.012000,0.109100
+release_buffer_duration,9796,0.003000,0.010300,0.057300,0.070500,0.155300
+getbuffer_and_fill,9795,0.000400,0.001700,0.009300,0.011900,0.109000
+E02_49_tuned_r3_sender_stats.csv
+metric,count,min_ms,p50_ms,p95_ms,p99_ms,max_ms
+submit_interval,9794,0.009700,1.021600,1.470800,1.759200,2.299400
+submit_abs_nominal_jitter,9794,0.000033,0.089067,0.535667,0.904133,1.278567
+wake_to_submit,9795,0.000400,0.001800,0.009500,0.012500,0.091900
+release_buffer_duration,9796,0.002900,0.010700,0.058300,0.071200,0.158800
+getbuffer_and_fill,9795,0.000400,0.001800,0.009400,0.012400,0.091900
+TEST_EXIT=1
+RESULT_FOLDER=C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_E02_49_Tuned_20261210-042019
+Preserve raw ETL, submission CSV, sender stats CSV, native-event CSV. No driver, registry, boot or security changes.
+PS C:\WINDOWS\system32>
