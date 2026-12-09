@@ -1,5 +1,7 @@
 # Security policy
 
+English | [한국어](SECURITY_KO.md)
+
 This project is at initialization and currently has no released driver or supported binary versions.
 
 Report suspected vulnerabilities privately through GitHub's private vulnerability reporting feature if enabled, or use the repository's maintainer contact mechanism to request a private channel without disclosing exploit details publicly. Do not post credentials, personal data, crash dumps with sensitive content, or exploitable kernel details in public issues.

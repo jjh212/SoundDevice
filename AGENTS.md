@@ -1,5 +1,7 @@
 # SoundDevice development constitution
 
+English | [한국어](AGENTS_KO.md)
+
 ## 1. Objective and scope
 The sole product function is PCM acquisition and unchanged delivery to a consumer. Bit-perfect delivery is mandatory; acquisition and delivery latency is minimized subject to this condition. Shared, exclusive and other supported acquisition methods are interchangeable means, not objectives. No DSP, sample-rate conversion, gain adjustment, physical DAC rendering, virtual microphone, network transport or product UI is in scope.
 
@@ -26,3 +28,18 @@ A role must not claim another role's approval. Decisions outside approved scope 
 
 ## 5. Open source and release
 Maintain a publicly buildable independent project and documented public PCM interface. Keep proprietary code, credentials, personal data and signing secrets outside this repository. Use least-privilege CI, reviewed changes, verifiable artifact provenance and maintainer release approval. Do not represent third-party signing support as approved before written confirmation. No release without a recorded license and actual verification.
+
+## 6. Bilingual official documentation
+- Korean is the designer's approval reference; English is the official public counterpart. Objectives, requirements, scope, status, numerical values and acceptance criteria must be semantically identical.
+- Maintain paired English and Korean README, constitution, charter, signing readiness, security policy, changelog, research reports, experiment plans and reports, implementation directives, independent verification reports and user guides. Append _KO before the extension of the English filename for its Korean counterpart.
+- Include reciprocal language links and revise both versions in the same commit. Resolve omissions or distortions before approval.
+- Use English identifiers in source code and APIs. Both languages reference the same license originals, source revisions, measurements, raw data and binaries; do not duplicate data solely for translation.
+
+## 7. Substantive research and experimental records
+- The repository documents genuine research, experiments, development and maintenance, not artificial activity for signing eligibility. Never fabricate history or use empty activity to imply progress.
+- For each actual investigation record its question, sources (URLs, accessed date and exact source revision or symbol where applicable), findings, limitations and resulting decision. Distinguish documented facts, hypotheses and measured results.
+- Before each experiment identify its purpose, hypothesis, candidate and fixed comparison boundaries, test environment (OS, toolchain, source SHA, device, format, settings, load and clock), input stimulus, reproducible commands, procedure and acceptance criteria.
+- Preserve actual raw evidence (redistributable input, output or exact sequence comparison, timestamps, logs, measurements, artifact hashes, test script revision) and failed runs. Record expected versus observed, exact-match count, altered/missing/duplicate frames, discontinuities, latency distribution and sample count where applicable. Mark missing evidence and limitations explicitly. Never infer measured latency from buffer size.
+- Assign stable research and experiment IDs; link reports to source SHA, raw evidence and the implementation or decision that used them. Do not overwrite original observations; append corrections with reason and reference. Do not publish private data, credentials, protected audio or proprietary source.
+- Keep meaningful records in research/, experiments/ and docs/; store small redistributable evidence in the repository, and large public evidence through stable versioned artifacts with SHA-256 and retrieval instructions. Reports are bilingual; raw evidence is shared.
+- Adopt a method only with evidence that it meets the mandatory bit-perfect constraint and has the best measured latency among tested valid candidates under equivalent conditions. Unmeasured candidates remain open; do not claim a global optimum from a limited experiment.

@@ -1,5 +1,7 @@
 # DSDPCM Sound Device — Project charter
 
+English | [한국어](PROJECT_CHARTER_KO.md)
+
 Established 2026-12-10 (KST). Development scope agreed; implementation not started.
 
 ## Technical objective

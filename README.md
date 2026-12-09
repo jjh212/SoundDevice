@@ -1,5 +1,7 @@
 # DSDPCM Sound Device
 
+English | [한국어](README_KO.md)
+
 An open-source Windows PCM acquisition driver project. Its goal is bit-perfect PCM acquisition and delivery with the lowest achievable latency.
 
 ## Objectives

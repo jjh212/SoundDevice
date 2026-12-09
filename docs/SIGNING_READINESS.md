@@ -1,5 +1,7 @@
 # Open-source and signing readiness
 
+English | [한국어](SIGNING_READINESS_KO.md)
+
 Status: planning; no provider approval, application, certificate, Microsoft submission or signed release.
 
 ## Non-negotiable criteria
