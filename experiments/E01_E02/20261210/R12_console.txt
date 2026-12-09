@@ -1,0 +1,29 @@
+User-provided console transcription; personal path redacted. CSV sections preserved below and separately.
+RESULT_FOLDER=%USERPROFILE%\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_R12_68_20261210-053259
+DRIVER_FILE_IDENTITY=FILE_HASH_MATCH PACKAGE_SHA256=E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C INSTALLED_FILE_SHA256=E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C
+
+=== COMMON TEST TOOL BUILD ===
+**********************************************************************
+** Visual Studio 2026 Developer Command Prompt v18.10.3
+** Copyright (c) 2026 Microsoft Corporation
+**********************************************************************
+SdLabTest.cpp
+R12: E02 only. 68 frames; 10s x 3 then 60s. Stop on first nonpass. Maximum nominal stimulus 90s. No driver rebuild, installation, registry or system changes.
+R12 E02 frames=68 trial=1/4 seconds=10
+  negotiated frames=68 nominal buffer ms=1.41667
+  Submission finished; reading ETL and checking exact PCM...
+E02 probe requested_100ns=14167 status=HOLD_OR_FAIL expected=480000 matched=479932 native_min_frames=68 initial_ms=1.7108 T01_min_ms=1.6274 recurring_p50_ms=1.5117 max_gap_ms=2.4087 jitter_p99_ms=0.598133 T01_p99_ms=3.382 gaps_over_2_periods=0 trace_lost=0 reason=exactness/trace/continuity gate failed or no native event evidence
+R12_CLOCK frames=68 trial=1 span_frames=479876 elapsed_ms=9997.84 nominal_ms=9997.42 drift_ms=0.423233 effective_rate_hz=47998 clock_screen=HOLD
+R12_SCREENED_FRAMES=0 STOPPED_ON_NONPASS=1 NOT_PRODUCT_APPROVAL
+RESULT_FOLDER=%USERPROFILE%\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_R12_68_20261210-053259
+
+=== RESULTS CSV ===
+candidate,stage,requested_period_100ns,seconds,status,allocated_frames,allocated_buffer_ms,expected_frames,matched_frames,missing_tail_frames,wrong_position_frames,nonzero_outside_frames,sequence_gaps,malformed_events,trace_loss,flagged_events,native_events,initial_acquisition_ms,native_block_min_frames,native_block_p50_frames,native_block_max_frames,recurring_min_ms,recurring_p50_ms,recurring_p95_ms,recurring_p99_ms,recurring_max_ms,T01_min_ms,T01_p50_ms,T01_p95_ms,T01_p99_ms,T01_max_ms,recurring_mean_ms,recurring_sd_ms,abs_nominal_jitter_p95_ms,abs_nominal_jitter_p99_ms,abs_nominal_jitter_max_ms,gaps_over_2_nominal_periods,reason
+E02,probe,14167,10,HOLD_OR_FAIL,68,1.416667,480000,479932,0,68,0,0,0,0,0,7060,1.710800,68.000000,68.000000,68.000000,0.002500,1.511700,1.808800,1.992800,2.408700,1.627400,2.755700,3.204800,3.382000,3.849400,1.416727,0.265695,0.443733,0.598133,1.414167,0,"exactness/trace/continuity gate failed or no native event evidence"
+
+=== CLOCK CSV ===
+frames,stage,trial,pcm_gate,clock_screen,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,jitter_p99_ms,max_gap_ms,gaps_over_2T
+68,probe,1,HOLD_OR_FAIL,HOLD,479876,9997.839900,9997.416667,0.423233,47997.968041,-42.332478,0.598133,2.408700,0
+TEST_EXIT=1
+RESULT_FOLDER=%USERPROFILE%\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_R12_68_20261210-053259
+Preserve ETL, event/submission CSV, generated source, build output and console. No product approval.

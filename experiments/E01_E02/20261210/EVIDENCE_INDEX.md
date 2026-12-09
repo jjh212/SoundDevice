@@ -1,4 +1,4 @@
-# E01/E02 evidence register — R01–R11 (2026-12-10 KST)
+# E01/E02 evidence register — R01–R12 (2026-12-10 KST)
 English | [한국어](EVIDENCE_INDEX_KO.md)
 
 Preserve all successes, failures, holds and unsuccessful attempts. Separate individual gate outcomes from overall acceptance. Retain R09 49-frame PCM exactness PASS and overall real-time clock FAIL simultaneously. Do not overwrite earlier observations.
@@ -18,6 +18,7 @@ Preserve all successes, failures, holds and unsuccessful attempts. Separate indi
 | R09 | [report](R09_RESULT.md), [console](R09_console.txt), [CSV](R09_results.csv) | PCM PASS; overall real-time clock FAIL | original ETL, event/submission/dual/clock CSV, patch, full build log, package hashes |
 | R10 | [report](R10_RESULT.md), [observations](R10_observations.txt), [CSV](R10_results.csv) | PCM PASS; overall real-time clock FAIL | full console, ETL, completion/clock/dual/submission/event CSV, patch, build log, package hashes |
 | R11 | [plan](R11_BASELINE_DESCENT.md), [result](R11_RESULT.md), [CSV](R11_results.csv), [clock](R11_clock.csv), [console](R11_console.txt) | 67-frame 10s 3/3 PASS; 60s PCM FAIL; 66/65 not run | original ETLs, event/submission CSVs, original results/clock CSVs, build log, generated source/EXE, hashes |
+| R12 | [plan](R12_BASELINE_68.md), [result](R12_RESULT.md), [CSV](R12_results.csv), [clock](R12_clock.csv), [console](R12_console.txt), [driver hash](R12_driver_identity.csv) | 68-frame first 10s PCM FAIL; driver file hash match; stopped | original ETL, event/submission CSVs, original results/clock/identity/hash CSVs, console/build log, generated source/EXE |
 
 
 ## Original scripts

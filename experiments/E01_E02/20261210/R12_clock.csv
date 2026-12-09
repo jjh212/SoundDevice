@@ -1,0 +1,2 @@
+frames,stage,trial,pcm_gate,clock_screen,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,jitter_p99_ms,max_gap_ms,gaps_over_2T
+68,probe,1,HOLD_OR_FAIL,HOLD,479876,9997.839900,9997.416667,0.423233,47997.968041,-42.332478,0.598133,2.408700,0
