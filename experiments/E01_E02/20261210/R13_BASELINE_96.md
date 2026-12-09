@@ -1,0 +1,8 @@
+# R13 — E02 96-frame stability baseline trial (2026-12-10 KST)
+English | [한국어](R13_BASELINE_96_KO.md) | [R12 result](R12_RESULT.md)
+
+Designer decision: start descending from 96 frames rather than 144. R13 first validates the single 96-frame condition. Choose subsequent descending sizes separately after passing. Preserve R12 68-frame first 10s failure and R11 67-frame 60s failure. Exclude E01, scheduler changes, driver rebuild/reinstallation and system changes.
+
+Fixed conditions: R12 tester, existing R05 E02 ACX 1ms package, P0→P1, 48kHz PCM16 stereo exclusive event-driven, deterministic synthetic PCM. Nominal 2.000000ms. Three 10s trials followed by one 60s trial only if all pass; stop on first nonpass. Maximum nominal stimulus 90s, tester build/analysis/hashing separate. Maintain PCM 100% and provisional R11/R12 clock screen (absolute drift ≤2T, no supply gaps >2T); final numerical limits unapproved. Record actual jitter, T01 and effective rate. Success establishes a candidate under tested conditions, not global minimum/product approval. If 96 fails, do not descend; consider causal analysis.
+
+[Execution script](scripts/Run_E02_R13_96.ps1). Relative to R12, restrict to 96 frames and change record identifiers; require package and installed file to match SHA-256 E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C observed in R12 (stop if unverified/mismatched). File hash does not prove loaded memory image identity. Print existing FileHashes.csv to console to support evidence transcription. Preserve generated code, build, console, ETL, detailed CSV and hashes. Windows compilation/runtime pending. Continue tracking outstanding R11/R12 raw evidence; register originals after public-suitability review.
