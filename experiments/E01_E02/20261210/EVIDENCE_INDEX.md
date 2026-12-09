@@ -6,6 +6,7 @@ Preserve all successes, failures, holds and unsuccessful attempts. Separate indi
 | Run | Report / data | Status | Raw evidence still pending |
 |---|---|---|---|
 | R01 | [3 ms CSV](3ms_results.csv), [report](REPORT.md) | E01 measurement HOLD; E02 PASS | original results, ETL, submission/event CSV, build logs, patch, hashes |
+| R01-A | [report](R01A_OFFLINE_REFERENCE.md), [summary](R01A_reference.csv), [input hashes](R01A_input_hashes.csv) | 180s original 3ms jitter reference recovered offline | two CSV originals received and analyzed, ETL remains local |
 | R02 | [3 ms CSV](3ms_results.csv) | E01 3 ms PASS | original results, ETL, submission/event CSV, registry backup (private) |
 | R03 | [report](REPORT.md) | sub-3 ms negotiation FAIL | original capability log |
 | R04 | [report](REPORT.md) | 1 ms constraint negotiation PASS | original capability/build logs, patch, package hashes |

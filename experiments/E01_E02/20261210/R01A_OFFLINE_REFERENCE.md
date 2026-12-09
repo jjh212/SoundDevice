@@ -1,0 +1,10 @@
+# R01-A — offline analysis of original 3ms contract 180s source data
+English | [한국어](R01A_OFFLINE_REFERENCE_KO.md)
+
+Analyzed actual event/submission CSV bytes supplied by designer in E02_R01_3ms_RawData.zip. R01 E02 48kHz PCM16 stereo exclusive event-driven, 144 frames, P0→P1. No device changes after R16. R13-compatible definitions: QPC 10MHz, adjacent intervals, absolute jitter |interval−3ms|, sorted index ceil(p*(N−1)), population SD, effective rate and drift from first/last event frame-position and time differences. Each 60s segment has 20000 events and 19999 internal intervals; two cross-segment intervals included only in whole-run statistics.
+
+60000 rows each, 8640000 frames, fixed 144 frames, continuous event sequence, all submission/capture frame positions match, no missing fields or flags. Recalculated intervals and T01 agree exactly. PCM sample equality relies on existing R01 report, ETL not received/reanalyzed. Absolute jitter P50/P95/P99/max=0.0668/0.4322/0.5417/1.1090ms, mean interval 2.999999187ms, SD 0.196503810ms, effective 48000.013014Hz (+0.271116ppm), drift -0.0488ms, >2T and <0.5T counts zero. Observed values, final acceptance criteria are designer decision.
+
+R13 96-frame 60s versus R01 180s: absolute jitter P95 -7.59%, P99 -9.84%, max +2.13%, SD -15.67%, T01 P50 -33.51%, P99 -31.04%. R01 segment P99 0.5377–0.5457ms, max 0.9344–1.1090ms. R13 P99 0.4884ms, max 1.1326ms. Relative P99 jitter 18.06%→24.42% of nominal period. Duration/load equivalence unconfirmed; single-run maxima do not establish statistical superiority. Smooth-tone residual and audible pop unmeasured. Distinguish scheduling jitter and physical DAC clock jitter. Hold repeated device restoration; no new installation needed to recover jitter reference. R17 smooth-tone reference/R18 comparison not executed; separate designer decision. Not independent approval.
+
+[Summary CSV](R01A_reference.csv), [source hashes](R01A_input_hashes.csv), [R01 prior record](3ms_results.csv), [R13](R13_results.csv). Actual two CSVs analyzed and SHA256 calculated; only summary and hashes registered to Git, retain uploaded originals. ETL remains local.
