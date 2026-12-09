@@ -1,0 +1,11 @@
+category,count,detail
+dual_observations,19595,submit=9798 timer=9797
+user_signal_submissions,9796,one callback within each ReleaseBuffer timing window
+matching_id_accepted,9759,callback_packet=user_first_frame/49
+matching_id_late_rejected,6,0xC000003D
+id_plus_one_accepted,31,one startup plus thirty in-stream
+timer_bad_packets,30,1470 frames
+catchup_events,29,glitch_adjust_hns increased
+bad_timer_after_catchup,29,all 29 catchups followed by bad timer packet
+bad_timer_without_catchup,1,packet 1012 preceding interval 0.4427ms
+in_stream_id_plus_one_equals_bad_timer_ids,30,sets exactly equal
