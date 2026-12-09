@@ -1,0 +1,18 @@
+E02 R10 completion-anchored clock 49 frames / 10 seconds / one trial; completion floor=0.8T
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY=unchanged
+  SENDER_TIMING interval_p50_ms=1.0723 jitter_p99_ms=0.619667 jitter_max_ms=0.956267 wake_to_submit_p99_ms=0.0119 release_p99_ms=0.0722
+DUAL observations=19595 submit_calls=9798 timer_calls=9797 packet_count_mismatch=0 trace_lost=0 malformed=0 observation_seq_gaps=0 timer_unlinked=0
+SUBMIT expected_signal_packets=9796 accepted_signal_packets=9796 unique_signal_packets=9795 rejected_signal=0 rejected_all=0 snapshot_unavailable=0 current_changed=0 duplicate=1 matched_frames=479951 wrong_observed_frames=49 zero_padding_errors=0 interval_p50_ms=1.0735 interval_p99_ms=1.5911 interval_max_ms=1.9771 jitter_p99_ms=0.632267 submit_to_callback_min_ms=-0.5307 submit_to_callback_p50_ms=0.0112 submit_to_callback_p99_ms=0.0434
+TIMER unique_signal_packets=9796 duplicate=0 matched_frames=480000 wrong_observed_frames=0 expected_frames=480000
+TIMER_BAD_CORRELATION submit_exact=0 submit_wrong=0 submit_rejected=0 submit_unavailable=0
+DUAL_STATUS=OBSERVATION_COMPLETE_NOT_PRODUCT_PASS
+R10_CLOCK signal_timer_packets=9796 id_discontinuity=0 timer_interval_min_ms=0.8217 timer_interval_p99_ms=1.5831 timer_interval_max_ms=1.9775 intervals_below_0.75T=0 gaps_over_2T=0 glitch_adjust_changes=0 elapsed_ms=11003.8 nominal_ms=9999.06 drift_ms=1004.74 effective_rate_hz=43617.2 rate_error_ppm=-91308.7 phase_min_ms=-0.0211333 phase_max_ms=1004.74
+R10_IDENTITY user_signal_packets=9796 callback_window_bad=0 preroll_id_offset=1 in_stream_id_offset=0 rejected_signal=0
+R10_COMPLETION records=9796 missing_or_order_bad=0 short_intervals=0 long_intervals=0 wake_excess_p50_ms=0.2494 wake_excess_p99_ms=0.7649 wake_excess_max_ms=1.1598 processing_p50_ms=0.0023 processing_p99_ms=0.0114 rearm_p50_ms=0.003 rearm_p99_ms=0.0123 completion_interval_min_ms=0.8207 completion_interval_p99_ms=1.5839 completion_interval_max_ms=1.9777 completion_jitter_p99_ms=0.563067 elapsed_ms=11003.8 nominal_ms=9999.06 drift_ms=1004.74 effective_rate_hz=43617.2 rate_error_ppm=-91308.8 phase_min_ms=0.5143 phase_max_ms=1005.27
+E02 completion_clock_probe requested_100ns=10208 status=PASS expected=480000 matched=480000 native_min_frames=49 initial_ms=1.707 T01_min_ms=1.2922 recurring_p50_ms=1.0688 max_gap_ms=1.9775 jitter_p99_ms=0.562267 T01_p99_ms=2.9486 gaps_over_2_periods=0 trace_lost=0 reason=
+R10_PROBE=PCM_CONTINUITY_PASS_CLOCK_REVIEW; jitter/drift require review; no 60-second or product approval
+TEST_EXIT=0
+Prior package reinstalled; baseline pointer unchanged. 67-frame runtime retest not performed.
+No E01, boot, registry, system timer policy, or security changes. Keep ETL, completion/clock/dual CSV, build log, patch and hashes.

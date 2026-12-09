@@ -1,4 +1,4 @@
-# E01/E02 증거 보존대장 — R01~R09 (2026-12-10 KST)
+# E01/E02 증거 보존대장 — R01~R10 (2026-12-10 KST)
 [English](EVIDENCE_INDEX.md) | 한국어
 
 성공/실패/보류 및 시행착오를 모두 보존한다. 종합 성공 여부와 개별 통과 기준을 분리한다. 49 frames R09의 PCM exactness PASS를 삭제하지 않고 실시간 시계 종합 FAIL도 동시에 명시한다. 기존 기록은 덮어쓰지 않는다.
@@ -16,6 +16,7 @@
 | R08 | [result](R08_RESULT.md), [CSV](R08_results.csv), [observations](R08_observations.txt) | dual-observation FAIL | ETL, patch, full build log, package hashes |
 | R08-A | [report](R08_A_TIMING_ANALYSIS.md), [summary](R08_A_timing_summary.csv) | timing correlation | R08_Detail.zip received and hashed, not yet transferred to Git |
 | R09 | [report](R09_RESULT.md), [console](R09_console.txt), [CSV](R09_results.csv) | PCM PASS; overall real-time clock FAIL | original ETL, event/submission/dual/clock CSV, patch, full build log, package hashes |
+| R10 | [report](R10_RESULT.md), [observations](R10_observations.txt), [CSV](R10_results.csv) | PCM PASS; overall real-time clock FAIL | full console, ETL, completion/clock/dual/submission/event CSV, patch, build log, package hashes |
 
 
 ## 원본 스크립트
