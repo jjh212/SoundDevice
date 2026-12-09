@@ -1,0 +1,9 @@
+# R07-A — Stale packet offset confirmation (2026-12-10 KST)
+
+English | [한국어](R07_A_STALE_OFFSET_KO.md) | [R07](R07_OFFLINE_DIAGNOSIS.md)
+
+The designer grouped delta_frames via PowerShell Import-Csv and Group-Object across existing *_packet_diagnosis.csv files in OfflineDiagnosis_20261210-043645. Console output: Name=-98, Count=186. No new PCM playback.
+
+48 kHz / 49 frames: all 186 mismatches contained contiguous PCM exactly 98 frames (two packets, 2.041667 ms) earlier than expected. Consistent with an older generation of the same slot in a two-packet structure. Actual kernel submission packet ID/status and slot generation at timer execution have not been observed. Exact race location and physical stale-data mechanism unresolved. Absolute invariant at 49 frames remains FAIL; preserve 67-frame 60 s PASS.
+
+Official references (checked 2026-12-10): [ACX Streaming](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/acx-streaming), [SetRenderPacket](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/acxstreams/nc-acxstreams-evt_acx_stream_set_render_packet), [NotifyPacketComplete](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/acxstreams/nf-acxstreams-acxrtstreamnotifypacketcomplete). Submission callback provides released packet index, including preroll, EOS and PASSIVE_LEVEL contracts. Do not overwrite render current packet with submission ID. Candidate next implementation compares submission/timer identities and acceptance status and tests independent acquisition of submitted PCM. See original [StreamEngine.cpp](https://github.com/microsoft/Windows-driver-samples/blob/bc620750290b6bd463a8168ade5e54255ab9cac7/audio/Acx/Samples/Common/StreamEngine.cpp). Preserve DRM, buffer lifetime, stop/resume and error contracts. No new implementation or runtime result. Individual detailed CSV originals remain local.
