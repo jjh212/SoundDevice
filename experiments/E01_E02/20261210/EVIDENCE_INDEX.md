@@ -22,6 +22,7 @@ Preserve all successes, failures, holds and unsuccessful attempts. Separate indi
 | R13 | [plan](R13_BASELINE_96.md), [result](R13_RESULT.md), [CSV](R13_results.csv), [clock](R13_clock.csv), [console](R13_console.txt), [driver hash](R13_driver_identity.csv), [file hashes](R13_file_hashes.csv) | 96-frame 4/4 PCM and provisional clock PASS | 22 local artifacts listed by hash; original bytes not received |
 | R14 | [plan](R14_DESCENT_88.md), [result](R14_RESULT.md), [CSV](R14_results.csv), [clock](R14_clock.csv), [console](R14_console.txt), [power](R14_power.txt), [hashes](R14_file_hashes.csv) | 88-frame 4/4 PCM and provisional clock PASS; new jitter criteria pending | 23 local artifacts listed by hash; originals not received |
 | R15 | [plan](R15_3MS_REFERENCE.md), [result](R15_RESULT.md), [console](R15_console.txt), [hashes](R15_file_hashes.csv) | HOLD: original 3ms package file matched; reported min 1.0204ms; no measurement; 1ms file restored | 14 local artifacts listed by hash; originals not received |
+| R15-A | [plan](R15A_PROPERTY_READ.md), [result](R15A_RESULT.md), [console](R15A_console.txt) | read-only: two interfaces found, specified property not found (0x25) | PropertyRead.txt, PropertyReader.cs originals and hashes |
 
 
 ## Original scripts
