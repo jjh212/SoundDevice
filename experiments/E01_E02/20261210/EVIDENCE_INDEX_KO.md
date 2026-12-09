@@ -1,0 +1,27 @@
+# E01/E02 증거 보존대장 — R01~R09 (2026-12-10 KST)
+[English](EVIDENCE_INDEX.md) | 한국어
+
+성공/실패/보류 및 시행착오를 모두 보존한다. 종합 성공 여부와 개별 통과 기준을 분리한다. 49 frames R09의 PCM exactness PASS를 삭제하지 않고 실시간 시계 종합 FAIL도 동시에 명시한다. 기존 기록은 덮어쓰지 않는다.
+
+| Run | Report / data | Status | Raw evidence still pending |
+|---|---|---|---|
+| R01 | [3 ms CSV](3ms_results.csv), [report](REPORT.md) | E01 measurement HOLD; E02 PASS | original results, ETL, submission/event CSV, build logs, patch, hashes |
+| R02 | [3 ms CSV](3ms_results.csv) | E01 3 ms PASS | original results, ETL, submission/event CSV, registry backup (private) |
+| R03 | [report](REPORT.md) | sub-3 ms negotiation FAIL | original capability log |
+| R04 | [report](REPORT.md) | 1 ms constraint negotiation PASS | original capability/build logs, patch, package hashes |
+| R05 | [console](1ms_search_console.txt), [CSV](1ms_search_results.csv) | mixed; 67-frame PASS | native ETL/event/submission CSV, original file hashes |
+| R06 | [console](49frame_tuned_console.txt), [CSV](49frame_tuned_results.csv), [sender stats](49frame_sender_stats.txt) | 49-frame FAIL 6/6 | original ETLs, submissions, event/stats CSV |
+| R07 | [summary](R07_DiagnosisSummary.csv), [report](R07_OFFLINE_DIAGNOSIS.md) | stale packets 186/186 | six per-packet diagnosis CSVs |
+| R07-A | [offset CSV](R07_A_delta_frames.csv) | -98 frames 186/186 | same per-packet originals |
+| R08 | [result](R08_RESULT.md), [CSV](R08_results.csv), [observations](R08_observations.txt) | dual-observation FAIL | ETL, patch, full build log, package hashes |
+| R08-A | [report](R08_A_TIMING_ANALYSIS.md), [summary](R08_A_timing_summary.csv) | timing correlation | R08_Detail.zip received and hashed, not yet transferred to Git |
+| R09 | [report](R09_RESULT.md), [console](R09_console.txt), [CSV](R09_results.csv) | PCM PASS; overall real-time clock FAIL | original ETL, event/submission/dual/clock CSV, patch, full build log, package hashes |
+
+
+## 원본 스크립트
+[scripts/](scripts/)에 확보된 원본 11개를 등록. Git blob SHA-1이 현재 대화의 로컬 원본에서 계산한 값과 11/11 일치했다. [원본 SHA-256/크기 대장](EVIDENCE_HASHES.csv). 기존 R08/R09 계획의 '스크립트 미등록'은 이제 해소되었다. 이전에 동일 파일명으로 전달됐을 수 있는 별도 리비전은 현재 확보한 원본과 동일하다고 가정하지 않는다.
+
+## 원자료 미완결
+R08_Detail.zip 629986 bytes, SHA-256 f4ea1df52d3aef1e298af14c2694d4e024527c9c732ca480c913937510a2f017, Git blob SHA-1 66c5e23da8ec56cb9daf7636022f8fdabee1c5bb. 대화 환경에서 실제 파일과 두 내부 CSV를 확인했다. 바이너리 파일을 연결된 GitHub 쓰기 도구에 직접 전달할 수 없어 아직 Git 객체로 등록되지 않았다. 원본 ZIP은 보존, 추후 바이트 일치 확인 후 등록. 나머지 로컬 원자료는 Windows 실험 환경에서 취득해야 한다. 본 대장은 모든 원자료 등록이 완료됐다는 주장이 아니다.
+
+공개 저장소에는 테스트용 합성 PCM과 개인정보/보호된 미디어/인증 비밀이 없는 자료만 등록한다. ETL·장치 목록·경로·인증서·바이너리의 공개 적합성은 별도 확인하고, 비공개 자료는 안전하게 보존하며 공개 가능한 해시/요약 및 취득 절차를 기록한다. 정식 배포용 드라이버로 시험서명 패키지를 배포하지 않는다. 현재 기록은 사용자 보고/제공 자료에 기반한 실험 기록이며 독립 승인 아님.

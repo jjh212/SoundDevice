@@ -1,0 +1,27 @@
+# E01/E02 evidence register — R01–R09 (2026-12-10 KST)
+English | [한국어](EVIDENCE_INDEX_KO.md)
+
+Preserve all successes, failures, holds and unsuccessful attempts. Separate individual gate outcomes from overall acceptance. Retain R09 49-frame PCM exactness PASS and overall real-time clock FAIL simultaneously. Do not overwrite earlier observations.
+
+| Run | Report / data | Status | Raw evidence still pending |
+|---|---|---|---|
+| R01 | [3 ms CSV](3ms_results.csv), [report](REPORT.md) | E01 measurement HOLD; E02 PASS | original results, ETL, submission/event CSV, build logs, patch, hashes |
+| R02 | [3 ms CSV](3ms_results.csv) | E01 3 ms PASS | original results, ETL, submission/event CSV, registry backup (private) |
+| R03 | [report](REPORT.md) | sub-3 ms negotiation FAIL | original capability log |
+| R04 | [report](REPORT.md) | 1 ms constraint negotiation PASS | original capability/build logs, patch, package hashes |
+| R05 | [console](1ms_search_console.txt), [CSV](1ms_search_results.csv) | mixed; 67-frame PASS | native ETL/event/submission CSV, original file hashes |
+| R06 | [console](49frame_tuned_console.txt), [CSV](49frame_tuned_results.csv), [sender stats](49frame_sender_stats.txt) | 49-frame FAIL 6/6 | original ETLs, submissions, event/stats CSV |
+| R07 | [summary](R07_DiagnosisSummary.csv), [report](R07_OFFLINE_DIAGNOSIS.md) | stale packets 186/186 | six per-packet diagnosis CSVs |
+| R07-A | [offset CSV](R07_A_delta_frames.csv) | -98 frames 186/186 | same per-packet originals |
+| R08 | [result](R08_RESULT.md), [CSV](R08_results.csv), [observations](R08_observations.txt) | dual-observation FAIL | ETL, patch, full build log, package hashes |
+| R08-A | [report](R08_A_TIMING_ANALYSIS.md), [summary](R08_A_timing_summary.csv) | timing correlation | R08_Detail.zip received and hashed, not yet transferred to Git |
+| R09 | [report](R09_RESULT.md), [console](R09_console.txt), [CSV](R09_results.csv) | PCM PASS; overall real-time clock FAIL | original ETL, event/submission/dual/clock CSV, patch, full build log, package hashes |
+
+
+## Original scripts
+All 11 available original scripts registered under [scripts/](scripts/). All 11 Git blob SHA-1 values match those calculated from the current conversation's local originals. [SHA-256 and size register](EVIDENCE_HASHES.csv). The earlier R08/R09 plan limitation about unregistered scripts is now resolved. Do not assume that separately delivered versions with the same filename are identical to the current originals.
+
+## Raw evidence incomplete
+R08_Detail.zip 629986 bytes, SHA-256 f4ea1df52d3aef1e298af14c2694d4e024527c9c732ca480c913937510a2f017, Git blob SHA-1 66c5e23da8ec56cb9daf7636022f8fdabee1c5bb. Actual archive and its two CSV members verified in the conversation environment. The binary cannot be passed directly to the connected GitHub write tool and is not yet registered as a Git object. Preserve archive and register after verifying byte identity. Other local raw evidence must be obtained from the Windows lab. This register does not claim that all raw evidence is already registered.
+
+Only synthetic PCM and materials free of private information, protected media and signing secrets belong in the public repository. Review ETL, device lists, paths, certificates and binaries for publication; preserve private materials safely and record publishable hashes/summaries and retrieval procedures. Do not distribute test-signed packages as production drivers. This is experimental history based on user reports and supplied evidence, not independent approval.
