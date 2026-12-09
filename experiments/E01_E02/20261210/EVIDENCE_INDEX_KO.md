@@ -1,4 +1,4 @@
-# E01/E02 증거 보존대장 — R01~R13 (2026-12-10 KST)
+# E01/E02 증거 보존대장 — R01~R14 (2026-12-10 KST)
 [English](EVIDENCE_INDEX.md) | 한국어
 
 성공/실패/보류 및 시행착오를 모두 보존한다. 종합 성공 여부와 개별 통과 기준을 분리한다. 49 frames R09의 PCM exactness PASS를 삭제하지 않고 실시간 시계 종합 FAIL도 동시에 명시한다. 기존 기록은 덮어쓰지 않는다.
@@ -20,6 +20,7 @@
 | R11 | [plan](R11_BASELINE_DESCENT_KO.md), [result](R11_RESULT_KO.md), [CSV](R11_results.csv), [clock](R11_clock.csv), [console](R11_console.txt) | 67-frame 10s 3/3 PASS; 60s PCM FAIL; 66/65 not run | original ETLs, event/submission CSVs, original results/clock CSVs, build log, generated source/EXE, hashes |
 | R12 | [plan](R12_BASELINE_68_KO.md), [result](R12_RESULT_KO.md), [CSV](R12_results.csv), [clock](R12_clock.csv), [console](R12_console.txt), [driver hash](R12_driver_identity.csv) | 68-frame first 10s PCM FAIL; driver file hash match; stopped | original ETL, event/submission CSVs, original results/clock/identity/hash CSVs, console/build log, generated source/EXE |
 | R13 | [plan](R13_BASELINE_96_KO.md), [result](R13_RESULT_KO.md), [CSV](R13_results.csv), [clock](R13_clock.csv), [console](R13_console.txt), [driver hash](R13_driver_identity.csv), [file hashes](R13_file_hashes.csv) | 96-frame 4/4 PCM and provisional clock PASS | 22 local artifacts listed by hash; original bytes not received |
+| R14 | [plan](R14_DESCENT_88_KO.md), [result](R14_RESULT_KO.md), [CSV](R14_results.csv), [clock](R14_clock.csv), [console](R14_console.txt), [power](R14_power.txt), [hashes](R14_file_hashes.csv) | 88-frame 4/4 PCM and provisional clock PASS; new jitter criteria pending | 23 local artifacts listed by hash; originals not received |
 
 
 ## 원본 스크립트

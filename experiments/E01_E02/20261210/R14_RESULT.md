@@ -1,0 +1,8 @@
+# R14 result — E02 88 frames (2026-12-10 KST)
+English | [한국어](R14_RESULT_KO.md) | [Plan](R14_DESCENT_88.md)
+
+All three 10s trials and one 60s trial pass PCM and provisional clock screens, total 4,320,000/4,320,000 exact. All errors/ETW losses zero. R14_SCREENED_FRAMES=88, TEST_EXIT=0, not product approval. 60s nominal 1.833333ms, actual supply min/mean/P50/P99/max=0.8471/1.833331/1.8303/2.3353/2.7162ms. Absolute jitter P95/P99/max=0.380567/0.533667/0.986233ms. Effective 48000.062856Hz, +1.309497ppm, drift -0.078567ms. T01 min/P50/P99/max=2.2425/3.6123/4.1278/4.8162ms. Active plan Balanced (381b4222-f694-41f0-9685-ff5bb260df2e); optimal overlay designer-reported. Driver file hash matches R13 E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C, not proof of loaded memory image.
+
+Relative to 96, nominal period decreases 8.33%, T01 P50 decreases 8.56%, jitter P99 increases 9.27%. Designer requests jitter be treated as error and remeasure original 3ms constraint as reference for jitter and pop-related digital discontinuity. 88 passes prior PCM/provisional clock screens, not new jitter criteria. Descending search held. Historical E02 3ms 180s max absolute jitter 1.109ms; matched-condition retest needed. Physical pops and DAC clock unmeasured.
+
+Execution [ab6ae285](https://github.com/jjh212/SoundDevice/commit/ab6ae2850d9a4728143b45cd95442a2c95d89baf), run PCM_R14_88_20261210-054241. [Console transcription](R14_console.txt), [results](R14_results.csv), [clock](R14_clock.csv), [power](R14_power.txt), [23 hashes](R14_file_hashes.csv). Original files not received or independently byte-verified; personal paths redacted. Not independent approval.

@@ -1,4 +1,4 @@
-# E01/E02 evidence register — R01–R13 (2026-12-10 KST)
+# E01/E02 evidence register — R01–R14 (2026-12-10 KST)
 English | [한국어](EVIDENCE_INDEX_KO.md)
 
 Preserve all successes, failures, holds and unsuccessful attempts. Separate individual gate outcomes from overall acceptance. Retain R09 49-frame PCM exactness PASS and overall real-time clock FAIL simultaneously. Do not overwrite earlier observations.
@@ -20,6 +20,7 @@ Preserve all successes, failures, holds and unsuccessful attempts. Separate indi
 | R11 | [plan](R11_BASELINE_DESCENT.md), [result](R11_RESULT.md), [CSV](R11_results.csv), [clock](R11_clock.csv), [console](R11_console.txt) | 67-frame 10s 3/3 PASS; 60s PCM FAIL; 66/65 not run | original ETLs, event/submission CSVs, original results/clock CSVs, build log, generated source/EXE, hashes |
 | R12 | [plan](R12_BASELINE_68.md), [result](R12_RESULT.md), [CSV](R12_results.csv), [clock](R12_clock.csv), [console](R12_console.txt), [driver hash](R12_driver_identity.csv) | 68-frame first 10s PCM FAIL; driver file hash match; stopped | original ETL, event/submission CSVs, original results/clock/identity/hash CSVs, console/build log, generated source/EXE |
 | R13 | [plan](R13_BASELINE_96.md), [result](R13_RESULT.md), [CSV](R13_results.csv), [clock](R13_clock.csv), [console](R13_console.txt), [driver hash](R13_driver_identity.csv), [file hashes](R13_file_hashes.csv) | 96-frame 4/4 PCM and provisional clock PASS | 22 local artifacts listed by hash; original bytes not received |
+| R14 | [plan](R14_DESCENT_88.md), [result](R14_RESULT.md), [CSV](R14_results.csv), [clock](R14_clock.csv), [console](R14_console.txt), [power](R14_power.txt), [hashes](R14_file_hashes.csv) | 88-frame 4/4 PCM and provisional clock PASS; new jitter criteria pending | 23 local artifacts listed by hash; originals not received |
 
 
 ## Original scripts
