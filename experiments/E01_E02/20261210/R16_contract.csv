@@ -1,0 +1,5 @@
+reported_min_100ns,reported_default_100ns,requested_frames,allocated_frames,result,expected_match,detail
+10204,100000,48,0,OPEN_FAILED,1,"Initialize exclusive/event HRESULT=0x88890020"
+10204,100000,67,67,OPENED,0,""
+10204,100000,96,96,OPENED,0,""
+10204,100000,144,144,OPENED,1,""

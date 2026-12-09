@@ -25,6 +25,7 @@ Preserve all successes, failures, holds and unsuccessful attempts. Separate indi
 | R15-A | [plan](R15A_PROPERTY_READ.md), [result](R15A_RESULT.md), [console](R15A_console.txt) | read-only: two interfaces found, specified property not found (0x25) | PropertyRead.txt, PropertyReader.cs originals and hashes |
 | R15-B | [result](R15B_RESULT.md) | actual extended key on Speaker0; prior query GUID typo; no changes | original console/property/SDK files and complete hashes outstanding |
 | R15-C | [plan](R15C_RESTORE_REFERENCE.md), [result](R15C_RESULT.md), [console](R15C_console.txt), [hashes](R15C_file_hashes.csv), [property hex](R15C_property_backup_hex.txt) | original package and property deletion PASS, minimum still 1.0204ms HOLD, 1ms package and property restored | 16 original local files outstanding |
+| R16 | [plan](R16_R17_CONTRACT_REFERENCE.md), [result](R16_RESULT.md), [contract](R16_contract.csv), [hashes](R16_file_hashes.csv) | FAIL: reported 1.0204ms and actual 67/96 open after original package and property deletion; 1ms files/property restored; zero PCM trials | 17 original local files outstanding |
 
 
 ## Original scripts
