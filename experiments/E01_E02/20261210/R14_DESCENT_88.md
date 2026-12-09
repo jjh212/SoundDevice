@@ -1,0 +1,8 @@
+# R14 — E02 88-frame descending stability trial (2026-12-10 KST)
+English | [한국어](R14_DESCENT_88_KO.md) | [R13 result](R13_RESULT.md)
+
+Designer approved proceeding. Preserve the R13 96-frame stable candidate and test only 88 frames in R14. Decide subsequent 80 or smaller trials after results. Preserve R11/R12 failures. No changes to existing driver/scheduler, CPU affinity, power management or system settings. [Power condition](POWER_MODE_CONDITION.md): retain the designer-reported current optimal mode (not high performance). Record active power plan read-only; plan GUID alone does not establish Windows power-mode overlay.
+
+R13 tester/existing E02 ACX 1ms package, P0→P1, 48kHz PCM16 stereo exclusive event-driven, synthetic PCM. Nominal 88/48000=1.833333ms. Three 10s trials followed by one 60s trial only if all pass; stop at first nonpass. Maximum nominal stimulus 90s; user-mode tester build/analysis/hashing separate. Maintain PCM 100% and provisional clock screen (absolute drift ≤2T and no supply gaps >2T). Record jitter, T01, effective rate. Final numerical acceptance limits unapproved. Success identifies a candidate under tested conditions, not global minimum/product approval. If failure, consider sizes between 88 and 96.
+
+[Execution script](scripts/Run_E02_R14_88.ps1). Relative to R13, restrict to 88 frames, update record identifiers, and add read-only powercfg /getactivescheme evidence. Require prior package/installed file SHA-256 match. Preserve raw materials and print hash register. Windows compilation/runtime pending; track outstanding R11–R13 originals. Register originals after public-suitability review.
