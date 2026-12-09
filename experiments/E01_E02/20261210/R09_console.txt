@@ -1,0 +1,88 @@
+PS C:\WINDOWS\system32> powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\Run_E02_R09_BoundedClock.ps1"
+MSBUILD_X64=C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\amd64\MSBuild.exe
+LAB_WORK=C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E02_R09_BoundedClock_20261210-050252
+
+=== E02 DIAGNOSTIC INCREMENTAL BUILD ===
+msbuild 버전 18.10.1-1.26427.6+3cd27c13e(.NET Framework용)
+
+  Building 'SamplesCommon' with toolset 'WindowsKernelModeDriver10.0' and the 'Windows Driver' target platform.
+  KeywordDetector.cpp
+  SaveData.cpp
+  StreamEngine.cpp
+  captureCircuit.cpp
+  renderCircuit.cpp
+  코드를 생성하고 있습니다...
+  SamplesCommon.vcxproj -> C:\Users\<REDACTED>\Downloads\SoundDeviceLab\Microsoft\audio\Acx\Samples\Common\x64\Release\SamplesCommon.lib
+  Building 'AudioCodec' with toolset 'WindowsKernelModeDriver10.0' and the 'Windows Driver' target platform.
+  Stamping x64\Release\AudioCodec.inf
+  Stamping [Version] section with DriverVer=12/10/2026,5.2.57.837
+  Device.cpp
+  Driver.cpp
+  코드를 생성하고 있습니다...
+  AudioCodec.vcxproj -> C:\Users\<REDACTED>\Downloads\SoundDeviceLab\Microsoft\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec.sys
+  Driver is 'Windows Driver'.
+  DrvCat task was skipped as there was no catalog file to process
+
+Done Adding Additional Store
+Successfully signed: C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E02_R09_BoundedClock_20261210-050252\E02\AudioCodec.sys
+........................
+Signability test complete.
+
+Errors:
+None
+
+Warnings:
+None
+
+Catalog generation complete.
+C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E02_R09_BoundedClock_20261210-050252\E02\audiocodec.cat
+Done Adding Additional Store
+Successfully signed: C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E02_R09_BoundedClock_20261210-050252\E02\audiocodec.cat
+Original source files restored.
+
+=== COMMON TEST TOOL BUILD ===
+**********************************************************************
+** Visual Studio 2026 Developer Command Prompt v18.10.3
+** Copyright (c) 2026 Microsoft Corporation
+**********************************************************************
+SdLabTest.cpp
+
+=== INSTALL R09 E02 ONLY ===
+Updating drivers for ROOT\AudioCodec from C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E02_R09_BoundedClock_20261210-050252\E02\AudioCodec.inf.
+Drivers installed successfully.
+ROOT\MEDIA\0002
+    Name: AudioCodec Device
+    Driver is running.
+1 matching device(s) found.
+E02 reported_min_period_100ns=10204
+E02 R09 bounded clock 49 frames / 10 seconds / one trial; floor=0.8T
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY=unchanged
+  SENDER_TIMING interval_p50_ms=1.0692 jitter_p99_ms=0.609067 jitter_max_ms=0.909967 wake_to_submit_p99_ms=0.0119 release_p99_ms=0.0727
+  Submission finished; reading ETL and checking exact PCM...
+DUAL observations=19595 submit_calls=9798 timer_calls=9797 packet_count_mismatch=0 trace_lost=0 malformed=0 observation_seq_gaps=0 timer_unlinked=0
+SUBMIT expected_signal_packets=9796 accepted_signal_packets=9796 unique_signal_packets=9795 rejected_signal=0 rejected_all=0 snapshot_unavailable=0 current_changed=0 duplicate=1 matched_frames=479951 wrong_observed_frames=49 zero_padding_errors=0 interval_p50_ms=1.0699 interval_p99_ms=1.5967 interval_max_ms=1.9304 jitter_p99_ms=0.611967 submit_to_callback_min_ms=-0.3613 submit_to_callback_p50_ms=0.0116 submit_to_callback_p99_ms=0.0428
+TIMER unique_signal_packets=9796 duplicate=0 matched_frames=480000 wrong_observed_frames=0 expected_frames=480000
+TIMER_BAD_CORRELATION submit_exact=0 submit_wrong=0 submit_rejected=0 submit_unavailable=0
+DUAL_STATUS=OBSERVATION_COMPLETE_NOT_PRODUCT_PASS
+R09_CLOCK signal_timer_packets=9796 id_discontinuity=0 timer_interval_min_ms=0.828 timer_interval_p99_ms=1.5851 timer_interval_max_ms=1.9308 intervals_below_0.75T=0 gaps_over_2T=0 glitch_adjust_changes=0 elapsed_ms=10966.1 nominal_ms=9999.06 drift_ms=967.064 effective_rate_hz=43767 rate_error_ppm=-88186.5 phase_min_ms=0 phase_max_ms=967.11
+R09_IDENTITY user_signal_packets=9796 callback_window_bad=0 preroll_id_offset=1 in_stream_id_offset=0 rejected_signal=0
+E02 bounded_clock_probe requested_100ns=10208 status=PASS expected=480000 matched=480000 native_min_frames=49 initial_ms=1.5671 T01_min_ms=1.3168 recurring_p50_ms=1.0656 max_gap_ms=1.9308 jitter_p99_ms=0.564267 T01_p99_ms=2.9713 gaps_over_2_periods=0 trace_lost=0 reason=
+R09_PROBE=PASS_10S_ONLY; jitter/drift require review; no 60-second or product approval
+RESULT_FOLDER=C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E02_R09_BoundedClock_20261210-050252\PCM_R09_BoundedClock
+candidate,stage,requested_period_100ns,seconds,status,allocated_frames,allocated_buffer_ms,expected_frames,matched_frames,missing_tail_frames,wrong_position_frames,nonzero_outside_frames,sequence_gaps,malformed_events,trace_loss,flagged_events,native_events,initial_acquisition_ms,native_block_min_frames,native_block_p50_frames,native_block_max_frames,recurring_min_ms,recurring_p50_ms,recurring_p95_ms,recurring_p99_ms,recurring_max_ms,T01_min_ms,T01_p50_ms,T01_p95_ms,T01_p99_ms,T01_max_ms,recurring_mean_ms,recurring_sd_ms,abs_nominal_jitter_p95_ms,abs_nominal_jitter_p99_ms,abs_nominal_jitter_max_ms,gaps_over_2_nominal_periods,reason
+E02,bounded_clock_probe,10208,10,PASS,49,1.020833,480000,480000,0,0,0,0,0,0,0,9797,1.567100,49.000000,49.000000,49.000000,0.828000,1.065600,1.416200,1.585100,1.930800,1.316800,2.102800,2.665700,2.971300,3.383400,1.119576,0.145291,0.395367,0.564267,0.909967,0,""
+TEST_EXIT=0
+
+=== RESTORE PRIOR E02 1MS DRIVER ===
+Updating drivers for ROOT\AudioCodec from C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02\AudioCodec.inf.
+Drivers installed successfully.
+ROOT\MEDIA\0002
+    Name: AudioCodec Device
+    Driver is running.
+1 matching device(s) found.
+Prior package reinstalled; baseline pointer unchanged. 67-frame runtime retest not performed.
+RESULT_FOLDER=C:\Users\<REDACTED>\Downloads\SoundDeviceLab\E02_R09_BoundedClock_20261210-050252\PCM_R09_BoundedClock
+No E01, boot, registry, system timer policy, or security changes. Keep ETL, clock/dual CSV, build log, patch and hashes.
+PS C:\WINDOWS\system32>
