@@ -1,0 +1,24 @@
+# Visual Studio / WDK local output
+.vs/
+**/Debug/
+**/Release/
+**/x64/
+**/ARM64/
+**/obj/
+**/bin/
+*.user
+*.suo
+*.pdb
+*.sys
+*.cat
+*.cab
+*.obj
+*.tlog
+*.log
+# Never commit private signing keys or local credentials
+*.pfx
+*.p12
+*.pvk
+*.key
+.env
+.env.*
