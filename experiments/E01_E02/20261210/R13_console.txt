@@ -1,0 +1,82 @@
+User-provided console transcription; personal path redacted. Original Console.txt is a separate local artifact.
+RESULT_FOLDER=%USERPROFILE%\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_R13_96_20261210-053615
+DRIVER_FILE_IDENTITY=FILE_HASH_MATCH PACKAGE_SHA256=E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C INSTALLED_FILE_SHA256=E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C
+
+=== COMMON TEST TOOL BUILD ===
+**********************************************************************
+** Visual Studio 2026 Developer Command Prompt v18.10.3
+** Copyright (c) 2026 Microsoft Corporation
+**********************************************************************
+SdLabTest.cpp
+R13: E02 only. 96 frames; 10s x 3 then 60s. Stop on first nonpass. Maximum nominal stimulus 90s. No driver rebuild, installation, registry or system changes.
+R13 E02 frames=96 trial=1/4 seconds=10
+  negotiated frames=96 nominal buffer ms=2
+  Submission finished; reading ETL and checking exact PCM...
+E02 probe requested_100ns=20000 status=PASS expected=480000 matched=480000 native_min_frames=96 initial_ms=2.3466 T01_min_ms=2.3466 recurring_p50_ms=2.0022 max_gap_ms=2.9472 jitter_p99_ms=0.4737 T01_p99_ms=4.4277 gaps_over_2_periods=0 trace_lost=0 reason=
+R13_CLOCK frames=96 trial=1 span_frames=479904 elapsed_ms=9998.18 nominal_ms=9998 drift_ms=0.1825 effective_rate_hz=47999.1 clock_screen=PASS
+R13 E02 frames=96 trial=2/4 seconds=10
+  negotiated frames=96 nominal buffer ms=2
+  Submission finished; reading ETL and checking exact PCM...
+E02 probe requested_100ns=20000 status=PASS expected=480000 matched=480000 native_min_frames=96 initial_ms=2.2454 T01_min_ms=2.2454 recurring_p50_ms=2.0012 max_gap_ms=2.8407 jitter_p99_ms=0.4677 T01_p99_ms=4.4167 gaps_over_2_periods=0 trace_lost=0 reason=
+R13_CLOCK frames=96 trial=2 span_frames=479904 elapsed_ms=9998.3 nominal_ms=9998 drift_ms=0.2998 effective_rate_hz=47998.6 clock_screen=PASS
+R13 E02 frames=96 trial=3/4 seconds=10
+  negotiated frames=96 nominal buffer ms=2
+  Submission finished; reading ETL and checking exact PCM...
+E02 probe requested_100ns=20000 status=PASS expected=480000 matched=480000 native_min_frames=96 initial_ms=2.0968 T01_min_ms=2.0968 recurring_p50_ms=2.0008 max_gap_ms=2.7969 jitter_p99_ms=0.4886 T01_p99_ms=4.4461 gaps_over_2_periods=0 trace_lost=0 reason=
+R13_CLOCK frames=96 trial=3 span_frames=479904 elapsed_ms=9998.31 nominal_ms=9998 drift_ms=0.3069 effective_rate_hz=47998.5 clock_screen=PASS
+R13 E02 frames=96 trial=4/4 seconds=60
+  negotiated frames=96 nominal buffer ms=2
+  PCM_SUBMITTED 10 / 60 seconds
+  PCM_SUBMITTED 20 / 60 seconds
+  PCM_SUBMITTED 30 / 60 seconds
+  PCM_SUBMITTED 40 / 60 seconds
+  PCM_SUBMITTED 50 / 60 seconds
+  PCM_SUBMITTED 60 / 60 seconds
+  Submission finished; reading ETL and checking exact PCM...
+E02 final requested_100ns=20000 status=PASS expected=2880000 matched=2880000 native_min_frames=96 initial_ms=2.1641 T01_min_ms=2.1641 recurring_p50_ms=2.0018 max_gap_ms=3.0333 jitter_p99_ms=0.4884 T01_p99_ms=4.4548 gaps_over_2_periods=0 trace_lost=0 reason=
+R13_CLOCK frames=96 trial=4 span_frames=2879904 elapsed_ms=59998.1 nominal_ms=59998 drift_ms=0.097 effective_rate_hz=47999.9 clock_screen=PASS
+R13_FRAME_SCREEN_PASS=96
+R13_SCREENED_FRAMES=96 STOPPED_ON_NONPASS=0 NOT_PRODUCT_APPROVAL
+RESULT_FOLDER=%USERPROFILE%\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_R13_96_20261210-053615
+
+=== RESULTS CSV ===
+candidate,stage,requested_period_100ns,seconds,status,allocated_frames,allocated_buffer_ms,expected_frames,matched_frames,missing_tail_frames,wrong_position_frames,nonzero_outside_frames,sequence_gaps,malformed_events,trace_loss,flagged_events,native_events,initial_acquisition_ms,native_block_min_frames,native_block_p50_frames,native_block_max_frames,recurring_min_ms,recurring_p50_ms,recurring_p95_ms,recurring_p99_ms,recurring_max_ms,T01_min_ms,T01_p50_ms,T01_p95_ms,T01_p99_ms,T01_max_ms,recurring_mean_ms,recurring_sd_ms,abs_nominal_jitter_p95_ms,abs_nominal_jitter_p99_ms,abs_nominal_jitter_max_ms,gaps_over_2_nominal_periods,reason
+E02,probe,20000,10,PASS,96,2.000000,480000,480000,0,0,0,0,0,0,0,5001,2.346600,96.000000,96.000000,96.000000,1.320400,2.002200,2.232700,2.454700,2.947200,2.346600,3.950400,4.246500,4.427700,4.758600,2.000037,0.155097,0.384700,0.473700,0.947200,0,""
+E02,probe,20000,10,PASS,96,2.000000,480000,480000,0,0,0,0,0,0,0,5001,2.245400,96.000000,96.000000,96.000000,1.402100,2.001200,2.269200,2.439600,2.840700,2.245400,3.947300,4.263600,4.416700,4.855800,2.000060,0.161984,0.392300,0.467700,0.840700,0,""
+E02,probe,20000,10,PASS,96,2.000000,480000,480000,0,0,0,0,0,0,0,5001,2.096800,96.000000,96.000000,96.000000,1.321000,2.000800,2.283800,2.473400,2.796900,2.096800,3.946700,4.287200,4.446100,4.908200,2.000061,0.164329,0.397400,0.488600,0.796900,0,""
+E02,final,20000,60,PASS,96,2.000000,2880000,2880000,0,0,0,0,0,0,0,30001,2.164100,96.000000,96.000000,96.000000,0.867400,2.001800,2.275700,2.464900,3.033300,2.164100,3.950300,4.279800,4.454800,4.996600,2.000003,0.165713,0.399400,0.488400,1.132600,0,""
+
+=== CLOCK CSV ===
+frames,stage,trial,pcm_gate,clock_screen,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,jitter_p99_ms,max_gap_ms,gaps_over_2T
+96,probe,1,PASS,SCREEN_PASS,479904,9998.182500,9998.000000,0.182500,47999.123841,-18.253318,0.473700,2.947200,0
+96,probe,2,PASS,SCREEN_PASS,479904,9998.299800,9998.000000,0.299800,47998.560715,-29.985098,0.467700,2.840700,0
+96,probe,3,PASS,SCREEN_PASS,479904,9998.306900,9998.000000,0.306900,47998.526631,-30.695197,0.488600,2.796900,0
+96,final,4,PASS,SCREEN_PASS,2879904,59998.097000,59998.000000,0.097000,47999.922398,-1.616718,0.488400,3.033300,0
+TEST_EXIT=0
+RESULT_FOLDER=%USERPROFILE%\Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\PCM_R13_96_20261210-053615
+Preserve ETL, event/submission CSV, generated source, build output and console. No product approval.
+
+=== FILE HASHES CSV ===
+"Name","Bytes","SHA256"
+"build.cmd","321","B910FA9728BF67CFB767677FBE693462B683FA940C1EA646B7E7A7E36A387471"
+"Build.log","524","EC1415AB9470E0E7C6D50FB0C782B9015EDA02E94AF230538793857C00CC2672"
+"Clock.csv","610","D4E53796CE39937F2F3F2746A2143E0FB5B9D063D1095ECB5D871D3A22BF538E"
+"Console.txt","5174","8292BF53AE2EE03963904A940AA911ADD003BA0F93B4347DF275C70E64153374"
+"DriverIdentity.csv","228","34E57130F1CA198A884C2A97EEA71FCE489726A4AD1E512E7096F478499FED13"
+"E02_f96_r1.etl","43515904","97599BE9B8A12E287729700770E50C965544445E72D3A8C8CCE1813854A1D7DD"
+"E02_f96_r1_events.csv","258946","E997F61F6655A5A81C8F8F1C5EC10BE9A39D0D14BE86444096FC892FB2882D1E"
+"E02_f96_r1_submissions.csv","213894","AAC9B5A7171BA48AE4F57D1512EA4BA6EBF95D101D52BF2F4F9CF315C279AAED"
+"E02_f96_r2.etl","45088768","9FE05A91BA1A80961EB402498752B03091D0E3F235E63DABEC75A52E4338280E"
+"E02_f96_r2_events.csv","258946","A9AE8B4D60D2DE44637365B0589F0AB6F53C29A79013C55B292D2B1142B6A567"
+"E02_f96_r2_submissions.csv","213894","8E813C9155A2C9014488EAFB1183339AEEC9353B51632B4FBA64251651C1D1AA"
+"E02_f96_r3.etl","41156608","DB84F1E7F096B2B5690EC779585A6912E90144B8D242D990A170745C8F93EFE9"
+"E02_f96_r3_events.csv","258946","EB1FF2BF80C057952C8E1FA6483F2967D29603F87AC74EF1965DC022DF9C85B5"
+"E02_f96_r3_submissions.csv","213894","C87F04FD624F01320F531321C34196AD02937055D6B5E8551EBE6E120C530A93"
+"E02_f96_r4.etl","257163264","764EC2E4850F84607F3C8269676467A19798BB1C5E57C753DD5F56C9C2A51A1E"
+"E02_f96_r4_events.csv","1595078","0DAE4E849484EE9984860C50B3C85E16B75CBA99EE954FFC8DB5CE6418D86B94"
+"E02_f96_r4_submissions.csv","1308477","85EC07158F470B3EDCB8403A20AC0E1F76EFFA27671E4A1C31451AB1087ED595"
+"Endpoints.txt","3132","D32C002CC09864278FE259F715DA63EC8CFE0B2C17FD27135DDA704851E6918F"
+"Results.csv","1640","0AB8C1594CEF7BB86CAD46BCDB98FD1B3F989A4254E5DCFE2AE042DEBE8B4374"
+"SdLabTest.cpp","21272","1CAEBB09633A715F3F4E98A5B83013CB047A7921E7664B2C7E414537E57F85A4"
+"SdLabTest.exe","338944","6D39F8DACE676580E18000B2A3FF0ABB14D4A11847B2C7DB33B776593CC9F3A4"
+"SdLabTest.obj","1052947","97557761373EB750D832B0E1EE1022584AD88CDA75A416121D1D9B78A209CBCC"
