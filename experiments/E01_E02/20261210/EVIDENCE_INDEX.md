@@ -1,4 +1,4 @@
-# E01/E02 evidence register — R01–R10 (2026-12-10 KST)
+# E01/E02 evidence register — R01–R11 (2026-12-10 KST)
 English | [한국어](EVIDENCE_INDEX_KO.md)
 
 Preserve all successes, failures, holds and unsuccessful attempts. Separate individual gate outcomes from overall acceptance. Retain R09 49-frame PCM exactness PASS and overall real-time clock FAIL simultaneously. Do not overwrite earlier observations.
@@ -17,6 +17,7 @@ Preserve all successes, failures, holds and unsuccessful attempts. Separate indi
 | R08-A | [report](R08_A_TIMING_ANALYSIS.md), [summary](R08_A_timing_summary.csv) | timing correlation | R08_Detail.zip received and hashed, not yet transferred to Git |
 | R09 | [report](R09_RESULT.md), [console](R09_console.txt), [CSV](R09_results.csv) | PCM PASS; overall real-time clock FAIL | original ETL, event/submission/dual/clock CSV, patch, full build log, package hashes |
 | R10 | [report](R10_RESULT.md), [observations](R10_observations.txt), [CSV](R10_results.csv) | PCM PASS; overall real-time clock FAIL | full console, ETL, completion/clock/dual/submission/event CSV, patch, build log, package hashes |
+| R11 | [plan](R11_BASELINE_DESCENT.md), [result](R11_RESULT.md), [CSV](R11_results.csv), [clock](R11_clock.csv), [console](R11_console.txt) | 67-frame 10s 3/3 PASS; 60s PCM FAIL; 66/65 not run | original ETLs, event/submission CSVs, original results/clock CSVs, build log, generated source/EXE, hashes |
 
 
 ## Original scripts
