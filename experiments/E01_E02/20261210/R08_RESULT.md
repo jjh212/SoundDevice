@@ -1,0 +1,15 @@
+# R08 result — Dual submission/timer observation (2026-12-10 KST)
+
+English | [한국어](R08_RESULT_KO.md) | [Plan](R08_DUAL_OBSERVATION.md)
+
+## Absolute invariant and verdict
+49 frames, 48 kHz PCM16 stereo, exclusive event-driven WASAPI, one 10 s trial. Original timer matched 478530/480000, 1470 wrong-position frames (30×49), FAIL. Submission path also FAIL due to duplicate and rejected submissions. Diagnostic execution completed (TEST_EXIT=0), not product PASS. No 60 s trial. Preserve previous 67-frame 60 s PASS.
+
+## Observations
+[Results CSV](R08_results.csv), [verbatim excerpt of console observations](R08_observations.txt). 19595 observations (9798 submissions, 9797 timer calls); zero two-packet mode mismatches, trace loss, malformed records, sequence gaps or unlinked timer records. Expected signal packet IDs 9796, accepted observations 9790, unique accepted IDs 9759, duplicates 31, rejected 6, expected IDs without unique accepted observations 37. All 30 timer-mismatched IDs had neither a corresponding submission snapshot nor rejection record. Submission observed mismatches 1519 frames, matched sum 478187. **The analyzer accumulates matched_frames across duplicate observations; do not divide this by expected frames as a unique-frame accuracy or loss ratio.** submitExact also overwrites earlier observations for the same ID; detailed CSV must retain full history. Exact rejection status and temporal origin of duplicate/skipped IDs unresolved. ID-based pairing of submission QPC with user ReleaseBuffer QPC may be confounded by mismatched IDs; a negative minimum is not physical negative latency.
+
+## Jitter and next step
+Submission observation P99 absolute nominal period deviation 0.918333ms, timer 0.644367ms, timer max gap 2.0149ms. Immediate acquisition alone has not been demonstrated as a remedy. Preserve [official contract](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/acxstreams/nc-acxstreams-evt_acx_stream_set_render_packet): OS submission IDs may skip depending on completion notifications, and rejection indicates glitch conditions. Current evidence does not establish an ACX framework defect, OS defect or timer causation. Next compare existing dual_packets.csv and submissions.csv QPC, packet/current_before/status/slot/glitch_adjust_hns. Do not redefine render numbering, unconditionally accept rejected packets, interpolate/insert silence, or add arbitrary priming to manufacture PASS. Analog pops and DAC clock jitter unmeasured.
+
+## Execution and limits
+E02_DualObservation_20261210-044758/PCM_R08_DualObservation. E02 incremental build, SYS/CAT test signing, installation/running and test tool compilation succeeded; DriverVer 12/10/2026 4.48.4.209. Previous E02 1ms package reinstalled and running; 67-frame runtime retest not performed. Original source restored; no E01/boot/registry/timer policy/security changes. Script SHA-256 matches plan (b23af70983b096ff65fc9f6d92c691aba6f4c68b6501a92d18ab5224c30b6cce). Actual ETL, detailed CSV, patch, full build log and package hashes remain local and unavailable. Based on reported console, not independent verification approval.

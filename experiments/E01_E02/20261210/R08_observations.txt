@@ -1,0 +1,13 @@
+E02 R08 dual observation 49 frames / 10 seconds / one trial
+  negotiated frames=49 nominal buffer ms=1.02083
+  MMCSS=Pro Audio / Critical (required; failure aborts)
+  AFFINITY=unchanged
+  SENDER_TIMING interval_p50_ms=1.039 jitter_p99_ms=0.898967 jitter_max_ms=1.14527 wake_to_submit_p99_ms=0.0125 release_p99_ms=0.0762
+DUAL observations=19595 submit_calls=9798 timer_calls=9797 packet_count_mismatch=0 trace_lost=0 malformed=0 observation_seq_gaps=0 timer_unlinked=0
+SUBMIT expected_signal_packets=9796 accepted_signal_packets=9790 unique_signal_packets=9759 rejected_signal=6 rejected_all=6 snapshot_unavailable=0 current_changed=0 duplicate=31 matched_frames=478187 wrong_observed_frames=1519 zero_padding_errors=0 interval_p50_ms=1.0393 interval_p99_ms=1.7357 interval_max_ms=2.1979 jitter_p99_ms=0.918333 submit_to_callback_min_ms=-0.3543 submit_to_callback_p50_ms=0.0098 submit_to_callback_p99_ms=0.0463
+TIMER unique_signal_packets=9796 duplicate=0 matched_frames=478530 wrong_observed_frames=1470 expected_frames=480000
+TIMER_BAD_CORRELATION submit_exact=0 submit_wrong=0 submit_rejected=0 submit_unavailable=30
+DUAL_STATUS=OBSERVATION_COMPLETE_NOT_PRODUCT_PASS
+R08_DIAGNOSTIC_ONLY; no product or 60-second approval
+TEST_EXIT=0
+Prior package reinstalled; baseline pointer unchanged. 67-frame runtime retest not performed.
