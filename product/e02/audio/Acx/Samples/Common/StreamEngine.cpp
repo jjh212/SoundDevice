@@ -566,7 +566,9 @@ CStreamEngine::s_EvtStreamPassCallback(
         if (This->m_R5WakeDueHns)
         {
             ULONGLONG excess = now > This->m_R5WakeDueHns ? now - This->m_R5WakeDueHns : 0;
-            if (excess > 2500) excess = 2500;
+            // R5.2: widen the observed wake-excess estimator range only.
+            // Keep the actual 750us processing guard and debt policy unchanged.
+            if (excess > 4000) excess = 4000;
             This->m_R5WakeLeadHns = (7 * This->m_R5WakeLeadHns + excess + 4) / 8;
             This->m_R5WakeDueHns = 0; // exclude guard re-arms from estimator
 #if defined(SDPCM_SYNTHETIC_TRACE)
