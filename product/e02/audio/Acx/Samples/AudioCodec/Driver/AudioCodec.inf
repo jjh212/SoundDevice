@@ -37,6 +37,17 @@ DefaultDestDir = 13
 
 [Audio_Device.NT]
 CopyFiles=Audio_Device.NT.Copy
+AddReg=Audio_Device.NT.Names.AddReg
+
+; Device-local KS category name; do not alter the global MediaCategories key.
+[Audio_Device.NT.Names.AddReg]
+HKR,MediaCategories\%KSNODETYPE_SPEAKER%,Name,,%EndpointName%
+
+[Audio_Device.NT.HW]
+AddReg=Audio_Device.NT.HW.Names.AddReg
+
+[Audio_Device.NT.HW.Names.AddReg]
+HKR,,FriendlyName,,%AudioCodec.DeviceDesc%
 
 [Audio_Device.NT.Copy]
 AudioCodec.sys
@@ -75,6 +86,9 @@ HKR,,CLSID,,%Proxy.CLSID%
 HKR,,FriendlyName,,%Audio_Device.Speaker.szPname%
 ; The following lines opt-in to pull mode.
 HKR,EP\0,%PKEY_AudioEndpoint_Association%,,%KSNODETYPE_ANY%
+; Explicit endpoint property-store names, not just adapter/interface name.
+HKR,EP\0,%PKEY_Device_DeviceDesc%,,%EndpointName%
+HKR,EP\0,%PKEY_Device_FriendlyName%,,%EndpointFullName%
 HKR,EP\0,%PKEY_AudioEndpoint_Supports_EventDriven_Mode%,0x00010001,0x1
 
 ;
@@ -101,7 +115,10 @@ KSCATEGORY_RENDER   = "{65E8773E-8F56-11D0-A3B9-00A0C9223196}"
 KSCATEGORY_REALTIME = "{EB115FFC-10C8-4964-831D-6DCB02E6F23F}"
 
 KSNODETYPE_ANY      = "{00000000-0000-0000-0000-000000000000}"
+KSNODETYPE_SPEAKER  = "{DFF21CE1-F70F-11D0-B917-00A0C9223196}"
 
+PKEY_Device_DeviceDesc                      = "{A45C254E-DF1C-4EFD-8020-67D146A850E0},2"
+PKEY_Device_FriendlyName                    = "{A45C254E-DF1C-4EFD-8020-67D146A850E0},14"
 PKEY_AudioEndpoint_ControlPanelPageProvider  = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},1"
 PKEY_AudioEndpoint_Association               = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},2"
 PKEY_AudioEndpoint_Supports_EventDriven_Mode = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},7"
@@ -112,9 +129,11 @@ PKEY_AudioEndpoint_Default_VolumeInDb        = "{1DA5D803-D492-4EDD-8C23-E0C0FFE
 ;
 StdMfg = "DSDPCM"
 DiskId1 = "DSDPCM Sound Device Installation Disk"
-AudioCodec.DeviceDesc = "DSDPCM (Sound-Device)"
+AudioCodec.DeviceDesc = "Sound-Device"
+EndpointName = "DSDPCM"
+EndpointFullName = "DSDPCM(Sound-Device)"
 DriverDisplayName = "Sound-Device"
 
 ;; Friendly names
-Audio_Device.Speaker.szPname="DSDPCM (Sound-Device)"
+Audio_Device.Speaker.szPname="Sound-Device"
 
