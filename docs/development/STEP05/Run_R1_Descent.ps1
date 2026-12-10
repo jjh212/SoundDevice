@@ -8,7 +8,7 @@ if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrat
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
 $sourceSha='41f846ec8770d63bb033d272453bf32135c2b81b'
 $priorSource='f766e19df9a11219de8543c4594bd9d0513e76e5'
-$testerSource='ff120bb0da8c42fff28f59ef5b2083c6839a8288'
+$testerSource='dd5c1df9a24d427e3138ea185a0810b438fcc1a0'
 $priorSys='3D48A394E38B0C8BE21B6C2D16150AEAEE047936B5BA306F8441B4B826BD991E'
 $oldInfHash='1B791ACFB85D86ABD8B3918E2379F0B8EFDAD522F71FB76FB64BF935123EA3D0'
 $oldCatHash='9441B52FB2036F9918FEF9E7A5EF211E3B5B17ACBFFE15CC3DA953DBE8C95325'
@@ -156,7 +156,7 @@ try{
  $phase='USER_BUILD'
  $git=(Get-Command git.exe -ErrorAction Stop).Source
  $files=@(
-  @{Path='product/e02/tools/PcmStep04Test.cpp';Blob='2776be83a38b0068fd852d47a7d4b4b74d00cd5c'},
+  @{Path='product/e02/tools/PcmStep04Test.cpp';Blob='57285a07050268b8f07560316f0a6a833c8e8a02'},
   @{Path='product/e02/consumer/PcmClient.h';Blob='8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed'},
   @{Path='product/e02/audio/Acx/Samples/Shared/PcmContract.h';Blob='4635c4f17110a094595bc2a0a93dab2aa759f5d4'}
  )
@@ -196,7 +196,7 @@ exit /b %errorlevel%
  $os=Get-CimInstance Win32_OperatingSystem
  $cpu=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
  $plan=(& powercfg.exe /getactivescheme|Out-String).Trim()
- @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Format='48000/16/16/PCM/stereo';FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;PlannedTrials=32;ClockScreen='R20 no gap >2T and abs drift <=2T, signal-only';OtherAudioStoppedConfirmed=$false;YouTubeSeparateOutputConfirmed=$true;YouTubeOutput='Acer X34 P (AMD High Definition Audio Device, DisplayPort)';Load='Interactive playback, seeking, video/tab switching; operator-reported routing';SyntheticDiagnostic=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
+ @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Format='48000/16/16/PCM/stereo';FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;PlannedTrials=32;ClockPolicy='Measurement only; no timing threshold for descent';DescentGate='Exact negotiation, PCM continuity and valid diagnostic evidence';OtherAudioStoppedConfirmed=$false;YouTubeSeparateOutputConfirmed=$true;YouTubeOutput='Acer X34 P (AMD High Definition Audio Device, DisplayPort)';Load='Interactive playback, seeking, video/tab switching; operator-reported routing';SyntheticDiagnostic=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
  $phase='UPDATE'
  AssertIdentity $priorSys $oldInfHash 'PreUpdate'
  @{State='UPDATE_ABOUT_TO_BE_ATTEMPTED';Adapter=$instance;RollbackPackage=$rollbackCopy;PriorSys=$priorSys;PriorInf=$oldInfHash;PriorCat=$oldCatHash;OriginalEndpoint=$beforeEndpoint;Devcon=$devcon}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'RecoveryPlan.json') -Encoding UTF8
@@ -238,25 +238,24 @@ exit /b %errorlevel%
    if(Test-Path -LiteralPath $clockPath -PathType Leaf){$clockRows=@(Import-Csv -LiteralPath $clockPath)}
    $clock=$null
    if($clockRows.Count -eq 1){$clock=$clockRows[0]}
-   $clockPass=($null -ne $clock -and $clock.frames -eq "$frames" -and $clock.seconds -eq "$seconds" -and $clock.clock_screen -ceq 'SCREEN_PASS')
-   $pass=($negotiated -eq $frames -and $pcmPass -and $clockPass -and $diagnosticSeen -and $faults -eq 0)
-   $trials.Add([pscustomobject]@{Frames=$frames;Trial=$i;SecondsTarget=$seconds;NegotiatedFrames=$negotiated;TestExit=$rc;PcmGate=$pcmPass;ClockScreen=$clockPass;EffectiveHz=$clock.effective_rate_hz;DriftMs=$clock.drift_ms;GapsOver2T=$clock.gaps_over_2T;Branch13=$faults;Branch53=$recoveries;DiagnosticEventsPresent=$diagnosticSeen;SlotObservationsPresent=$slotSeen;Pass=$pass})
+   $clockMeasured=($null -ne $clock -and $clock.frames -eq "$frames" -and $clock.seconds -eq "$seconds" -and $clock.measurement_status -ceq 'MEASURED')
+   $pass=($negotiated -eq $frames -and $pcmPass -and $diagnosticSeen -and $faults -eq 0)
+   $trials.Add([pscustomobject]@{Frames=$frames;Trial=$i;SecondsTarget=$seconds;NegotiatedFrames=$negotiated;TestExit=$rc;PcmGate=$pcmPass;ClockMeasured=$clockMeasured;MeasurementStatus=$clock.measurement_status;EffectiveHz=$clock.effective_rate_hz;DriftMs=$clock.drift_ms;JitterP99Ms=$clock.jitter_p99_ms;JitterMaxMs=$clock.jitter_max_ms;GapsOver2T=$clock.gaps_over_2T;Branch13=$faults;Branch53=$recoveries;DiagnosticEventsPresent=$diagnosticSeen;SlotObservationsPresent=$slotSeen;Pass=$pass})
    $trials|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'Trials.csv')
    AssertIdentity $newSys $newInfHash ("After_"+$label)
-   Write-Host "FRAMES=$frames TRIAL=$i PCM=$pcmPass CLOCK=$clockPass BRANCH53=$recoveries PASS=$pass"
+   Write-Host "FRAMES=$frames TRIAL=$i PCM=$pcmPass CLOCK_MEASURED=$clockMeasured BRANCH53=$recoveries PASS=$pass"
    if(-not $pass){
     if($negotiated -ne $frames){throw "Negotiation not confirmed for $frames frames; stop descent"}
     if(-not $pcmPass){throw "PCM failure at $label; stop descent"}
-    if(-not $clockPass){throw "Historical clock screen not met at $label; stop descent"}
     throw "Diagnostic gate not met at $label; stop descent"
    }
    ++$completed;$passedSeconds+=$seconds
   }
   $lowest=$frames
-  Write-Host "STAGE_PASS=$frames LOWEST_SCREENED_FRAMES=$lowest"
+  Write-Host "STAGE_PASS=$frames LOWEST_PCM_SCREENED_FRAMES=$lowest"
  }
  $phase='DESCENT_RECORDED';$code=0
- Write-Host 'ALL_STAGES_PASS (R1 research only; no product approval)'
+ Write-Host 'ALL_PCM_STAGES_PASS (R1 research only; performance approval separate)'
 }catch{
  $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'Failure.txt') -Encoding UTF8
  Write-Warning "$phase : $($_.Exception.Message)"
@@ -284,7 +283,7 @@ exit /b %errorlevel%
    Write-Warning "RECOVERY_HOLD: $($_.Exception.Message); no forced reboot/removal or registry change"
   }
  }
- @{Phase=$phase;ExitCode=$code;PlannedTrials=32;AttemptedTrials=$attempted;PassedTrials=$completed;FramePlan=$framePlan;SecondsPerStage=$durationPlan;LowestScreenedFrames=$lowest;PassedSignalSeconds=$passedSeconds;DiagnosticSource=$sourceSha;TesterSource=$testerSource;PriorSource=$priorSource;UserBuildPerformed=$built;DriverBuildPerformed=$false;DriverSigningPerformed=$false;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;YouTubeTestPerformed=($attempted -gt 0);YouTubeSeparateOutputConfirmed=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+ @{Phase=$phase;ExitCode=$code;PlannedTrials=32;AttemptedTrials=$attempted;PassedTrials=$completed;FramePlan=$framePlan;SecondsPerStage=$durationPlan;LowestPcmScreenedFrames=$lowest;PassedSignalSeconds=$passedSeconds;DiagnosticSource=$sourceSha;TesterSource=$testerSource;PriorSource=$priorSource;UserBuildPerformed=$built;DriverBuildPerformed=$false;DriverSigningPerformed=$false;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;YouTubeTestPerformed=($attempted -gt 0);YouTubeSeparateOutputConfirmed=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
  $manifest=Join-Path $work 'FileHashes.csv'
  Get-ChildItem -LiteralPath $work -Recurse -File|Where-Object {$_.FullName -ne $manifest}|Sort-Object FullName|ForEach-Object {
   [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
@@ -296,7 +295,7 @@ exit /b %errorlevel%
   Write-Host "EVIDENCE_ZIP=$zip"
   Write-Host "EVIDENCE_ZIP_SHA256=$(Hash $zip)"
  }catch{$code=2;Write-Warning "ZIP_FAILED_RAW_RETAINED=$work : $($_.Exception.Message)"}
- Write-Host "STEP07_R1_DESCENT_EXIT=$code PASSED=$completed/32 LOWEST_SCREENED_FRAMES=$lowest RECOVERY=$recovery"
+ Write-Host "STEP07_R1_DESCENT_EXIT=$code PASSED=$completed/32 LOWEST_PCM_SCREENED_FRAMES=$lowest RECOVERY=$recovery"
  Write-Host "RESULT_FOLDER=$work"
 }
 exit $code
