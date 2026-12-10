@@ -1,4 +1,4 @@
-# STEP04: initial pre-roll generation mapping; incremental driver only; both user EXEs reused.
+# STEP04: exact endpoint naming; preserve verified PCM; receiver reused, test name check rebuilt.
 # Based on E02 Prepare_1ms.ps1 / R20 identity checks. No boot/trust/power changes.
 [CmdletBinding()]
 param(
@@ -9,10 +9,11 @@ param(
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='fd9ecd00092068198b46a0dbe24d867d2d7d2129'
+$sourceSha='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5'
 $userBuiltSourceSha='0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b'
-$previousDriverSourceSha='c2bf59690ca9f57a3abbeb0d292d126b73c0c5fc'
-$userTestBuiltSourceSha='c2bf59690ca9f57a3abbeb0d292d126b73c0c5fc'
+$previousDriverSourceSha='fd9ecd00092068198b46a0dbe24d867d2d7d2129'
+$userTestBuiltSourceSha=$sourceSha
+$priorUserTestSourceSha='fd9ecd00092068198b46a0dbe24d867d2d7d2129'
 $driverBuiltSourceSha=$null
 $driverBuildPerformed=$false
 $userBuildPerformed=$false
@@ -107,8 +108,8 @@ function AssertDisplayNames {
    FileDescription=$versionInfo.FileDescription;CompanyName=$versionInfo.CompanyName;
    ProductName=$versionInfo.ProductName;InternalName=$versionInfo.InternalName;OriginalFilename=$versionInfo.OriginalFilename} |
   ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'InstalledDisplayNames.json') -Encoding UTF8
- if($desc -cne 'DSDPCM (Sound-Device)' -or
-    ($d.FriendlyName -and [string]$d.FriendlyName -notlike '*DSDPCM (Sound-Device)*') -or
+ if($desc -cne 'Sound-Device' -or
+    ([string]$d.FriendlyName -cne 'Sound-Device') -or
     $mfg -cne 'DSDPCM' -or $provider -cne 'DSDPCM' -or
     $driverDisplay -cne 'Sound-Device' -or $versionInfo.FileDescription -cne 'Sound-Device' -or
     $versionInfo.CompanyName -cne 'DSDPCM' -or $versionInfo.ProductName -cne 'DSDPCM Sound Device' -or
@@ -308,22 +309,26 @@ try{
  }
  $entries=@(& $git -C $checkout ls-tree -r $sourceSha -- product/e02)
  if($LASTEXITCODE -ne 0 -or $entries.Count -ne 44){throw 'Pinned product tree count mismatch'}
- # Field 07 built both user tools; exactly one driver-only blob changed.
- $builtEntries=@(& $git -C $checkout ls-tree -r $userTestBuiltSourceSha -- product/e02)
- if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Successful prior source tree unavailable; no reuse'}
- $relative='product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp'
- $oldEntry="100644 blob 4d10792be930c43c629b22ddc7e4c94172dfb15a`t$relative"
- $newEntry="100644 blob 7c95b8904a24d1f940ceb65bc0aa01cc7c095833`t$relative"
- if(@($builtEntries | Where-Object {$_ -ceq $oldEntry}).Count -ne 1 -or
-    @($entries | Where-Object {$_ -ceq $newEntry}).Count -ne 1){
-  throw 'Unexpected delivery blob; no reuse'
+ # Compare to Field 08 PASS product; only INF and existing test name check may differ.
+ $builtEntries=@(& $git -C $checkout ls-tree -r $previousDriverSourceSha -- product/e02)
+ if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Field 08 source tree unavailable'}
+ $changedInputs=@(
+  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.inf';Old='69475a29c821b8731f4261dfc1e10d2ac1c61745';New='fb0054fd680d7d35763311ed710d7ffc12d68e85'},
+  @{Path='product/e02/tools/PcmStep04Test.cpp';Old='7276fcc5b13f96982a26a3f6b84cbfeafc3a8aac';New='55310bc6bb3874107fc6b2ae265cb3c0c71b3385'}
+ )
+ $builtOther=@($builtEntries)
+ $currentOther=@($entries)
+ foreach($change in $changedInputs){
+  $relative=$change.Path
+  $oldEntry="100644 blob $($change.Old)`t$relative"
+  $newEntry="100644 blob $($change.New)`t$relative"
+  if(@($builtOther | Where-Object {$_ -ceq $oldEntry}).Count -ne 1 -or
+     @($currentOther | Where-Object {$_ -ceq $newEntry}).Count -ne 1){throw "Unexpected naming input: $relative"}
+  $builtOther=@($builtOther | Where-Object {$_ -cne $oldEntry})
+  $currentOther=@($currentOther | Where-Object {$_ -cne $newEntry})
  }
- $builtOther=@($builtEntries | Where-Object {$_ -cne $oldEntry})
- $currentOther=@($entries | Where-Object {$_ -cne $newEntry})
- if($builtOther.Count -ne 43 -or $currentOther.Count -ne 43 -or
-    ($builtOther -join "`n") -cne ($currentOther -join "`n")){
-  throw 'Unexpected changes outside delivery implementation; no reuse'
- }
+ if($builtOther.Count -ne 42 -or $currentOther.Count -ne 42 -or
+    ($builtOther -join "`n") -cne ($currentOther -join "`n")){throw 'Unexpected changes outside naming inputs'}
  $restored=0
  $manifest=@(foreach($entry in $entries){
   if($entry -notmatch '^100644 blob ([0-9a-f]{40})\t(product/e02/.+)$'){throw "Unexpected tree entry: $entry"}
@@ -369,41 +374,50 @@ try{
  $originalCopy=Join-Path $work 'OriginalUserArtifacts.json'
  Copy-Item -LiteralPath $originalUserManifest -Destination $originalCopy
  if((Hash $originalCopy) -ne (Hash $originalUserManifest)){throw 'Original user manifest copy mismatch'}
- $diagnosticUser=Join-Path $cache ('UserTools_'+$userTestBuiltSourceSha)
- $diagnosticManifest=Join-Path $cache ('UserArtifacts_'+$userTestBuiltSourceSha+'.json')
- $diagnosticIdentity=$toolIdentity.Replace($sourceSha,$userTestBuiltSourceSha)
- if(-not(CheckCache $diagnosticManifest $diagnosticUser $userNames $diagnosticIdentity)){
-  throw 'Field 07 verified diagnostic tools unavailable; no rebuild'
+ $priorUser=Join-Path $cache ('UserTools_'+$priorUserTestSourceSha)
+ # Field 08 reused Field 07 EXEs into its evidence directory; the actual
+ # diagnostic build cache still resides under the Field 07 product SHA.
+ $priorManifest=Join-Path $cache ('UserArtifacts_'+$priorUserTestSourceSha+'.json')
+ $priorMeta=Get-Content -LiteralPath $priorManifest -Raw | ConvertFrom-Json
+ $diagnosticSource=[string]$priorMeta.TestBuiltSourceSha
+ if($diagnosticSource -cne 'c2bf59690ca9f57a3abbeb0d292d126b73c0c5fc'){throw 'Unexpected prior diagnostic source'}
+ $priorUser=Join-Path $cache ('UserTools_'+$diagnosticSource)
+ $diagnosticManifest=Join-Path $cache ('UserArtifacts_'+$diagnosticSource+'.json')
+ $diagnosticIdentity=$toolIdentity.Replace($sourceSha,$diagnosticSource)
+ if(-not(CheckCache $diagnosticManifest $priorUser $userNames $diagnosticIdentity)){throw 'Prior diagnostic cache unavailable'}
+ if((Hash (Join-Path $cachedUser 'PcmReceiver.exe')) -ne (Hash (Join-Path $priorUser 'PcmReceiver.exe'))){throw 'Receiver identity mismatch'}
+ $diagnosticUser=Join-Path $cache ('UserTools_'+$sourceSha)
+ New-Item -ItemType Directory -Path $diagnosticUser -Force | Out-Null
+ if(-not(CheckCache $userManifest $diagnosticUser $userNames $toolIdentity)){
+  Copy-Item -LiteralPath (Join-Path $cachedUser 'PcmReceiver.exe') -Destination $diagnosticUser -Force
+  $phase='USER_NAMECHECK_BUILD'
+  $src=Join-Path $srcRoot 'product\e02'
+  $batch=@"
+@echo off
+call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
+if errorlevel 1 exit /b 1
+cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "$src\tools\PcmStep04Test.cpp" /Fe:PcmStep04Test.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib
+exit /b %errorlevel%
+"@
+  [IO.File]::WriteAllText((Join-Path $diagnosticUser 'BuildUser.cmd'),$batch,[Text.Encoding]::Default)
+  Push-Location $diagnosticUser
+  try{Checked $env:ComSpec @('/d','/c','BuildUser.cmd') (Join-Path $work 'UserBuild.log')}finally{Pop-Location}
+  $userBuildPerformed=$true
+  SaveCache $userManifest $diagnosticUser $userNames $toolIdentity
  }
- $diag=Get-Content -LiteralPath $diagnosticManifest -Raw | ConvertFrom-Json
- if($diag.SourceSha -cne $userTestBuiltSourceSha -or
-    $diag.Configuration -cne 'Release|x64|SdpcmSyntheticTrace=true' -or
-    @($diag.Files).Count -ne 2 -or -not $diag.BuildEvidencePath){
-  throw 'Diagnostic manifest provenance mismatch'
- }
- if((Hash (Join-Path $cachedUser 'PcmReceiver.exe')) -ne (Hash (Join-Path $diagnosticUser 'PcmReceiver.exe'))){
-  throw 'Receiver bytes differ from original verified successful build'
- }
- $diagCopy=Join-Path $work 'PriorDiagnosticArtifacts.json'
- Copy-Item -LiteralPath $diagnosticManifest -Destination $diagCopy
- if((Hash $diagCopy) -ne (Hash $diagnosticManifest)){throw 'Diagnostic manifest copy mismatch'}
+ if((Hash (Join-Path $cachedUser 'PcmReceiver.exe')) -ne (Hash (Join-Path $diagnosticUser 'PcmReceiver.exe'))){throw 'Receiver bytes changed'}
  $user=Join-Path $work 'UserTools'
- New-Item -ItemType Directory -Path $user -Force | Out-Null
+ New-Item -ItemType Directory -Path $user | Out-Null
  foreach($name in $userNames){Copy-Item -LiteralPath (Join-Path $diagnosticUser $name) -Destination $user}
- if(-not(CheckCache $diagnosticManifest $user $userNames $diagnosticIdentity)){throw 'Reused user output copy mismatch'}
- @{Identity=$toolIdentity;SourceSha=$sourceSha;Configuration=$diag.Configuration;Files=$diag.Files;
-  BuildEvidencePath=$diag.BuildEvidencePath;ReceiverBuiltSourceSha=$userBuiltSourceSha;
-  TestBuiltSourceSha=$userTestBuiltSourceSha;ReuseEvidencePath=$work} |
-  ConvertTo-Json -Depth 4 | Set-Content -LiteralPath ($userManifest+'.tmp') -Encoding UTF8
- Move-Item -LiteralPath ($userManifest+'.tmp') -Destination $userManifest -Force
- $reuse=@{Identity=$toolIdentity;SourceSha=$sourceSha;ReceiverBuiltSourceSha=$userBuiltSourceSha;TestBuiltSourceSha=$userTestBuiltSourceSha;
+ if(-not(CheckCache $userManifest $user $userNames $toolIdentity)){throw 'User tool output copy mismatch'}
+ @{SourceSha=$sourceSha;ReceiverBuiltSourceSha=$userBuiltSourceSha;TestBuiltSourceSha=$sourceSha;
   OriginalManifestPath=$originalUserManifest;OriginalManifestSHA256=(Hash $originalCopy);
-  PriorDiagnosticManifestPath=$diagnosticManifest;PriorDiagnosticManifestSHA256=(Hash $diagCopy);
-  ReuseBasis='43 identical product inputs; only pinned driver PcmDelivery.cpp changed; both original EXEs hash verified';
-  ReceiverBuildPerformed=$false;TestBuildPerformed=$false}
- $reuse | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $work 'UserReuse.json') -Encoding UTF8
- $buildDecision='RECEIVER_REUSED_VERIFIED;EXISTING_TEST_DIAGNOSTIC_REUSED'
- Write-Host "RECEIVER_REUSED_VERIFIED RECEIVER_SOURCE=$userBuiltSourceSha TEST_SOURCE=$userTestBuiltSourceSha TEST_BUILD_PERFORMED=$userBuildPerformed"
+  ReuseBasis='42/44 inputs identical to Field 08 PASS; only INF names and existing test exact name gate changed';
+  ReceiverBuildPerformed=$false;TestBuildPerformed=$userBuildPerformed} |
+  ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'UserReuse.json') -Encoding UTF8
+ $buildDecision='RECEIVER_REUSED_VERIFIED'
+ if($userBuildPerformed){$buildDecision+=';EXISTING_TEST_NAMECHECK_BUILT'}else{$buildDecision+=';EXISTING_TEST_NAMECHECK_REUSED'}
+ Write-Host "RECEIVER_REUSED_VERIFIED RECEIVER_SOURCE=$userBuiltSourceSha TEST_SOURCE=$sourceSha TEST_BUILD_PERFORMED=$userBuildPerformed"
 
  $phase='SYNTHETIC_BUILD'
  $driverDir=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver'

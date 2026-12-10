@@ -1,0 +1,4 @@
+# STEP04 — 출력 장치명 최종 정정
+설계자 확정: SMSL VMV D2R(VMV USB DAC)와 동일한 구조의 **DSDPCM(Sound-Device)**. 엔드포인트명 DSDPCM, 어댑터명 Sound-Device, 공백 및 스피커 접두어 없음. 기존 공백 포함 규격을 이 항목에 한하여 대체한다. 제품 풀네임 DSDPCM Sound Device, 제조사 DSDPCM, 드라이버 표시명 Sound-Device 및 내부 식별자 유지.
+
+Field 08 PASS 제품 fd9ecd00092068198b46a0dbe24d867d2d7d2129 대비 수정 제품 f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5: 42/44 동일, AudioCodec.inf 및 기존 PcmStep04Test.cpp의 표시명 검사만 변경. PCM 취득/전달/보호/ABI/1ms/타이머/핀 종류 불변. Microsoft [장치별 KS friendly name](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/friendly-names-for-audio-endpoint-devices) 지침에 따른 장치 로컬 MediaCategories 등록, 인터페이스/어댑터 이름 분리, EP 속성 지정. 기존 시험기에서 MMDevice friendly name exact match 적용. OS 자동 조합/기존 endpoint cache의 실제 반영 여부 미확인. 전역 레지스트리/타 장치 변경 금지. 기존 캐시 증분 빌드, 기존 수신기 재사용, 기존 시험기 이름 검사 변경만 재컴파일. Field 시험 후 원본 E02 복구 유지. 실제 설치된 출력 목록 표시 및 기존 무손실 공급 재확인 전 승인 아님.
