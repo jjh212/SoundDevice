@@ -1,0 +1,6 @@
+# R3 descent — conditional phase recovery
+[한국어](R3_DESCENT_KO.md)
+
+2026-12-11, [R3 candidate 7c3dbf2a37c40a2dcf0bdb79921767a6ad54f379](https://github.com/jjh212/SoundDevice/blob/7c3dbf2a37c40a2dcf0bdb79921767a6ad54f379/docs/development/STEP05/R3_PHASE_RECOVERY.md). Freeze R1/R2 sources/packages. Clone R2 tree and verify 44 blobs and unsigned SYS/INF hashes; change only StreamEngine.cpp and PcmDelivery.cpp (diagnostic logging). One driver build/sign, exact existing tester dd5c1df9a24d427e3138ea185a0810b438fcc1a0 SHA256 6042D3899AAD627ED49EF193CAE1742413F0E7660CF55F32BAD7A8F0755F0392 reused. Restore original installed product.
+
+Same approved 72→68→64→60→56→52→49→48, 10/10/10/60s, Acer X34 P AMD DP shared YouTube and interactive load. 48 only after 49. Stop first negotiation/PCM/diagnostic gate failure; exact PCM, normal terminal, zero Branch13. Clock/jitter/latency/resource measurements not descent gates. Record Branch55 count and amount; compare Branch53 total rebase minus Branch55 repayment against measured drift. 650us and T/8 experimental. Check regressions and 52 collision. Realtime product adoption and ACX presentation position continuity separate; actual Windows build/run pending. Register evidence and artifacts.
