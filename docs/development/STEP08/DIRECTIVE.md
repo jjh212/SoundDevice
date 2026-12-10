@@ -14,6 +14,23 @@ STEP 07 approved path, existing app acquisition evidence and endpoint/consumer c
 ## Implementation and confirmation scope
 Verify actual sustained acquisition and independent consumption for browser, game, streaming and music playback. Record app-specific format, routing and conditions preventing duplicate playback, self-output recapture and feedback. Correct only necessary compatibility defects. Identify unsupported or unverified apps and reasons. Claim app-original identity only with direct comparison evidence.
 
+### Representative apps and state-based tests
+Apply designer-approved policy in [overall directive §4.1–4.3](../../IMPLEMENTATION_DIRECTIVE.md). The table is designer-supplied classification, not PASS before actual app capability confirmation.
+
+| App | In-app output selection | Exclusive setting | Verification target |
+|---|---|---|---|
+| YouTube (browser) | No | No | Windows default shared |
+| PUBG | Yes | No | App-selected shared |
+| DJMAX | Yes | No | App-selected shared |
+| EZ2ON | Yes | No | App-selected shared |
+| TIDAL | Yes | Yes | Actual exclusive/shared with exclusive ON/OFF |
+
+- Record S01 (Windows default assignment), S02 (app configured to use Sound Device; distinguish explicit/default inherited selection), S03 (app exclusive configuration). Record configuration separately from actual stream open/ownership/PCM supply mode; mark unavailable information unknown. S03 logically requires S02; S01 is independent. Confirm app version and actual support.
+- Verify representative Windows default shared, app-selected shared and app exclusive routes. Account for both shared routes using the same Windows Audio Engine and minimize redundant tests. With multiple simultaneous shared apps, verify supply of the relevant endpoint mixer output.
+- Check actual exclusive-request priority over existing shared streams (when Windows preemption is permitted), absence of shared PCM mixing during exclusive ownership, rejection of second exclusive open, and normal contract reconnection of shared supply after exclusive release. Do not infer successful exclusive opening from settings alone. Record new epochs and normal termination/errors. Reuse STEP07 transition/recovery evidence. No OS policy changes, forced exclusive conversion or endpoint hiding required.
+- Record actual sustained P1→P2 supply, actual mode, accuracy/continuity, supply period and latency at evidenced boundaries for supported apps/formats. Separate shared latency from exclusive performance and assess low-latency feasibility for rhythm games. Reuse valid STEP05 instrumentation/evidence; without app-original/timing evidence, mark T01/T02 and app-original identity unverified. Do not substitute nominal periods for measured latency.
+- Do not execute/bypass anti-cheat games in test-signing state or protected content. If a game or TIDAL actual environment meets a prohibited condition, record non-execution reason and verify only the equivalent route with a permitted independent test program/unprotected signal. Never mark the target app verified on that basis. No standalone UI development or unapproved ABI changes.
+
 ## Prohibitions
 No protected-content bypass, anti-cheat game testing in test-signing state, high-latency loopback fallback, mandatory particular mode or unauthorized system changes. Retain the common prohibitions and preservation rules of the overall directive.
 

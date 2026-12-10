@@ -33,6 +33,41 @@ Preserve STEP 01 source intake PASS 36/36 and progression approval, including re
 - Do not tie acquisition to a fixed sample rate, bit depth, channel configuration or integer/float format. Record actual support and negotiation. Do not force 72 frames for every format.
 - Maintain endpoint/routing contracts that prevent duplicate original playback, self-output recapture and feedback. Physical output by the consumer is outside Sound Device scope.
 
+### 4.1 Target users and acquisition routes — designer-approved (2026-12-10)
+Principal users are advanced users seeking the lowest latency or highest sound quality. Exclusive mode is the core route; shared mode is a supplementary route for actual app compatibility. Do not sacrifice exclusive-mode accuracy, latency or stability for shared-mode support.
+
+| Route | User setting | Actual PCM acquisition |
+|---|---|---|
+| Windows shared | Sound Device is Windows default; app uses default route | Direct driver acquisition of PCM supplied by Windows Audio Engine/Mixer |
+| Application shared | App explicitly selects Sound Device; exclusive unsupported/OFF | Direct acquisition of PCM supplied through the same shared audio engine |
+| Application exclusive | App actually opens Sound Device in exclusive mode | Direct PCM acquisition bypassing Windows Mixer |
+
+Three user-facing routes, two actual acquisition paths (shared/exclusive). Explicit endpoint selection and actual exclusive open are distinct; do not claim mixer bypass or exclusive ownership from explicit selection alone. Explicit app routing takes precedence over default selection for that app, not exclusive ownership over other shared streams.
+
+### 4.2 States and priority
+| ID | State |
+|---|---|
+| S01 | Is Sound Device the Windows default output endpoint? |
+| S02 | Is the app configured to use Sound Device as output (explicit selection or effective target inherited from default; record selection method separately)? |
+| S03 | Is the app configured to use Sound Device in exclusive mode? |
+
+Logically S03=ON requires S02=ON; S01 is independent. Distinguish configuration from actual stream opening, ownership and supply; mark unexposed external app settings unknown. Configuration ON alone does not establish actual exclusive-open success. Do not equate RAW processing mode with exclusive mode. Establish actual mode identification from supported APIs/evidence; disclose unavailable information.
+
+Actual exclusive ownership > shared supply > idle. Under permitted Windows exclusive preemption policy, exclusive streams take precedence over shared streams; prohibit mixing other exclusive/shared sources into an active exclusive stream. A second exclusive open must be rejected. Check shared-route resumption capability after release. Do not assume stored endpoint selections across apps can be blocked; target actual opens/ownership. Endpoint hiding/disabling, forced exclusive conversion and OS policy bypass are not required. Multiple shared sources on one endpoint yield Windows Mixer output; do not claim pre-mixer per-app bit-perfect PCM. Preserve single-consumer/single-active-render-stream/epoch contract and normal termination/reconnection rules. Verify shared-to-exclusive transition and shared resumption after release under approved contract, including new epochs.
+
+No standalone Sound Device control panel, settings window or tray UI. Windows and apps own device selection/exclusive settings; Sound Processor/Engine or external consumers own presentation and necessary supported controls. Sound Device supplies supported status, information and control contracts. No changes to approved STEP03 ABI without separate authorization.
+
+### 4.3 Representative apps and test assignment
+| App | In-app output selection | Exclusive setting | Expected user route |
+|---|---|---|---|
+| YouTube (browser) | No | No | Windows shared |
+| PUBG | Yes | No | Application shared |
+| DJMAX | Yes | No | Application shared |
+| EZ2ON | Yes | No | Application shared |
+| TIDAL | Yes | Yes | Application exclusive (ON), shared (OFF) |
+
+The table is designer-supplied test classification, not verified version-specific app capabilities or product results. Record separate browser/OS per-app routing under actual conditions. Verify representative routes and exclusive preemption/ownership limits in [STEP08](development/STEP08/DIRECTIVE.md). Do not test anti-cheat games in test-signing state or protected content; record limitations. Permitted test programs using equivalent routes may verify the route itself, never substitute for app PASS. Measure actual shared-route latency where boundary evidence permits and assess latency reduction for rhythm games. Do not impose new arbitrary shared numerical limits or force exclusive support. Do not expand ongoing STEP04 or change the existing successful 72-frame baseline.
+
 ## 5. Delivery and public consumer contract
 Preserve acquired PCM sample values, frame count/order, channel order, sample rate and valid precision.
 Define format, frame range/sequence, buffer ownership/lifetime, synchronization, clock/time information and normal termination, interruption, error and reconnection semantics. Minimize unnecessary copying, waiting, computation and memory. Do not hide underruns, overruns or loss by silence insertion, overwrites or frame deletion. Select technology, ABI and buffer values from evidence, not arbitrary mandates.
