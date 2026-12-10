@@ -36,12 +36,42 @@
 #include <atomic>
 #include <thread>
 #include <exception>
+#include <psapi.h>
+#include <cwchar>
+#include <limits>
 using Microsoft::WRL::ComPtr;
 namespace fs = std::filesystem;
-constexpr UINT32 FS=48000, ALIGN=4;
+// STEP05-07: existing tester, explicit per-run configuration. The legacy
+// three-argument invocation retains the original 48k PCM16 3-second stimulus.
+static UINT32 FS=48000, ALIGN=4, Seconds=3;
+static USHORT ContainerBits=16, ValidBits=16;
+static UINT32 Encoding=1, LoadThreads=0;
+static bool Require72=true;
+static UINT32 parseUInt(const wchar_t* s) {
+    wchar_t* end=nullptr;
+    unsigned long v=std::wcstoul(s,&end,10);
+    if (!s[0] || !end || *end || v>std::numeric_limits<UINT32>::max() || s[0]==L'-')
+        throw std::runtime_error("invalid numeric test parameter");
+    return static_cast<UINT32>(v);
+}
+static void configure(int argc,wchar_t** argv) {
+    if(argc==4) return;
+    FS=parseUInt(argv[4]); auto bits=parseUInt(argv[5]); auto valid=parseUInt(argv[6]);
+    Encoding=parseUInt(argv[7]); Seconds=parseUInt(argv[8]); LoadThreads=parseUInt(argv[9]);
+    if (!(FS==44100||FS==48000||FS==88200||FS==96000||FS==176400||FS==192000) ||
+        !((Encoding==1 && ((bits==16&&valid==16)||(bits==24&&valid==24)||
+                           (bits==32&&(valid==24||valid==32)))) ||
+          (Encoding==3&&bits==32&&valid==32)) ||
+        (Seconds!=3&&Seconds!=60)||LoadThreads>1)
+        throw std::runtime_error("unsupported synthetic test configuration");
+    ContainerBits=static_cast<USHORT>(bits);ValidBits=static_cast<USHORT>(valid);
+    ALIGN=2u*ContainerBits/8u;
+    Require72=(FS==48000&&ContainerBits==16&&ValidBits==16&&Encoding==1);
+}
 const GUID G1={0xd5014711,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x01}};
 const GUID G2={0xd5014712,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x02}};
 const GUID PCM_GUID={1,0,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}};
+const GUID FLOAT_GUID={3,0,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}};
 static LONGLONG freq;
 static LONGLONG qpc(){LARGE_INTEGER q; QueryPerformanceCounter(&q); return q.QuadPart;}
 static double ms(LONGLONG t){return 1000.0*double(t)/double(freq);}
@@ -66,16 +96,32 @@ struct Trace{
     ~Trace(){stop();}
 };
 static uint32_t token(UINT32 i,uint32_t seed){return ((i+1u)*0x9e3779b1u)^seed;}
-static WAVEFORMATEXTENSIBLE fmt(){WAVEFORMATEXTENSIBLE w{};w.Format.wFormatTag=WAVE_FORMAT_EXTENSIBLE;w.Format.nChannels=2;w.Format.nSamplesPerSec=FS;w.Format.wBitsPerSample=16;w.Format.nBlockAlign=ALIGN;w.Format.nAvgBytesPerSec=FS*ALIGN;w.Format.cbSize=22;w.Samples.wValidBitsPerSample=16;w.dwChannelMask=3;w.SubFormat=PCM_GUID;return w;}
+// Deterministic bit patterns. Legacy PCM16 is byte-identical to R20/STEP04.
+static void sampleFrame(uint8_t* dst,UINT32 frame,uint32_t seed) {
+    if(ContainerBits==16) {uint32_t v=token(frame,seed);std::memcpy(dst,&v,4);return;}
+    const UINT32 bytes=ContainerBits/8u;
+    for(UINT32 ch=0;ch<2;++ch) {
+        uint32_t v=token(frame*2u+ch,seed);
+        if(Encoding==3) v=(v&0x807fffffu)|0x3e800000u; // finite float, +/- [0.25,0.5)
+        else if(ContainerBits==32&&ValidBits==24) v &= 0xffffff00u;
+        std::memcpy(dst+ch*bytes,&v,bytes);
+    }
+}
+static WAVEFORMATEXTENSIBLE fmt(){WAVEFORMATEXTENSIBLE w{};w.Format.wFormatTag=WAVE_FORMAT_EXTENSIBLE;w.Format.nChannels=2;w.Format.nSamplesPerSec=FS;w.Format.wBitsPerSample=ContainerBits;w.Format.nBlockAlign=static_cast<WORD>(ALIGN);w.Format.nAvgBytesPerSec=FS*ALIGN;w.Format.cbSize=22;w.Samples.wValidBitsPerSample=ValidBits;w.dwChannelMask=3;w.SubFormat=Encoding==3?FLOAT_GUID:PCM_GUID;return w;}
 static ComPtr<IAudioClient> activate(IMMDevice* dev){ComPtr<IAudioClient> c;hr(dev->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf())),"activate IAudioClient");return c;}
 struct Opened{ComPtr<IAudioClient> c;UINT32 n;double period;};
 static Opened open(IMMDevice* dev,REFERENCE_TIME requested){
     auto w=fmt();WAVEFORMATEX plain=w.Format;plain.wFormatTag=WAVE_FORMAT_PCM;plain.cbSize=0;
     auto c=activate(dev);WAVEFORMATEX* use=&w.Format;HRESULT h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
-    if(h!=S_OK){use=&plain;h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);if(h!=S_OK)throw std::runtime_error("48 kHz PCM16 stereo exclusive unsupported");}
+    if(h!=S_OK){
+        // Plain PCM cannot express 24 valid bits in a 32-bit container.
+        if(Encoding!=1||ValidBits!=ContainerBits) hr(FAILED(h)?h:E_FAIL,"exact extensible format unsupported");
+        use=&plain;h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+        if(h!=S_OK)hr(FAILED(h)?h:E_FAIL,"exact PCM format unsupported");
+    }
     h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);
     if(h==AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED){UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize alignment");requested=(REFERENCE_TIME)llround(10000000.0*n/FS);c=activate(dev);h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);}
-    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS)throw std::runtime_error("unexpected buffer size");return {c,n,1000.0*n/FS};
+    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS||uint64_t(n)*ALIGN>16384)throw std::runtime_error("negotiated packet exceeds existing payload cap");return {c,n,1000.0*n/FS};
 }
 
 struct TraceChunk {
@@ -309,13 +355,13 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
             }
         }
         if (h.sample_rate_hz!=FS || h.block_align!=ALIGN || h.channels!=2 ||
-            h.container_bits!=16 || h.valid_bits!=16 || h.encoding!=1) ++p0Bad;
+            h.container_bits!=ContainerBits || h.valid_bits!=ValidBits || h.encoding!=Encoding ||
+            h.avg_bytes_per_sec!=FS*ALIGN || h.qpc_frequency!=uint64_t(freq)) ++p0Bad;
         else for (uint32_t i=0;i<h.frame_count;++i) {
-            uint32_t actual=0;
-            std::memcpy(&actual,payload+size_t(i)*ALIGN,ALIGN);
+            uint8_t expected[8]{};
             uint64_t index=p2Frames+i;
-            uint32_t expected=index<signalFrames?token(static_cast<UINT32>(index),seed):0;
-            if (actual!=expected) ++p0Bad;
+            if(index<signalFrames) sampleFrame(expected,static_cast<UINT32>(index),seed);
+            if (std::memcmp(expected,payload+size_t(i)*ALIGN,ALIGN)) ++p0Bad;
         }
         timing << h.record_seq << ',' << h.first_frame << ',' << h.frame_count << ','
                << h.p1_qpc << ',' << observed << ',' << h.qpc_frequency << ','
@@ -329,7 +375,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
     if (!timing) throw std::runtime_error("timing output failed");
     // P1/P2 comparison never trims any record or frame. P0 separately checks the
     // R20 deterministic signal and at most two explicit source-submitted zero tails.
-    bool pass=executionOk && sdclient::exactNormal(status) && p1Frames>0 &&
+    bool pass=executionOk && sdclient::exactNormal(status) && !status.pending_requests && !status.in_flight_requests && p1Frames>0 &&
         !duplicateRecords && !outOfOrderRecords && !gapRecords &&
         !lost && !p1.malformed && !modified && !missing && !extra && !metadata &&
         !sequenceErrors && !p0Bad && matched==p1Frames && matched==p2Frames &&
@@ -357,8 +403,8 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
     return pass;
 }
 int wmain(int argc, wchar_t** argv) {
-    if (argc!=4 || std::wstring(argv[2])!=L"--confirm-isolated-synthetic" || !argv[3][0]) {
-        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID\n"
+    if ((argc!=4 && argc!=10) || std::wstring(argv[2])!=L"--confirm-isolated-synthetic" || !argv[3][0]) {
+        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads]\n"
                      "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
                      "Close all other audio sources. No driver install or system change is performed here.\n";
         return 2;
@@ -371,11 +417,12 @@ int wmain(int argc, wchar_t** argv) {
     try {
         if (fs::exists(dir) || !fs::create_directories(dir)) throw std::runtime_error("output must be a new directory");
         created=true;
+        configure(argc,argv);
         LARGE_INTEGER q{};
-        QueryPerformanceFrequency(&q); freq=q.QuadPart;
+        if(!QueryPerformanceFrequency(&q)||q.QuadPart<=0) throw std::runtime_error("QPC frequency unavailable");freq=q.QuadPart;
         auto d=selectEndpoint(argv[3], dir);
         auto o=open(d.Get(),15000); // R20 72 frames @ 48k; not a global product requirement
-        if (o.n!=72) throw std::runtime_error("R20-equivalent negotiated 72 frames not confirmed");
+        if (Require72 && o.n!=72) throw std::runtime_error("R20-equivalent negotiated 72 frames not confirmed");
         Handle e;
         e.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
         if (!e.h) win(GetLastError(),"CreateEvent render");
@@ -387,12 +434,40 @@ int wmain(int argc, wchar_t** argv) {
         sdclient::Client consumer;
         consumer.prepare();
         consumer.arm();
-        const UINT32 total=FS*3;
+        const UINT32 total=FS*Seconds;
         const uint32_t seed=0xa5a5a5a5u ^ 0x01020305u;
         std::vector<Submit> subs;
         subs.reserve(total/o.n+4);
         std::vector<uint8_t> p2;
         p2.reserve(size_t(total/o.n+32)*(sizeof(uint64_t)+sizeof(sdpcm::Record)+o.n*ALIGN));
+        // Measure the live test process (producer + receiver + trace control)
+        // and machine-wide CPU separately. This is NOT driver-only accounting.
+        struct ResourceSample { uint64_t qpc,process100ns,idle100ns,kernel100ns,user100ns,ws,privateBytes,peakWs; };
+        auto ft=[](FILETIME t)->uint64_t{return uint64_t(t.dwLowDateTime)|(uint64_t(t.dwHighDateTime)<<32);};
+        auto snapshot=[&](){
+            FILETIME a{},b{},k{},u{},idle{},sk{},su{};
+            PROCESS_MEMORY_COUNTERS_EX mem{};mem.cb=sizeof(mem);
+            if(!GetProcessTimes(GetCurrentProcess(),&a,&b,&k,&u)||
+               !GetSystemTimes(&idle,&sk,&su)||
+               !GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem),sizeof(mem)))
+                throw std::runtime_error("resource counters unavailable");
+            return ResourceSample{uint64_t(qpc()),ft(k)+ft(u),ft(idle),ft(sk),ft(su),
+                mem.WorkingSetSize,mem.PrivateUsage,mem.PeakWorkingSetSize};
+        };
+        std::vector<ResourceSample> resource;resource.reserve(Seconds+10);
+        resource.push_back(snapshot());
+        // One ordinary-priority CPU worker, no affinity or OS/power changes.
+        // Bounded 1-thread load, actual CPU deltas recorded, not a saturation claim.
+        std::atomic<bool> loadStop{false};
+        std::thread load;
+        struct JoinLoad {std::atomic<bool>& stop;std::thread& thread;
+            ~JoinLoad(){stop.store(true);if(thread.joinable())thread.join();}
+        } joinLoad{loadStop,load};
+        if(LoadThreads) load=std::thread([&]{
+            volatile uint64_t value=1;
+            while(!loadStop.load(std::memory_order_relaxed))
+                for(unsigned i=0;i<4096;++i) value=value*6364136223846793005ull+1;
+        });
         std::atomic<bool> done{false}, abort{false};
         std::exception_ptr producerError;
         std::thread producer([&] {
@@ -409,10 +484,9 @@ int wmain(int argc, wchar_t** argv) {
                     hr(render->GetBuffer(o.n,&p),"GetBuffer");
                     UINT32 n=tail?0:std::min(o.n,total-sent);
                     for (UINT32 j=0;j<n;++j) {
-                        uint32_t v=token(sent+j,seed);
-                        std::memcpy(p+4ull*j,&v,4);
+                        sampleFrame(p+size_t(ALIGN)*j,sent+j,seed);
                     }
-                    if (n<o.n) std::memset(p+4ull*n,0,4ull*(o.n-n));
+                    if (n<o.n) std::memset(p+size_t(ALIGN)*n,0,size_t(ALIGN)*(o.n-n));
                     LONGLONG t=qpc();
                     hr(render->ReleaseBuffer(o.n,0),"ReleaseBuffer");
                     // Preserve all actual submissions, including explicit zero tails.
@@ -444,9 +518,10 @@ int wmain(int argc, wchar_t** argv) {
         };
         std::exception_ptr readError;
         try {
-            auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(20);
+            auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(Seconds+20);
             while (!done.load()) {
                 bool progress=consumer.pump(100,receive);
+                if(qpc()-static_cast<LONGLONG>(resource.back().qpc)>=freq) resource.push_back(snapshot());
                 if (!progress || consumer.aborted()) {
                     auto s=consumer.status();
                     if (s.state==sdpcm::StateFault) { abort.store(true); break; }
@@ -455,11 +530,20 @@ int wmain(int argc, wchar_t** argv) {
             }
         } catch (...) { readError=std::current_exception(); abort.store(true); }
         producer.join();
+        loadStop.store(true);if(load.joinable())load.join();
         sdpcm::Status terminal{};
         bool statusValid=false;
         try { terminal=consumer.stopAndDrain(receive); statusValid=true; }
         catch (...) { if (!readError) readError=std::current_exception(); }
+        resource.push_back(snapshot());
         trace.stop();
+        {
+            std::ofstream out(dir/L"Resources.csv");
+            out<<"qpc,process_cpu_100ns,system_idle_100ns,system_kernel_100ns,system_user_100ns,working_set_bytes,private_bytes,peak_working_set_bytes\n";
+            for(const auto& x:resource)
+                out<<x.qpc<<','<<x.process100ns<<','<<x.idle100ns<<','<<x.kernel100ns<<','<<x.user100ns<<','<<x.ws<<','<<x.privateBytes<<','<<x.peakWs<<'\n';
+            if(!out)throw std::runtime_error("resource evidence write failed");
+        }
         save(dir/L"P2.bin",p2.data(),p2.size());
         if (statusValid) save(dir/L"TerminalStatus.bin",&terminal,sizeof(terminal));
         std::ofstream sf(dir/L"Submissions.csv");
@@ -469,7 +553,7 @@ int wmain(int argc, wchar_t** argv) {
         if (!sf) throw std::runtime_error("submission output failed");
         sf.close();
         std::ofstream context(dir/L"Context.txt");
-        context<<"sample_rate=48000\npcm=16bit_stereo\nrequested_100ns=15000\nnegotiated_frames="<<o.n
+        context<<"sample_rate="<<FS<<"\nchannels=2\ncontainer_bits="<<ContainerBits<<"\nvalid_bits="<<ValidBits<<"\nencoding="<<Encoding<<"\nseconds="<<Seconds<<"\nload_threads="<<LoadThreads<<"\nrequested_100ns=15000\nnegotiated_frames="<<o.n
                <<"\nqpc_frequency="<<freq<<"\nsession_id="<<consumer.caps().session_id
                <<"\nmax_payload="<<consumer.caps().max_payload_bytes
                <<"\nmax_requests="<<consumer.caps().max_pending_requests
