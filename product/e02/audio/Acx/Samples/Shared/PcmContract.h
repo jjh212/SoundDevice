@@ -1,14 +1,25 @@
 // DSDPCM Sound Device: public PCM consumer ABI v1.
 #pragma once
+// MSVC /kernel defines _KERNEL_MODE. Do not import VC user CRT headers
+// into WDK kernel translation units (km/crt/crtdefs.h is already in use).
+#if !defined(_KERNEL_MODE)
 #include <stdint.h>
 #include <stddef.h>
+#endif
 
 namespace sdpcm {
+#if defined(_KERNEL_MODE)
+using uint16_t = unsigned short;
+using uint32_t = unsigned int;
+using uint64_t = unsigned long long;
+static_assert(sizeof(uint16_t) == 2 && sizeof(uint32_t) == 4 &&
+              sizeof(uint64_t) == 8, "Kernel ABI integer widths");
+#endif
 constexpr uint32_t Version = 1;
 constexpr uint32_t GetCaps = 0x80006000, GetStatus = 0x80006004;
 constexpr uint32_t Arm = 0x8000E008, Receive = 0x8000600E, Stop = 0x8000E010;
 constexpr uint32_t Eos = 1;
-constexpr uint64_t Unknown = UINT64_MAX;
+constexpr uint64_t Unknown = ~uint64_t{0};
 constexpr wchar_t DevicePath[] = L"\\\\.\\DSDPCM-SoundDevice-PCM-v1";
 enum State : uint32_t {
     StateOpen, StateArmed, StateRunning, StateDraining, StateEnded,
@@ -53,7 +64,13 @@ static_assert(sizeof(Input) == 16, "Input ABI");
 static_assert(sizeof(Caps) == 48, "Caps ABI");
 static_assert(sizeof(Record) == 96, "Record ABI");
 static_assert(sizeof(Status) == 104, "Status ABI");
+#if defined(_KERNEL_MODE)
+// The supported MSVC compiler supplies this constant-expression intrinsic;
+// avoid the VC stddef/vcruntime header solely for offsetof.
+#define SDPCM_OFFSET(T, F, N) static_assert(__builtin_offsetof(T, F) == N, #T "." #F)
+#else
 #define SDPCM_OFFSET(T, F, N) static_assert(offsetof(T, F) == N, #T "." #F)
+#endif
 SDPCM_OFFSET(Input,version,0); SDPCM_OFFSET(Input,struct_bytes,4); SDPCM_OFFSET(Input,session_id,8);
 SDPCM_OFFSET(Caps,version,0); SDPCM_OFFSET(Caps,struct_bytes,4); SDPCM_OFFSET(Caps,session_id,8);
 SDPCM_OFFSET(Caps,qpc_frequency,16); SDPCM_OFFSET(Caps,max_payload_bytes,24);

@@ -46,7 +46,7 @@ KSPIN_LOCK gLock;
 KMUTEX gLifecycle;
 LIST_ENTRY gDevices;
 ULONG gDeviceCount;
-uint64_t gSessionId;
+sdpcm::uint64_t gSessionId;
 ControlContext* gControl;
 
 class Lock {
@@ -107,7 +107,7 @@ void FinishIfDrained(ControlContext* c) {
     KeSetEvent(&c->terminalEvent, IO_NO_INCREMENT, FALSE);
 }
 void Terminate(ControlContext* c, State state, Reason reason,
-               uint64_t packet = Unknown, bool unknownGap = false) {
+               sdpcm::uint64_t packet = Unknown, bool unknownGap = false) {
     if (!c || !c->file || c->status.state >= StateDraining) return;
     c->status.state = StateDraining;
     c->status.reason = reason;
@@ -379,7 +379,7 @@ NTSTATUS CreateControl(WDFDRIVER driver, ControlContext** output) {
     c->caps.qpc_frequency = freq.QuadPart;
     c->caps.max_payload_bytes = PayloadCap;
     c->caps.max_pending_requests = CreditCap;
-    c->caps.max_retained_output_bytes = uint64_t(OutputBytes) * CreditCap;
+    c->caps.max_retained_output_bytes = sdpcm::uint64_t(OutputBytes) * CreditCap;
     c->caps.min_arm_credits = 2;
     KeInitializeEvent(&c->terminalEvent, NotificationEvent, TRUE);
     KeInitializeEvent(&c->copyIdle, NotificationEvent, TRUE);

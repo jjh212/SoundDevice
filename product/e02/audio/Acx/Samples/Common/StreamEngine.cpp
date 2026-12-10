@@ -709,15 +709,20 @@ CRenderStreamEngine::CRenderStreamEngine(
     p.validBits = f.wBitsPerSample;
     p.blockAlign = f.nBlockAlign;
     p.avgBytesPerSec = f.nAvgBytesPerSec;
+    // IEEE float's registered WAVE tag is 0x0003. ksmedia.h defines the
+    // documented WAVE tag-to-subformat GUID mapping independently of the
+    // optional mmreg.h FLOAT identifiers visible in this kernel build.
+    constexpr USHORT IeeeFloatWaveTag = 0x0003;
+    constexpr GUID IeeeFloatSubtype = { DEFINE_WAVEFORMATEX_GUID(IeeeFloatWaveTag) };
     if (f.wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
         if (f.cbSize < 22) return;
         p.validBits = wf->Samples.wValidBitsPerSample;
         p.channelMask = wf->dwChannelMask;
         if (IsEqualGUID(wf->SubFormat, KSDATAFORMAT_SUBTYPE_PCM)) p.encoding = 1;
-        else if (IsEqualGUID(wf->SubFormat, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT)) p.encoding = 3;
+        else if (IsEqualGUID(wf->SubFormat, IeeeFloatSubtype)) p.encoding = 3;
         else return;
     } else if (f.wFormatTag == WAVE_FORMAT_PCM) p.encoding = 1;
-    else if (f.wFormatTag == WAVE_FORMAT_IEEE_FLOAT) p.encoding = 3;
+    else if (f.wFormatTag == IeeeFloatWaveTag) p.encoding = 3;
     else return;
     m_PcmSource.formatValid =
         p.sampleRate && p.channels && p.containerBits && !(p.containerBits % 8) &&
