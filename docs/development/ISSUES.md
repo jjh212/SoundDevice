@@ -54,3 +54,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP03 independent review and progression (2026-12-10)
 [Independent review](STEP03/REVIEW.md): public consumer contract v1 design PASS, STEP04 authorized. D-STEP02-01/02/03 contract coverage confirmed, actual implementation resolution OPEN. STEP04 verify valid packets, protection, MDL/request lifetime, control-device/ACX lifetime and actual independent receipt. STEP08 verify app compatibility with single source/epoch/pre-ARM. Prior STEP01 OPEN remains. No new experiment.
+
+## STEP04 implementation candidate and actual verification HOLD (2026-12-10)
+[Result](STEP04/RESULT.md) · [Evidence](STEP04/EVIDENCE.md) · [Review request](STEP04/REVIEW_REQUEST.md). Source `8be6e8fa9f1d207958ee165fccac5e8acff19c70`. D-STEP02-01/02/03: implementer source remediation candidates registered; remain OPEN until actual build/runtime and independent review. D-STEP04-01: Windows build, full actual P1/P2 comparison and normal stream control unverified because WDK/ACX runtime unavailable — HOLD. Not a new measured FAIL/PASS. Preserve STEP01 residuals and prior approval history. STEP05 progression not requested.

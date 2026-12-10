@@ -54,3 +54,6 @@
 
 ## STEP03 독립 검증 및 진행 승인 (2026-12-10)
 [독립 검증](STEP03/REVIEW_KO.md): 공개 소비 계약 v1 설계 PASS, STEP04 착수 승인. D-STEP02-01/02/03 계약 반영 확인, 실제 구현 해소 OPEN 유지. STEP04에서 유효 패킷·보호·MDL/요청 수명·Control Device/ACX 수명·실제 독립 수신 확인. 단일 소스/epoch·사전 ARM의 실제 앱 호환성 STEP08에서 확인. 기존 STEP01 OPEN 유지. 신규 실험 없음.
+
+## STEP04 구현 후보 및 실제 확인 보류 (2026-12-10)
+[결과](STEP04/RESULT_KO.md) · [증거](STEP04/EVIDENCE_KO.md) · [검증요청](STEP04/REVIEW_REQUEST_KO.md). 소스 `8be6e8fa9f1d207958ee165fccac5e8acff19c70`. D-STEP02-01/02/03: 구현자 소스 조치 후보 등록, 실제 빌드·동작 및 독립 검증 전 OPEN 유지. D-STEP04-01: WDK/ACX 실행환경 없음으로 Windows 빌드, 실제 P1/P2 전수 비교 및 정상 스트림 제어 미확인 — HOLD. 신규 실측 FAIL/PASS 아님. STEP01 잔여 및 기존 승인 이력 유지. STEP05 진행 미요청.
