@@ -397,6 +397,9 @@ CStreamEngine::Run()
     // Reset time we've lost to glitches
     m_GlitchAdjust = 0;
     m_LastRenderNotifyHns = 0;
+    m_R5WakeDueHns = 0;
+    m_R5FloorHns = 0;
+    m_R5WakeLeadHns = 0;
 
     ScheduleNextPass();
 
@@ -553,6 +556,43 @@ CStreamEngine::s_EvtStreamPassCallback(
     // Get our stream engine pointer from the timer context
     timerCtx = GetStreamTimerContext(Timer);
     This = timerCtx->StreamEngine;
+
+    // R5: observe original timer wake, never process a packet before the
+    // R4 notification-return spacing floor. Early wake only re-arms the timer.
+    if (This->m_R5FloorHns)
+    {
+        const ULONGLONG now = KSCONVERT_PERFORMANCE_TIME(
+            This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+        if (This->m_R5WakeDueHns)
+        {
+            ULONGLONG excess = now > This->m_R5WakeDueHns ? now - This->m_R5WakeDueHns : 0;
+            if (excess > 2500) excess = 2500;
+            This->m_R5WakeLeadHns = (7 * This->m_R5WakeLeadHns + excess + 4) / 8;
+            This->m_R5WakeDueHns = 0; // exclude guard re-arms from estimator
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            if ((This->m_CompletedPackets & 1023ull) == 0)
+            {
+                const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&This->m_CurrentPacket,-1,-1);
+                PcmDiagTimer(This->m_Stream,57,current,current,This->m_R5WakeLeadHns,STATUS_SUCCESS);
+            }
+#endif
+        }
+        if (now < This->m_R5FloorHns)
+        {
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&This->m_CurrentPacket,-1,-1);
+            PcmDiagTimer(This->m_Stream,58,current,current,This->m_R5FloorHns-now,STATUS_SUCCESS);
+#endif
+            const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
+                This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+            const ULONGLONG remaining = This->m_R5FloorHns > arm ? This->m_R5FloorHns-arm : 1;
+            const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
+            ASSERT(pending == FALSE);
+            UNREFERENCED_PARAMETER(pending);
+            return;
+        }
+        This->m_R5FloorHns = 0;
+    }
 
     // Call the StreamPassCallback for the engine
     This->StreamPassCallback();
@@ -729,6 +769,25 @@ CStreamEngine::ScheduleNextPass()
             }
         }
         delay = -(LONGLONG)(nextPacketTime - currentTime);
+    }
+
+    // R5: compensate observed wake excess for 49/52 only; leave the R4
+    // clock/debt math and the first RUN reservation unchanged. Recompute
+    // relative time at arm, and protect actual processing with the callback floor.
+    m_R5FloorHns = 0;
+    m_R5WakeDueHns = 0;
+    if (lowFrameCandidate && m_PacketSize != 192 && m_LastRenderNotifyHns &&
+        m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
+    {
+        const ULONGLONG target = currentTime + (ULONGLONG)(-delay);
+        const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
+            m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+        const ULONGLONG lead = m_R5WakeLeadHns;
+        const ULONGLONG remaining = target > arm ? target-arm : 1;
+        const ULONGLONG wait = remaining > lead ? remaining-lead : 1;
+        m_R5FloorHns = m_LastRenderNotifyHns + lowFrameFloor;
+        m_R5WakeDueHns = arm + wait;
+        delay = -(LONGLONG)wait;
     }
 
     // Start the timer for our next pass! Note the timer isn't periodic.

@@ -248,6 +248,9 @@ protected:
     ULONGLONG           m_GlitchAdjust;
     bool                m_DeferRenderCatchup = false; // render-only overdue recovery candidate
     ULONGLONG           m_LastRenderNotifyHns = 0; // R2: last returned completion notification in this RUN
+    ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
+    ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time
+    ULONGLONG           m_R5WakeLeadHns = 0; // bounded wake-excess estimate
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;
