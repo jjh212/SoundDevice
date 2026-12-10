@@ -442,7 +442,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
     if (!Active(c) || (c->source && c->source != s)) return;
     if (session != c->caps.session_id) { session = c->caps.session_id; seq = 0; }
     if (seq >= 24 && NT_SUCCESS(result)) return;
-    const ULONG idx = (s->packetCount && s->packetCount <= 2 && packet != MAXULONG)
+    const ULONG idx = (s->packetCount && s->packetCount <= 2 && branch != 20 && branch != 21)
         ? packet % s->packetCount : MAXULONG;
     const PcmSubmission empty{};
     const auto& slot = idx != MAXULONG ? s->slots[idx] : empty;
@@ -550,6 +550,7 @@ void PcmStartSource(PcmSource* s) {
     if (entry) ++entry->running;
     auto c = gControl;
     if (!Active(c)) return;
+    TRACE_BOUNDARY(s, 20, MAXULONG, MAXULONG, 0, 0, STATUS_SUCCESS);
     if (!entry || !entry->online || gDeviceCount != 1) {
         Terminate(c, StateFault, ReasonDeviceRemovedOrPower);
     } else if (entry->running != 1 || c->source) {
@@ -561,8 +562,7 @@ void PcmStartSource(PcmSource* s) {
     } else if (s->submissionFault) {
         Terminate(c, StateFault, ReasonSubmissionInvalid, Unknown, true);
     } else c->source = s;
-    TRACE_BOUNDARY(s, 20, MAXULONG, MAXULONG, 0, 0,
-        c->source == s && Active(c) ? STATUS_SUCCESS : STATUS_INVALID_DEVICE_STATE);
+    TRACE_BOUNDARY(s, 21, MAXULONG, MAXULONG, 0, 0, STATUS_SUCCESS);
 }
 void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
     Lock guard;
