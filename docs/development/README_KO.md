@@ -7,7 +7,7 @@
 ## 개발 진행 대장
 | STEP | 구현·검증 목적 | 구현 상태 | 독립 검증 | 근거 |
 |---|---|---|---|---|
-| 01 | E02 성공 구현 동결 및 실제 개발 기반 인수 | 원본·소스 인수 완료 / 일부 공유 HOLD | HOLD / 재검증 요청 | [지시서](STEP01/DIRECTIVE_KO.md) · [구현 결과](STEP01/RESULT_KO.md) · [산출물](STEP01/EVIDENCE_KO.md) · [최초 검증](STEP01/REVIEW_KO.md) |
+| 01 | E02 성공 구현 동결 및 실제 개발 기반 인수 | 원본·소스 인수 완료 / 일부 공유 HOLD | 소스 PASS / 종합 HOLD | [지시서](STEP01/DIRECTIVE_KO.md) · [구현 결과](STEP01/RESULT_KO.md) · [산출물](STEP01/EVIDENCE_KO.md) · [최초 검증](STEP01/REVIEW_KO.md) · [독립 재검증 02](STEP01/REVIEW_02_KO.md) |
 | 02 | 공유 PCM 직접 취득 | 미착수 | 미검증 | — |
 | 03 | 소비 인터페이스 설계 | 미착수 | 미검증 | — |
 | 04 | P1→P2 무손실 전달 구현 | 미착수 | 미검증 | — |

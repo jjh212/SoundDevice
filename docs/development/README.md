@@ -7,7 +7,7 @@ Final objective: an installable, runnable distribution including test signing. C
 ## Development register
 | STEP | Implementation / verification objective | Implementation | Independent review | Evidence |
 |---|---|---|---|---|
-| 01 | Freeze successful E02 and take over actual development basis | Original/source intake complete / sharing HOLD in part | HOLD / re-review requested | [Directive](STEP01/DIRECTIVE.md) · [Result](STEP01/RESULT.md) · [Evidence](STEP01/EVIDENCE.md) · [Initial review](STEP01/REVIEW.md) |
+| 01 | Freeze successful E02 and take over actual development basis | Original/source intake complete / sharing HOLD in part | HOLD / re-review requested | [Directive](STEP01/DIRECTIVE.md) · [Result](STEP01/RESULT.md) · [Evidence](STEP01/EVIDENCE.md) · [Initial review](STEP01/REVIEW.md) · [Independent recheck 02](STEP01/REVIEW_02.md) |
 | 02 | Direct shared PCM acquisition | Not started | Unverified | — |
 | 03 | Consumer interface design | Not started | Unverified | — |
 | 04 | Lossless P1→P2 delivery | Not started | Unverified | — |
