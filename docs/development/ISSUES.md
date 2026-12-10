@@ -93,3 +93,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 field attempt 05 and verifier replacement
 [Handover](STEP04/HANDOVER.md). D-STEP04-08 actual resource/naming PASS; build/sign/install/recovery PASS. New actual PCM regression: 144 submitted, P1/P2 0/0, terminal 6/6, fault packet 1. Exact failing predicate in new submission gate unconfirmed. D-STEP04-01 delivery unmet, STEP04 HOLD. Stop new tests/correction directives; successor judgment. Preserve prior defects and first failure.
+
+## STEP04 successor independent decision (2026-12-10)
+[Correction directive](STEP04/PCM_REGRESSION_FIX.md). D-STEP04-09 OPEN / actual normal PCM supply failure: 144 submitted, P1/P2 0/0, StateFault / ReasonSubmissionInvalid, fault packet 1; exact predicate unconfirmed. Preserve D-STEP04-08 PASS and prior PASS; D-STEP04-01 delivery unmet. Minimal correction authorized, field rerun not approved. STEP04 HOLD, STEP05 not approved.

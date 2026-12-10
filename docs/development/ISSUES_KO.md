@@ -93,3 +93,6 @@
 
 ## STEP04 현장 실행 05 및 검증자 교체
 [인수인계](STEP04/HANDOVER_KO.md). D-STEP04-08 실제 리소스/명칭 PASS, 빌드/서명/설치/복구 PASS. 신규 실제 PCM 회귀: 제출 144, P1/P2 0/0, terminal 6/6, fault packet 1. 신규 제출 gate의 정확한 실패 조건 미확정. D-STEP04-01 실제 전달 미달 유지, STEP04 HOLD. 추가 시험/수정 지시 중단, 후임 판단. 기존 결함 및 최초 실패 보존.
+
+## STEP04 후임 검증자 독립 판정 (2026-12-10)
+[수정 구현지시서](STEP04/PCM_REGRESSION_FIX_KO.md). D-STEP04-09 OPEN / 실제 정상 PCM 공급 실패: 제출 144, P1/P2 0/0, StateFault / ReasonSubmissionInvalid, fault packet 1; 정확한 실패 조건 미확정. D-STEP04-08 및 기존 PASS 보존, D-STEP04-01 전달 미달. 최소 수정 승인, 현장 재실행 미승인. STEP04 HOLD, STEP05 불승인.
