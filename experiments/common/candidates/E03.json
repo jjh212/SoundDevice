@@ -1,0 +1,9 @@
+{
+  "candidate": "E03",
+  "providerGuid": "{d5014713-83f2-4c61-92a4-2611557a1003}",
+  "endpointFriendlyNameHint": "Cableloom Send",
+  "skipEvidence": "observed",
+  "p1Boundary": "Adapter::tick: actual render DMA PCM16 decode, before DelayLine push; existing encode serializes decoded PCM16",
+  "timestamp": "QPC immediately after last frame decode per actual tick; shared block timestamp, earlier frames use conservative bound",
+  "upstreamSha": "58f72a6abc0aec3672561c4c81c6618344f64643"
+}

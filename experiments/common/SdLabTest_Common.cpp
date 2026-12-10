@@ -30,7 +30,6 @@
 using Microsoft::WRL::ComPtr;
 namespace fs = std::filesystem;
 constexpr UINT32 FS=48000, ALIGN=4;
-const GUID G1={0xd5014713,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x03}};
 const GUID PCM_GUID={1,0,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}};
 static LONGLONG freq;
 static LONGLONG qpc(){LARGE_INTEGER q; QueryPerformanceCounter(&q); return q.QuadPart;}
@@ -84,7 +83,7 @@ struct Stats{double min=0,p50=0,p95=0,p99=0,max=0;};
 static Stats stats(std::vector<double> v){if(v.empty())return {};std::sort(v.begin(),v.end());auto p=[&](double x){return v[(size_t)std::ceil(x*double(v.size()-1))];};return {v.front(),p(.5),p(.95),p(.99),v.back()};}
 static uint32_t token(UINT32 i,uint32_t seed){return ((i+1u)*0x9e3779b1u)^seed;}
 struct Result{
-    bool pass=false;uint64_t expected=0,matched=0,missing=0,bad=0,outside=0,seqgaps=0,malformed=0,lost=0,flagged=0,events=0;double initial=0,actualPeriod=0;UINT32 buffer=0;Stats block,interval,latency,jitter;double intervalMean=0,intervalSD=0;uint64_t gapOver2Periods=0; uint64_t clockFrames=0; double clockElapsed=0,clockNominal=0,clockDrift=0,clockRate=0; double latencyMean=0; uint64_t latencySamples=0,skipEvents=0,skippedFrames=0; std::string reason;
+    bool pass=false;uint64_t expected=0,matched=0,missing=0,bad=0,outside=0,seqgaps=0,malformed=0,lost=0,flagged=0,events=0;double initial=0,actualPeriod=0;UINT32 buffer=0;Stats block,interval,latency,jitter;double intervalMean=0,intervalSD=0;uint64_t gapOver2Periods=0; uint64_t clockFrames=0; double clockElapsed=0,clockNominal=0,clockDrift=0,clockRate=0; double latencyMean=0; uint64_t latencySamples=0,skipEvents=0,skippedFrames=0; bool analyzed=false; std::string reason;
 };
 static Result analyze(Capture& c,const std::vector<Submit>& subs,UINT32 count,uint32_t seed,uint64_t lost,const fs::path& csv,double nominalMs){
     Result r;r.expected=count;r.lost=lost;r.malformed=c.malformed;r.skipEvents=c.skipEvents;r.skippedFrames=c.skippedFrames;
@@ -163,6 +162,7 @@ static Result analyze(Capture& c,const std::vector<Submit>& subs,UINT32 count,ui
     r.latencySamples=latencies.size();for(double v:latencies)r.latencyMean+=v;if(r.latencySamples)r.latencyMean/=r.latencySamples;
     r.block=stats(std::move(blocks));r.interval=stats(std::move(intervals));r.latency=stats(std::move(latencies));
     r.pass=!r.skipEvents&&r.latencySamples==count&&r.matched==count&&!r.bad&&!r.missing&&!r.outside&&!r.seqgaps&&!r.malformed&&!r.lost&&!r.flagged&&!unmatchedTiming&&r.block.min>0&&r.interval.min>0;
+    r.analyzed=true;
     if(!r.pass)r.reason="exactness/trace/continuity gate failed or no native event evidence";
     return r;
 }
@@ -197,32 +197,37 @@ static Result run(IMMDevice* dev,const GUID& guid,REFERENCE_TIME requested,UINT3
     }catch(const std::exception& e){r.reason=e.what();}
     return r;
 }
-static void row(std::ofstream& f,const char* id,const char* stage,int request,UINT32 seconds,const Result& r){
-    f<<id<<','<<stage<<','<<request<<','<<seconds<<','<<(r.pass?"PASS":"HOLD_OR_FAIL")<<','<<r.buffer<<','<<r.actualPeriod<<','<<r.expected<<','<<r.matched<<','<<r.missing<<','<<r.bad<<','<<r.outside<<','<<r.seqgaps<<','<<r.malformed<<','<<r.lost<<','<<r.flagged<<','<<r.events<<','<<r.initial<<','<<r.block.min<<','<<r.block.p50<<','<<r.block.max<<','<<r.interval.min<<','<<r.interval.p50<<','<<r.interval.p95<<','<<r.interval.p99<<','<<r.interval.max<<','<<r.latency.min<<','<<r.latency.p50<<','<<r.latency.p95<<','<<r.latency.p99<<','<<r.latency.max<<','<<r.intervalMean<<','<<r.intervalSD<<','<<r.jitter.p95<<','<<r.jitter.p99<<','<<r.jitter.max<<','<<r.gapOver2Periods<<','<<r.latencyMean<<','<<r.latencySamples<<','<<r.skipEvents<<','<<r.skippedFrames<<",\""<<r.reason<<"\"\n";f.flush();
+static void row(std::ofstream& f,const char* id,const char* stage,int request,UINT32 seconds,const Result& r,bool skipObservable){
+    f<<id<<','<<stage<<','<<request<<','<<seconds<<','<<(r.pass?"PASS":"HOLD_OR_FAIL")<<','<<r.buffer<<','<<r.actualPeriod<<','<<r.expected<<','<<r.matched<<','<<r.missing<<','<<r.bad<<','<<r.outside<<','<<r.seqgaps<<','<<r.malformed<<','<<r.lost<<','<<r.flagged<<','<<r.events<<','<<r.initial<<','<<r.block.min<<','<<r.block.p50<<','<<r.block.max<<','<<r.interval.min<<','<<r.interval.p50<<','<<r.interval.p95<<','<<r.interval.p99<<','<<r.interval.max<<','<<r.latency.min<<','<<r.latency.p50<<','<<r.latency.p95<<','<<r.latency.p99<<','<<r.latency.max<<','<<r.intervalMean<<','<<r.intervalSD<<','<<r.jitter.p95<<','<<r.jitter.p99<<','<<r.jitter.max<<','<<r.gapOver2Periods<<','<<r.latencyMean<<','<<r.latencySamples<<','<<(skipObservable&&r.analyzed?std::to_string(r.skipEvents):"NA")<<','<<(skipObservable&&r.analyzed?std::to_string(r.skippedFrames):"NA")<<','<<(r.analyzed?1:0)<<",\""<<r.reason<<"\"\n";f.flush();
     std::cout<<id<<' '<<stage<<" requested_100ns="<<request<<" status="<<(r.pass?"PASS":"HOLD_OR_FAIL")<<" expected="<<r.expected<<" matched="<<r.matched<<" native_min_frames="<<r.block.min<<" initial_ms="<<r.initial<<" T01_min_ms="<<r.latency.min<<" recurring_p50_ms="<<r.interval.p50<<" max_gap_ms="<<r.interval.max<<" jitter_p99_ms="<<r.jitter.p99<<" T01_p99_ms="<<r.latency.p99<<" gaps_over_2_periods="<<r.gapOver2Periods<<" trace_lost="<<r.lost<<" reason="<<r.reason<<std::endl;
 }
 static std::string utf8(const std::wstring& v){if(v.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,v.data(),(int)v.size(),nullptr,0,nullptr,nullptr);if(n<=0)return {};std::string s(n,0);WideCharToMultiByte(CP_UTF8,0,v.data(),(int)v.size(),s.data(),n,nullptr,nullptr);return s;}
 static std::wstring lower(std::wstring v){for(auto& c:v)c=(wchar_t)towlower(c);return v;}
 int wmain(int argc,wchar_t** argv){
-    if(argc!=3||(std::wstring(argv[2])!=L"query"&&std::wstring(argv[2])!=L"run")){std::cerr<<"usage: SdLabTest.exe output_folder query|run\n";return 2;}
+    if(argc!=7||(std::wstring(argv[2])!=L"query"&&std::wstring(argv[2])!=L"run")){std::cerr<<"usage: SdLabTest.exe output_folder query|run candidate endpoint_id {provider-guid} observed|unavailable\n";return 2;}
+    const std::wstring candidate=argv[3],endpointId=argv[4],skipMode=argv[6];
+    const bool skipObservable=skipMode==L"observed";
+    GUID g{};
+    if(candidate.size()!=3||candidate[0]!=L'E'||candidate[1]!=L'0'||candidate[2]<L'3'||candidate[2]>L'7'||endpointId.empty()||FAILED(CLSIDFromString(argv[5],&g))||IsEqualGUID(g,GUID_NULL)||(!skipObservable&&skipMode!=L"unavailable")){std::cerr<<"invalid candidate configuration\n";return 2;}
+    const std::string candidateText=utf8(candidate);const char* id=candidateText.c_str();
     HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);if(FAILED(com))return 2;
     int result=0;try{
         LARGE_INTEGER q;QueryPerformanceFrequency(&q);freq=q.QuadPart;fs::path dir=argv[1];fs::create_directories(dir);
         ComPtr<IMMDeviceEnumerator> en;hr(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(en.GetAddressOf())),"MMDeviceEnumerator");
         ComPtr<IMMDeviceCollection> coll;hr(en->EnumAudioEndpoints(eRender,DEVICE_STATEMASK_ALL,coll.GetAddressOf()),"enumerate render endpoints");UINT n=0;hr(coll->GetCount(&n),"GetCount");
-        std::vector<ComPtr<IMMDevice>> devs[2];std::ofstream endpointFile(dir/L"Endpoints.txt");
+        std::vector<ComPtr<IMMDevice>> devs;std::ofstream endpointFile(dir/L"Endpoints.txt");
         for(UINT i=0;i<n;++i){ComPtr<IMMDevice> d;hr(coll->Item(i,d.GetAddressOf()),"endpoint item");DWORD state=0;d->GetState(&state);ComPtr<IPropertyStore> props;PROPVARIANT v;PropVariantInit(&v);std::wstring name;
             if(SUCCEEDED(d->OpenPropertyStore(STGM_READ,props.GetAddressOf()))&&SUCCEEDED(props->GetValue(PKEY_Device_FriendlyName,&v))&&v.vt==VT_LPWSTR&&v.pwszVal)name=v.pwszVal;PropVariantClear(&v);
             LPWSTR pid=nullptr;d->GetId(&pid);std::wstring eid=pid?pid:L"";CoTaskMemFree(pid);
             endpointFile<<state<<" "<<utf8(name)<<" "<<utf8(eid)<<"\n";
-            auto l=lower(name);if(state==DEVICE_STATE_ACTIVE && l.find(L"cableloom send")!=std::wstring::npos)devs[0].push_back(d);
+            if(state==DEVICE_STATE_ACTIVE && lower(eid)==lower(endpointId))devs.push_back(d);
         }
         std::ofstream report(dir/L"Results.csv");if(!report)throw std::runtime_error("cannot create results CSV");
-        report<<"candidate,stage,requested_period_100ns,seconds,status,allocated_frames,allocated_buffer_ms,expected_frames,matched_frames,missing_tail_frames,wrong_position_frames,nonzero_outside_frames,sequence_gaps,malformed_events,trace_loss,flagged_events,native_events,initial_acquisition_ms,native_block_min_frames,native_block_p50_frames,native_block_max_frames,recurring_min_ms,recurring_p50_ms,recurring_p95_ms,recurring_p99_ms,recurring_max_ms,T01_min_ms,T01_p50_ms,T01_p95_ms,T01_p99_ms,T01_max_ms,recurring_mean_ms,recurring_sd_ms,abs_nominal_jitter_p95_ms,abs_nominal_jitter_p99_ms,abs_nominal_jitter_max_ms,gaps_over_2_nominal_periods,T01_mean_ms,T01_sample_count,driver_skip_events,driver_skipped_frames,reason\n"<<std::fixed<<std::setprecision(6);
-        const int k=0; const char* id="E03"; const GUID& g=G1;
-        if(devs[k].size()!=1)throw std::runtime_error("expected exactly one active Cableloom Send endpoint");
-        auto d=devs[k][0];
-        {auto c=activate(d.Get());REFERENCE_TIME def=0,mn=0;hr(c->GetDevicePeriod(&def,&mn),"GetDevicePeriod");std::cout<<"E03_REPORTED_MIN_PERIOD_100NS="<<mn<<" DEFAULT_100NS="<<def<<std::endl;std::ofstream contract(dir/L"Contract.csv");contract<<"minimum_100ns,default_100ns\n"<<mn<<','<<def<<'\n';contract.close();if(std::wstring(argv[2])==L"query"){CoUninitialize();return 0;}}
+        report<<"candidate,stage,requested_period_100ns,seconds,status,allocated_frames,allocated_buffer_ms,expected_frames,matched_frames,missing_tail_frames,wrong_position_frames,nonzero_outside_frames,sequence_gaps,malformed_events,trace_loss,flagged_events,native_events,initial_acquisition_ms,native_block_min_frames,native_block_p50_frames,native_block_max_frames,recurring_min_ms,recurring_p50_ms,recurring_p95_ms,recurring_p99_ms,recurring_max_ms,T01_min_ms,T01_p50_ms,T01_p95_ms,T01_p99_ms,T01_max_ms,recurring_mean_ms,recurring_sd_ms,abs_nominal_jitter_p95_ms,abs_nominal_jitter_p99_ms,abs_nominal_jitter_max_ms,gaps_over_2_nominal_periods,T01_mean_ms,T01_sample_count,driver_skip_events,driver_skipped_frames,analysis_complete,reason\n"<<std::fixed<<std::setprecision(6);
+        if(devs.size()!=1)throw std::runtime_error("expected exactly one active render endpoint matching supplied endpoint ID");
+        auto d=devs[0];
+        {auto c=activate(d.Get());REFERENCE_TIME def=0,mn=0;hr(c->GetDevicePeriod(&def,&mn),"GetDevicePeriod");std::cout<<id<<"_REPORTED_MIN_PERIOD_100NS="<<mn<<" DEFAULT_100NS="<<def<<std::endl;std::ofstream contract(dir/L"Contract.csv");if(!contract)throw std::runtime_error("cannot write Contract.csv");contract<<"minimum_100ns,default_100ns\n"<<mn<<','<<def<<'\n';contract.close();if(!contract)throw std::runtime_error("cannot preserve Contract.csv");}
+        if(std::wstring(argv[2])==L"run"){
         std::ofstream clocks(dir/L"Clock.csv");
         if(!clocks)throw std::runtime_error("cannot write Clock.csv");
         clocks<<"frames,stage,trial,pcm_gate,clock_screen,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,jitter_p99_ms,max_gap_ms,gaps_over_2T\n"<<std::fixed<<std::setprecision(6);
@@ -234,29 +239,30 @@ int wmain(int argc,wchar_t** argv){
             for(int trial=1;trial<=4;++trial){
                 UINT32 sec=trial==4?60:10;
                 const char* stage=trial==4?"final":"probe";
-                std::cout<<"E03 frames="<<frames<<" trial="<<trial<<"/4 seconds="<<sec<<std::endl;
+                std::cout<<id<<" frames="<<frames<<" trial="<<trial<<"/4 seconds="<<sec<<std::endl;
                 uint32_t seed=0xa5a5a5a5u^(uint32_t)(10000+frames*10+trial)*0x01020305u;
-                auto r=run(d.Get(),g,period(frames),sec,seed,dir/(L"E03_f"+std::to_wstring(frames)+L"_r"+std::to_wstring(trial)));
+                auto r=run(d.Get(),g,period(frames),sec,seed,dir/(candidate+L"_f"+std::to_wstring(frames)+L"_r"+std::to_wstring(trial)));
                 if(r.buffer!=(UINT32)frames){r.pass=false;r.reason+="; actual buffer differs from requested";}
-                row(report,id,stage,(int)period(frames),sec,r);
+                row(report,id,stage,(int)period(frames),sec,r,skipObservable);
                 bool valid=r.pass&&r.clockFrames>0&&r.clockElapsed>0;
                 // Provisional screen only: no gaps >2T; absolute span drift <=2T.
                 bool screen=valid&&r.gapOver2Periods==0&&std::abs(r.clockDrift)<=2*r.actualPeriod;
                 clocks<<frames<<','<<stage<<','<<trial<<','<<(r.pass?"PASS":"HOLD_OR_FAIL")<<','<<(screen?"SCREEN_PASS":valid?"CLOCK_REVIEW":"HOLD")<<','<<r.clockFrames<<','<<r.clockElapsed<<','<<r.clockNominal<<','<<r.clockDrift<<','<<r.clockRate<<','<<(r.clockRate>0?(r.clockRate/FS-1)*1e6:0)<<','<<r.jitter.p99<<','<<r.interval.max<<','<<r.gapOver2Periods<<'\n';clocks.flush();
-                std::cout<<"E03_CLOCK frames="<<frames<<" trial="<<trial<<" span_frames="<<r.clockFrames<<" elapsed_ms="<<r.clockElapsed<<" nominal_ms="<<r.clockNominal<<" drift_ms="<<r.clockDrift<<" effective_rate_hz="<<r.clockRate<<" clock_screen="<<(screen?"PASS":valid?"REVIEW":"HOLD")<<std::endl;
+                std::cout<<id<<"_CLOCK frames="<<frames<<" trial="<<trial<<" span_frames="<<r.clockFrames<<" elapsed_ms="<<r.clockElapsed<<" nominal_ms="<<r.clockNominal<<" drift_ms="<<r.clockDrift<<" effective_rate_hz="<<r.clockRate<<" clock_screen="<<(screen?"PASS":valid?"REVIEW":"HOLD")<<std::endl;
                 const bool unsupported=(r.buffer!=0&&r.buffer!=(UINT32)frames)||r.reason.find("0x88890020")!=std::string::npos||r.reason.find("exclusive unsupported")!=std::string::npos||r.reason.find("0x88890008")!=std::string::npos;
-                const bool invalidTrace=r.lost||r.malformed||r.seqgaps;
+                const bool invalidTrace=r.lost||r.malformed||r.seqgaps||(!skipObservable&&r.skipEvents);
                 const bool measuredFailure=!invalidTrace&&(r.skipEvents||(r.events>0&&(r.bad||r.missing||r.outside||r.flagged)));
                 const char* verdict=screen?"PASS":unsupported?"UNSUPPORTED":measuredFailure?"FAIL":(valid?"FAIL":"HOLD");
-                verdicts<<frames<<','<<trial<<','<<sec<<','<<verdict<<",\""<<r.reason<<"\"\n";verdicts.flush();std::cout<<"E03_VERDICT="<<verdict<<std::endl;
+                verdicts<<frames<<','<<trial<<','<<sec<<','<<verdict<<",\""<<r.reason<<"\"\n";verdicts.flush();std::cout<<id<<"_VERDICT="<<verdict<<std::endl;
                 if(!screen){all=false;hold=true;break;}
             }
             if(!all)break;
             safe=frames;
-            std::cout<<"E03_FRAME_SCREEN_PASS="<<safe<<std::endl;
+            std::cout<<id<<"_FRAME_SCREEN_PASS="<<safe<<std::endl;
         }
-        std::cout<<"E03_SCREENED_FRAMES="<<safe<<" STOPPED_ON_NONPASS="<<(hold?1:0)<<" NOT_PRODUCT_APPROVAL"<<std::endl;
+        std::cout<<id<<"_SCREENED_FRAMES="<<safe<<" STOPPED_ON_NONPASS="<<(hold?1:0)<<" NOT_PRODUCT_APPROVAL"<<std::endl;
         if(hold)result=1;
+        }
         std::cout<<"RESULT_FOLDER="<<utf8(dir.wstring())<<std::endl;
     }catch(const std::exception& e){std::cerr<<"FATAL: "<<e.what()<<std::endl;result=2;}
     CoUninitialize();return result;
