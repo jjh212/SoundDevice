@@ -36,26 +36,6 @@ Environment:
 #include "renderCircuit.tmh"
 #endif
 
-// Device-local pin name GUID; category and render topology remain unchanged.
-static const GUID SdpcmRenderEndpointName =
-    {0x0e3b1dc8,0x975c,0x4ab1,{0x9c,0x0f,0x62,0x39,0x72,0xe4,0x85,0x9d}};
-
-static EVT_ACX_PIN_RETRIEVE_NAME SdpcmRetrieveRenderEndpointName;
-
-_Use_decl_annotations_
-PAGED_CODE_SEG
-NTSTATUS SdpcmRetrieveRenderEndpointName(ACXPIN Pin, PUNICODE_STRING Name)
-{
-    PAGED_CODE();
-    UNREFERENCED_PARAMETER(Pin);
-    static const WCHAR text[] = L"DSDPCM";
-    if (!Name || !Name->Buffer || Name->MaximumLength < sizeof(text))
-        return STATUS_BUFFER_TOO_SMALL;
-    RtlCopyMemory(Name->Buffer, text, sizeof(text));
-    Name->Length = (USHORT)(sizeof(text) - sizeof(WCHAR));
-    return STATUS_SUCCESS;
-}
-
 PAGED_CODE_SEG
 NTSTATUS
 CodecR_EvtAcxPinSetDataFormat(
@@ -583,10 +563,6 @@ Return Value:
         pinCfg.Type = AcxPinTypeSource;
         pinCfg.Communication = AcxPinCommunicationNone;
         pinCfg.Category = &KSNODETYPE_SPEAKER;
-        pinCfg.Name = &SdpcmRenderEndpointName;
-        ACX_PIN_CALLBACKS_INIT(&pinCallbacks);
-        pinCallbacks.EvtAcxPinRetrieveName = SdpcmRetrieveRenderEndpointName;
-        pinCfg.PinCallbacks = &pinCallbacks;
 
         WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, CODEC_PIN_CONTEXT);
         attributes.EvtCleanupCallback = CodecR_EvtPinContextCleanup;

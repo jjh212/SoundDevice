@@ -41,7 +41,7 @@ AddReg=Audio_Device.NT.Names.AddReg
 
 ; Device-local KS category name; do not alter the global MediaCategories key.
 [Audio_Device.NT.Names.AddReg]
-HKR,MediaCategories\%SdpcmRenderEndpointName%,Name,,%EndpointName%
+HKR,MediaCategories\%KSNODETYPE_SPEAKER%,Name,,%EndpointName%
 
 [Audio_Device.NT.HW]
 AddReg=Audio_Device.NT.HW.Names.AddReg
@@ -115,7 +115,7 @@ KSCATEGORY_RENDER   = "{65E8773E-8F56-11D0-A3B9-00A0C9223196}"
 KSCATEGORY_REALTIME = "{EB115FFC-10C8-4964-831D-6DCB02E6F23F}"
 
 KSNODETYPE_ANY      = "{00000000-0000-0000-0000-000000000000}"
-SdpcmRenderEndpointName = "{0E3B1DC8-975C-4AB1-9C0F-623972E4859D}"
+KSNODETYPE_SPEAKER  = "{DFF21CE1-F70F-11D0-B917-00A0C9223196}"
 
 PKEY_Device_DeviceDesc                      = "{A45C254E-DF1C-4EFD-8020-67D146A850E0},2"
 PKEY_Device_FriendlyName                    = "{A45C254E-DF1C-4EFD-8020-67D146A850E0},14"
