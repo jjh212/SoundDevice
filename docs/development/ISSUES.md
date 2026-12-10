@@ -87,3 +87,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 field attempt 04
 [SYS resource linkage correction](STEP04/RESOURCE_BUILD_FIX.md). D-STEP04-07 PASS: both user tools compiled, verified driver reuse/sign/install successful. D-STEP04-08 OPEN: missing Resources.rc project linkage and SYS version resource. PnP/service names correct, PCM test not run, prior driver restored PASS. STEP04 HOLD.
+
+## STEP04 SYS version resource connection candidate (2026-12-10)
+[Result and independent recheck request](STEP04/RESOURCE_BUILD_FIX_RESULT.md). Product `021614ae722d5e23dad35bc5f86e7248296d4587`, script `9ea0b400a6d5b1eb9d3479df32af9171dead56f0`. Retain prior PASS D-STEP04-04/05/06/07. D-STEP04-08 ResourceCompile connection, unsigned/signed actual PE/five version checks, incremental driver build and verified successful user EXE reuse prepared. OPEN pending actual RC/LINK, resources, install/test. Retain STEP04 HOLD and STEP05 nonapproval.

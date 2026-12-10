@@ -87,3 +87,6 @@
 
 ## STEP04 현장 실행 04
 [SYS 리소스 연결 수정 지시](STEP04/RESOURCE_BUILD_FIX_KO.md). D-STEP04-07 PASS: 사용자 도구 2개 빌드 성공, 기존 드라이버 재사용·서명·설치 성공. D-STEP04-08 OPEN: Resources.rc 프로젝트 연결 누락, SYS 버전 리소스 없음. PnP/서비스 명칭 정상, PCM 미실행, 기존 드라이버 복구 PASS. STEP04 HOLD.
+
+## STEP04 SYS 버전 리소스 연결 수정 후보 (2026-12-10)
+[수정 결과 및 독립 검증 요청](STEP04/RESOURCE_BUILD_FIX_RESULT_KO.md). 제품 `021614ae722d5e23dad35bc5f86e7248296d4587`, 스크립트 `9ea0b400a6d5b1eb9d3479df32af9171dead56f0`. D-STEP04-04/05/06/07 기존 PASS 유지. D-STEP04-08 프로젝트 ResourceCompile 연결, unsigned/signed 실물 PE/버전 5개 선행 검사, 증분 드라이버 빌드 및 성공 사용자 EXE 두 개 재사용 준비. 실제 RC/LINK, 리소스, 설치/시험 확인 전 OPEN. STEP04 HOLD 및 STEP05 불승인 유지.
