@@ -429,6 +429,38 @@ using namespace sdpcm_impl;
 
 #if defined(SDPCM_SYNTHETIC_TRACE)
 void SdPcmTraceP1(const sdpcm::Record&, const void*);
+void SdPcmTraceBoundary(const ULONG*, ULONG);
+namespace {
+// All calls are within the existing gLock. Bound startup events per session;
+// failures are retained even if the startup event budget has been consumed.
+void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
+                   ULONG flags, ULONG eosBytes, NTSTATUS result)
+{
+    static ULONGLONG session = 0;
+    static ULONG seq = 0;
+    auto c = gControl;
+    if (!Active(c) || (c->source && c->source != s)) return;
+    if (session != c->caps.session_id) { session = c->caps.session_id; seq = 0; }
+    if (seq >= 24 && NT_SUCCESS(result)) return;
+    const ULONG idx = (s->packetCount && s->packetCount <= 2 && packet != MAXULONG)
+        ? packet % s->packetCount : MAXULONG;
+    const PcmSubmission empty{};
+    const auto& slot = idx != MAXULONG ? s->slots[idx] : empty;
+    const ULONGLONG qpc = KeQueryPerformanceCounter(nullptr).QuadPart;
+    const ULONG words[] = {
+        1, ++seq, branch, (ULONG)qpc, (ULONG)(qpc >> 32),
+        (ULONG)session, (ULONG)(session >> 32), packet, current, s->nextPacket,
+        s->running, s->packetCount, idx, slot.valid, slot.packet, flags,
+        eosBytes, s->packetBytes, s->format.blockAlign, s->eosSubmitted,
+        s->submissionFault, (ULONG)c->status.accepted_records, (ULONG)result,
+        slot.bytes, slot.flags, c->source == s
+    };
+    SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
+}
+}
+#define TRACE_BOUNDARY(...) TraceBoundary(__VA_ARGS__)
+#else
+#define TRACE_BOUNDARY(...) ((void)0)
 #endif
 
 void PcmInitialize() {
@@ -529,6 +561,8 @@ void PcmStartSource(PcmSource* s) {
     } else if (s->submissionFault) {
         Terminate(c, StateFault, ReasonSubmissionInvalid, Unknown, true);
     } else c->source = s;
+    TRACE_BOUNDARY(s, 20, MAXULONG, MAXULONG, 0, 0,
+        c->source == s && Active(c) ? STATUS_SUCCESS : STATUS_INVALID_DEVICE_STATE);
 }
 void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
     Lock guard;
@@ -570,7 +604,9 @@ void PcmSetProtection(PcmSource* s, BOOLEAN blocked) {
 }
 NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes) {
     Lock guard;
+    TRACE_BOUNDARY(s, 1, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
     if (!s->packetCount || s->packetCount > 2 || s->eosSubmitted) {
+        TRACE_BOUNDARY(s, 10, packet, currentPacket, flags, eosBytes, STATUS_INVALID_DEVICE_STATE);
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_INVALID_DEVICE_STATE;
     }
@@ -583,24 +619,29 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
     const bool preroll = !s->running && ahead == 0 && delta == 0;
     if (ahead >= 0x80000000u || delta >= 0x80000000u ||
         (ahead == 0 && !preroll)) {
+        TRACE_BOUNDARY(s, 11, packet, currentPacket, flags, eosBytes, STATUS_DATA_LATE_ERROR);
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_DATA_LATE_ERROR;
     }
     if (ahead > 1 || delta >= s->packetCount) {
+        TRACE_BOUNDARY(s, 12, packet, currentPacket, flags, eosBytes, STATUS_DATA_OVERRUN);
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_DATA_OVERRUN;
     }
     auto& slot = s->slots[packet % s->packetCount];
     if (slot.valid) {
+        TRACE_BOUNDARY(s, 13, packet, currentPacket, flags, eosBytes, STATUS_DATA_OVERRUN);
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_DATA_OVERRUN;
     }
     if (flags != 0 && flags != AcxEos) {
+        TRACE_BOUNDARY(s, 14, packet, currentPacket, flags, eosBytes, STATUS_INVALID_PARAMETER);
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_INVALID_PARAMETER;
     }
     ULONG bytes = flags == AcxEos ? eosBytes : s->packetBytes;
     if (bytes > s->packetBytes || !s->format.blockAlign || bytes % s->format.blockAlign) {
+        TRACE_BOUNDARY(s, 15, packet, currentPacket, flags, eosBytes, STATUS_INVALID_PARAMETER);
         SourceFault(s, flags == AcxEos ? ReasonEosInvalid : ReasonSubmissionInvalid, packet);
         return STATUS_INVALID_PARAMETER;
     }
@@ -609,6 +650,7 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
     slot.flags = flags;
     slot.valid = TRUE;
     if (flags == AcxEos) s->eosSubmitted = TRUE;
+    TRACE_BOUNDARY(s, 2, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
     return STATUS_SUCCESS;
 }
 
@@ -625,6 +667,8 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
         ULONG index = packet % s->packetCount;
         auto& slot = s->slots[index];
         bool valid = s->nextPacket == packet && slot.valid && slot.packet == packet;
+        TRACE_BOUNDARY(s, valid && !s->submissionFault ? 30 : 31, packet, packet,
+            slot.flags, slot.bytes, valid && !s->submissionFault ? STATUS_SUCCESS : STATUS_DATA_ERROR);
         s->nextPacket = packet + 1; // wraps at the raw ACX generation boundary
         PcmSubmission submission = slot;
         if (slot.valid && slot.packet == packet) slot.valid = FALSE;

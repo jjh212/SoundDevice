@@ -851,10 +851,17 @@ PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength)
 {
     PAGED_CODE();
-    // Admission and slot registration are one operation. Use the actual
-    // E02 render counter, not the consumer's record sequence.
+    // The acquisition/ACX result belongs to the existing E02 renderer.
+    // A consumer-side admission fault must not change that result.
     const ULONG currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);
-    return PcmSubmit(&m_PcmSource, currentPacket, Packet, Flags, EosPacketLength);
+    const ULONG ahead = Packet - currentPacket;
+    NTSTATUS status = STATUS_SUCCESS;
+    if (ahead == 0 || ahead >= 0x80000000u)
+        status = STATUS_DATA_LATE_ERROR;
+    else if (ahead > 1)
+        status = STATUS_DATA_OVERRUN;
+    (void)PcmSubmit(&m_PcmSource, currentPacket, Packet, Flags, EosPacketLength);
+    return status;
 }
 
 _Use_decl_annotations_

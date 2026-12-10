@@ -87,6 +87,17 @@ void SdPcmTraceP1(const sdpcm::Record& record, const void* pcm)
         offset += count;
     } while (offset < record.payload_bytes);
 }
+
+// Synthetic-only metadata, same ETW session; no payload or kernel addresses.
+void SdPcmTraceBoundary(const ULONG* words, ULONG count)
+{
+    static const EVENT_DESCRIPTOR event = {3,0,0,4,0,0,1};
+    if (!SdLabHandle || !EtwEventEnabled(SdLabHandle, &event)) return;
+    EVENT_DATA_DESCRIPTOR desc{};
+    desc.Ptr = (ULONGLONG)(ULONG_PTR)words;
+    desc.Size = count * sizeof(ULONG);
+    (void)EtwWrite(SdLabHandle, &event, nullptr, 1, &desc);
+}
 #endif
 
 #define SAVEDATA_POOLTAG  'TDVS'

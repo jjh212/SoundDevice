@@ -1,3 +1,4 @@
+#include <array>
 // STEP04 synthetic-only field harness. Adapted R20 stimulus, trace session and QPC
 // helpers from experiments/E01_E02/20261210/R20_originals/SdLabTest.cpp.
 // Frozen R20 source/evidence is not modified. No device installation or setting changes.
@@ -91,11 +92,25 @@ struct TraceData {
     std::map<uint64_t, NativeRecord> records;
     uint64_t malformed = 0;
     uint64_t session = 0;
+    std::vector<std::array<uint32_t,26>> boundary;
+    uint64_t boundaryMalformed = 0;
 };
 static TraceData* reading = nullptr;
 static VOID WINAPI onP1(PEVENT_RECORD e) {
-    if (!reading || !IsEqualGUID(e->EventHeader.ProviderId, G2) ||
-        e->EventHeader.EventDescriptor.Id != 2) return;
+    if (!reading || !IsEqualGUID(e->EventHeader.ProviderId, G2)) return;
+    if (e->EventHeader.EventDescriptor.Id == 3) {
+        try {
+            std::array<uint32_t,26> words{};
+            if (e->UserDataLength != sizeof(words)) { ++reading->boundaryMalformed; return; }
+            std::memcpy(words.data(), e->UserData, sizeof(words));
+            if (words[0] != 1 || (uint64_t(words[5]) | (uint64_t(words[6]) << 32)) != reading->session) {
+                ++reading->boundaryMalformed; return;
+            }
+            reading->boundary.push_back(words);
+        } catch (...) { ++reading->boundaryMalformed; }
+        return;
+    }
+    if (e->EventHeader.EventDescriptor.Id != 2) return;
     try {
         if (e->UserDataLength < sizeof(TraceChunk)) { ++reading->malformed; return; }
         TraceChunk c{};
@@ -464,6 +479,17 @@ int wmain(int argc, wchar_t** argv) {
         context.close();
         if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
         auto p1=loadP1(dir/L"P1.etl",consumer.caps().session_id);
+        {
+            std::ofstream out(dir/L"Boundary.csv");
+            out<<"version,seq,branch,qpc_lo,qpc_hi,session_lo,session_hi,packet,current,next,running,packet_count,slot_index,slot_valid,slot_packet,flags,eos_bytes,packet_bytes,block_align,eos_submitted,submission_fault,accepted_records,ntstatus,slot_bytes,slot_flags,source_attached\n";
+            for (const auto& row:p1.boundary) {
+                for (size_t i=0;i<row.size();++i) out<<(i?",":"")<<row[i];
+                out<<'\n';
+            }
+            if (!out) throw std::runtime_error("boundary diagnostic output failed");
+            std::ofstream summary(dir/L"BoundaryStatus.txt");
+            summary<<"events="<<p1.boundary.size()<<"\nmalformed="<<p1.boundaryMalformed<<"\ntrace_lost="<<trace.lost<<'\n';
+        }
         bool pass=compare(p1,p2,terminal,trace.lost,total,seed,o.n,dir,!producerError && !readError);
         if (producerError) std::rethrow_exception(producerError);
         if (readError) std::rethrow_exception(readError);
