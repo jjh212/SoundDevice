@@ -127,7 +127,7 @@ class Client {
             Slot& slot = *it->second;
             const auto& h = slot.record;
             if (eos_ || h.first_frame != nextFrame_ ||
-                nextSeq_ == Unknown || nextFrame_ > Unknown - h.frame_count ||
+                nextSeq_ == sdpcm::Unknown || nextFrame_ > sdpcm::Unknown - h.frame_count ||
                 (nextSeq_ && (h.acx_packet != uint32_t(previousPacket_ + 1) ||
                               !sameFormat(first_, h))))
                 throw std::runtime_error("PCM discontinuity, format change or record after EOS");
@@ -269,6 +269,6 @@ inline bool exactNormal(const Status& s) {
     return (s.state == StateEnded || s.state == StateStopped) &&
            s.accepted_records == s.published_records &&
            s.accepted_frames == s.published_frames &&
-           s.first_missing_frame == Unknown && s.missing_frames == 0;
+           s.first_missing_frame == sdpcm::Unknown && s.missing_frames == 0;
 }
 }
