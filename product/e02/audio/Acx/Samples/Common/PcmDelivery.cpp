@@ -443,7 +443,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
     if (session != c->caps.session_id) { session = c->caps.session_id; seq = 0; }
     if (seq >= 24 && NT_SUCCESS(result)) return;
     const ULONG idx = (s->packetCount && s->packetCount <= 2 && branch != 20 && branch != 21)
-        ? packet % s->packetCount : MAXULONG;
+        ? (branch == 3 ? current : packet) % s->packetCount : MAXULONG;
     const PcmSubmission empty{};
     const auto& slot = idx != MAXULONG ? s->slots[idx] : empty;
     const ULONGLONG qpc = KeQueryPerformanceCounter(nullptr).QuadPart;
@@ -610,9 +610,12 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_INVALID_DEVICE_STATE;
     }
-    // ACX documents a zero-based pre-roll before RUN, then submissions of
-    // current render packet + 1. During PAUSE, the current unconsumed slot
-    // can be filled; an already registered generation is never overwritten.
+    // Field 07 observed two distinct accepted submissions with raw packet 1:
+    // one before RUN, then one during RUN, both while E02 current == 0.
+    // The first pre-roll primes E02's initial render generation; the RUN
+    // notification identifies the next generation. Keep this startup case
+    // distinct from a real duplicate of an already registered generation.
+    // The render counter, ring index, payload, and completion remain E02's.
     // Subtraction is modulo 2^32, including MAXULONG -> 0.
     const ULONG ahead = packet - currentPacket;
     const ULONG delta = packet - s->nextPacket;
@@ -628,7 +631,14 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_DATA_OVERRUN;
     }
-    auto& slot = s->slots[packet % s->packetCount];
+    // Only the observed initial, full-packet, two-slot pre-roll case.
+    // Never reinterpret an EOS, a later generation or a RUN duplicate.
+    const bool initialPrime = !s->running && currentPacket == 0 &&
+        s->nextPacket == 0 && packet == 1 && s->packetCount == 2 &&
+        flags == 0 && NT_SUCCESS(sourceStatus) &&
+        !s->slots[0].valid && !s->slots[1].valid;
+    const ULONG generation = initialPrime ? currentPacket : packet;
+    auto& slot = s->slots[generation % s->packetCount];
     if (slot.valid) {
         TRACE_BOUNDARY(s, 13, packet, currentPacket, flags, eosBytes, STATUS_DATA_OVERRUN);
         SourceFault(s, ReasonSubmissionInvalid, packet);
@@ -651,12 +661,12 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return sourceStatus;
     }
-    slot.packet = packet;
+    slot.packet = generation;
     slot.bytes = bytes;
     slot.flags = flags;
     slot.valid = TRUE;
     if (flags == AcxEos) s->eosSubmitted = TRUE;
-    TRACE_BOUNDARY(s, 2, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
+    TRACE_BOUNDARY(s, initialPrime ? 3 : 2, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
     return STATUS_SUCCESS;
 }
 
