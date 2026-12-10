@@ -1,4 +1,4 @@
-# STEP04: reuse verified successful synthetic driver; build only corrected user tools.
+# STEP04: resource-only project correction; incremental driver build, verified user EXE reuse.
 # Based on E02 Prepare_1ms.ps1 / R20 identity checks. No boot/trust/power changes.
 [CmdletBinding()]
 param(
@@ -9,8 +9,11 @@ param(
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b'
-$driverBuiltSourceSha='73266da35bff3eb7caa43dc8e16f58c2a69b961a'
+$sourceSha='021614ae722d5e23dad35bc5f86e7248296d4587'
+$userBuiltSourceSha='0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b'
+$previousDriverSourceSha='73266da35bff3eb7caa43dc8e16f58c2a69b961a'
+$driverBuiltSourceSha=$null
+$driverBuildPerformed=$false
 $previousSourceSha='519c78c05c3fd7150df8f7b303c9487e4e9e4275'
 $repo='https://github.com/jjh212/SoundDevice.git'
 $priorSys='E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C'
@@ -110,6 +113,43 @@ function AssertDisplayNames {
     $versionInfo.InternalName -cne 'AudioCodec.sys' -or $versionInfo.OriginalFilename -cne 'AudioCodec.sys'){
   throw 'Installed Sound Device display/metadata mismatch; preserve evidence and restore prior package'
  }
+}
+# Inspect the actual PE resource directory and all five fixed version strings.
+# Fail before signing/install on unsigned output, and before update on signed copy.
+function AssertSysVersion([string]$sys,[string]$label){
+ if(-not(Test-Path -LiteralPath $sys -PathType Leaf)){throw "Missing SYS: $sys"}
+ $rva=0;$size=0
+ $stream=[IO.File]::OpenRead($sys)
+ $reader=New-Object IO.BinaryReader($stream)
+ try{
+  if($reader.ReadUInt16() -ne 0x5a4d){throw 'Invalid DOS header'}
+  $stream.Position=0x3c
+  $pe=[long]$reader.ReadUInt32()
+  if($pe -lt 0x40 -or $pe+160 -gt $stream.Length){throw 'Invalid PE offset'}
+  $stream.Position=$pe
+  if($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664){throw 'Expected AMD64 PE'}
+  $stream.Position=$pe+20
+  $optionalSize=$reader.ReadUInt16()
+  $optional=$pe+24
+  if($optionalSize -lt 136 -or $optional+$optionalSize -gt $stream.Length){throw 'Truncated PE optional header'}
+  $stream.Position=$optional
+  if($reader.ReadUInt16() -ne 0x20b){throw 'Expected PE32+'}
+  $stream.Position=$optional+108
+  if($reader.ReadUInt32() -lt 3){throw 'Missing PE resource directory entry'}
+  $stream.Position=$optional+128
+  $rva=$reader.ReadUInt32();$size=$reader.ReadUInt32()
+ }finally{$reader.Dispose()}
+ $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($sys)
+ $ok=$rva -ne 0 -and $size -ne 0 -and
+  $v.FileDescription -ceq 'Sound-Device' -and $v.CompanyName -ceq 'DSDPCM' -and
+  $v.ProductName -ceq 'DSDPCM Sound Device' -and $v.InternalName -ceq 'AudioCodec.sys' -and
+  $v.OriginalFilename -ceq 'AudioCodec.sys'
+ @{Label=$label;Path=$sys;SHA256=(Hash $sys);ResourceRVA=$rva;ResourceSize=$size;
+   FileDescription=$v.FileDescription;CompanyName=$v.CompanyName;ProductName=$v.ProductName;
+   InternalName=$v.InternalName;OriginalFilename=$v.OriginalFilename;Match=[bool]$ok} |
+  ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work ($label+'_SysVersion.json')) -Encoding UTF8
+ if(-not $ok){throw "SYS resource/version mismatch ($label); no device update"}
+ Write-Host "SYS_VERSION_MATCH=$label"
 }
 function WaitIdentity([string]$sysHash,[string]$infHash,[string]$label){
  $last=''
@@ -223,8 +263,8 @@ try{
  $toolIdentity=(@($sourceSha,'Release|x64|SdpcmSyntheticTrace=true',$ver,$vs,$vcVersion,
   (Hash $msbuild),(Hash (Join-Path $vcBin 'cl.exe')),(Hash (Join-Path $vcBin 'link.exe'))) -join '|')
  $sha256=[Security.Cryptography.SHA256]::Create()
- # Keep the original cache anchor; only the explicitly proven unchanged
- # driver inputs may reuse a binary built at the earlier revision.
+ # Keep the original cache anchor; use existing driver intermediate files
+ # and only reuse user binaries with proven unchanged build inputs.
  $cacheIdentity=$toolIdentity.Replace($sourceSha,$previousSourceSha)
  try{$key=([BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($cacheIdentity)))).Replace('-','').ToLowerInvariant()}
  finally{$sha256.Dispose()}
@@ -237,7 +277,7 @@ try{
  $readySource=Join-Path $cache 'SourceReady.txt'
  if(Test-Path -LiteralPath $readySource -PathType Leaf){
   $marker=(Get-Content -LiteralPath $readySource -Raw).Trim()
-  if($marker -notin @($previousSourceSha,$driverBuiltSourceSha,$sourceSha)){throw 'Unexpected source cache revision; no reuse'}
+  if($marker -notin @($previousSourceSha,$previousDriverSourceSha,$userBuiltSourceSha,$sourceSha)){throw 'Unexpected source cache revision; no reuse'}
  }
  if(-not(Test-Path -LiteralPath (Join-Path $checkout '.git') -PathType Container)){
   if(Test-Path -LiteralPath $srcRoot){throw 'Source cache has no pinned Git object store; no reuse'}
@@ -254,22 +294,22 @@ try{
  }
  $entries=@(& $git -C $checkout ls-tree -r $sourceSha -- product/e02)
  if($LASTEXITCODE -ne 0 -or $entries.Count -ne 44){throw 'Pinned product tree count mismatch'}
- # Recheck both complete pinned product trees locally. Only PcmClient.h
- # may differ; this user-mode header is not a driver build input.
- $builtEntries=@(& $git -C $checkout ls-tree -r $driverBuiltSourceSha -- product/e02)
- if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Successful driver source tree unavailable; no reuse'}
- $clientPath='product/e02/consumer/PcmClient.h'
- $oldClient=@($builtEntries | Where-Object {$_.EndsWith("`t$clientPath",[StringComparison]::Ordinal)})
- $newClient=@($entries | Where-Object {$_.EndsWith("`t$clientPath",[StringComparison]::Ordinal)})
- if($oldClient.Count -ne 1 -or $newClient.Count -ne 1 -or
-    $oldClient[0] -cne "100644 blob c261788320a388c5224caef116fa4b290fb10b7c`t$clientPath" -or
-    $newClient[0] -cne "100644 blob 8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed`t$clientPath"){
-  throw 'Unexpected consumer header identity; no driver reuse'
+ # Only the driver project ResourceCompile item may differ from the
+ # successful user build; every other product input must match exactly.
+ $builtEntries=@(& $git -C $checkout ls-tree -r $userBuiltSourceSha -- product/e02)
+ if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Successful user source tree unavailable; no reuse'}
+ $projectPath='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.vcxproj'
+ $oldProject=@($builtEntries | Where-Object {$_.EndsWith("`t$projectPath",[StringComparison]::Ordinal)})
+ $newProject=@($entries | Where-Object {$_.EndsWith("`t$projectPath",[StringComparison]::Ordinal)})
+ if($oldProject.Count -ne 1 -or $newProject.Count -ne 1 -or
+    $oldProject[0] -cne "100644 blob 6121501b5ba734ef7842c4a0d395d3da55fb5b12`t$projectPath" -or
+    $newProject[0] -cne "100644 blob e7717306aff68f7deee398502cf089de9569b58a`t$projectPath"){
+  throw 'Unexpected driver project identity; no user reuse'
  }
- $builtOther=@($builtEntries | Where-Object {$_ -cne $oldClient[0]})
- $currentOther=@($entries | Where-Object {$_ -cne $newClient[0]})
+ $builtOther=@($builtEntries | Where-Object {$_ -cne $oldProject[0]})
+ $currentOther=@($entries | Where-Object {$_ -cne $newProject[0]})
  if(($builtOther -join "`n") -cne ($currentOther -join "`n")){
-  throw 'Product build inputs changed outside approved user header; no driver reuse'
+  throw 'Product inputs changed outside approved driver project; no user reuse'
  }
  $restored=0
  $manifest=@(foreach($entry in $entries){
@@ -298,70 +338,73 @@ try{
  $pack=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec'
  $driverNames=@('AudioCodec.sys','AudioCodec.inf')
  $driverManifest=Join-Path $cache ('DriverArtifacts_'+$sourceSha+'.json')
- $phase='DRIVER_REUSE'
- # No driver build fallback: the earlier successful manifest and exact
- # unsigned SYS/INF bytes are mandatory. Preserve original manifest.
- $originalDriverManifest=Join-Path $cache ('DriverArtifacts_'+$driverBuiltSourceSha+'.json')
- $builtIdentity=$toolIdentity.Replace($sourceSha,$driverBuiltSourceSha)
- if(-not(CheckCache $originalDriverManifest $pack $driverNames $builtIdentity)){
-  throw 'Successful driver artifact manifest missing; no rebuild or installation'
+ $phase='USER_REUSE'
+ $cachedUser=Join-Path $cache ('UserTools_'+$userBuiltSourceSha)
+ $userNames=@('PcmReceiver.exe','PcmStep04Test.exe')
+ $originalUserManifest=Join-Path $cache ('UserArtifacts_'+$userBuiltSourceSha+'.json')
+ $userManifest=Join-Path $cache ('UserArtifacts_'+$sourceSha+'.json')
+ $builtIdentity=$toolIdentity.Replace($sourceSha,$userBuiltSourceSha)
+ if(-not(CheckCache $originalUserManifest $cachedUser $userNames $builtIdentity)){
+  throw 'Successful user artifact manifest missing; no user rebuild or installation'
  }
- $original=Get-Content -LiteralPath $originalDriverManifest -Raw | ConvertFrom-Json
- if($original.SourceSha -cne $driverBuiltSourceSha -or
+ $original=Get-Content -LiteralPath $originalUserManifest -Raw | ConvertFrom-Json
+ if($original.SourceSha -cne $userBuiltSourceSha -or
     $original.Configuration -cne 'Release|x64|SdpcmSyntheticTrace=true' -or
     @($original.Files).Count -ne 2 -or -not $original.BuildEvidencePath){
-  throw 'Successful driver manifest provenance mismatch'
- }
- # Keep exact unsigned bytes in this run's evidence even if user build fails.
- $reusedDriver=Join-Path $work 'ReusedDriver'
- New-Item -ItemType Directory -Path $reusedDriver | Out-Null
- foreach($name in $driverNames){Copy-Item -LiteralPath (Join-Path $pack $name) -Destination $reusedDriver}
- $originalCopy=Join-Path $work 'OriginalDriverArtifacts.json'
- Copy-Item -LiteralPath $originalDriverManifest -Destination $originalCopy
- if((Hash $originalCopy) -ne (Hash $originalDriverManifest) -or
-    -not(CheckCache $originalCopy $reusedDriver $driverNames $builtIdentity)){
-  throw 'Reused driver evidence copy identity mismatch'
- }
- $reuse=@{Identity=$toolIdentity;SourceSha=$sourceSha;BuiltSourceSha=$driverBuiltSourceSha;
-  BuiltIdentity=$builtIdentity;Configuration=$original.Configuration;Files=$original.Files;
-  BuildEvidencePath=$original.BuildEvidencePath;ReuseEvidencePath=$work;
-  OriginalManifestPath=$originalDriverManifest;OriginalManifestSHA256=(Hash $originalCopy);
-  ReuseBasis='Exact product tree path/blob/mode match for 43 of 44 files; only consumer/PcmClient.h differs; verified original driver manifest and SYS/INF hashes';
-  DriverBuildPerformed=$false}
- $reuse | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath ($driverManifest+'.tmp') -Encoding UTF8
- Move-Item -LiteralPath ($driverManifest+'.tmp') -Destination $driverManifest -Force
- Copy-Item -LiteralPath $driverManifest -Destination (Join-Path $work 'DriverReuse.json')
- # Sign/package only the verified run-local copies, never the cached originals.
- $pack=$reusedDriver
- $buildDecision='DRIVER_REUSED_VERIFIED'
- Write-Host "DRIVER_REUSED_VERIFIED BUILT_SOURCE=$driverBuiltSourceSha CURRENT_SOURCE=$sourceSha DRIVER_BUILD_PERFORMED=false"
- $phase='USER_BUILD'
- $cachedUser=Join-Path $cache ('UserTools_'+$sourceSha)
- New-Item -ItemType Directory -Path $cachedUser -Force | Out-Null
- $userNames=@('PcmReceiver.exe','PcmStep04Test.exe')
- $userManifest=Join-Path $cache ('UserArtifacts_'+$sourceSha+'.json')
- if(CheckCache $userManifest $cachedUser $userNames $toolIdentity){
-  $buildDecision+=';USER_REUSED'
- }else{
-  $src=Join-Path $srcRoot 'product\e02'
-  $batch=@"
-@echo off
-call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
-if errorlevel 1 exit /b 1
-cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "$src\consumer\PcmReceiver.cpp" /Fe:PcmReceiver.exe
-if errorlevel 1 exit /b 1
-cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "$src\tools\PcmStep04Test.cpp" /Fe:PcmStep04Test.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib
-exit /b %errorlevel%
-"@
-  [IO.File]::WriteAllText((Join-Path $cachedUser 'BuildUser.cmd'),$batch,[Text.Encoding]::Default)
-  Push-Location $cachedUser
-  try{Checked $env:ComSpec @('/d','/c','BuildUser.cmd') (Join-Path $work 'UserBuild.log')}finally{Pop-Location}
-  SaveCache $userManifest $cachedUser $userNames $toolIdentity
-  $buildDecision+=';USER_BUILT'
+  throw 'Successful user manifest provenance mismatch'
  }
  $user=Join-Path $work 'UserTools'
  New-Item -ItemType Directory -Path $user | Out-Null
  foreach($name in $userNames){Copy-Item -LiteralPath (Join-Path $cachedUser $name) -Destination $user}
+ $originalCopy=Join-Path $work 'OriginalUserArtifacts.json'
+ Copy-Item -LiteralPath $originalUserManifest -Destination $originalCopy
+ if((Hash $originalCopy) -ne (Hash $originalUserManifest) -or
+    -not(CheckCache $originalCopy $user $userNames $builtIdentity)){
+  throw 'Reused user evidence copy identity mismatch'
+ }
+ $reuse=@{Identity=$toolIdentity;SourceSha=$sourceSha;BuiltSourceSha=$userBuiltSourceSha;
+  BuiltIdentity=$builtIdentity;Configuration=$original.Configuration;Files=$original.Files;
+  BuildEvidencePath=$original.BuildEvidencePath;ReuseEvidencePath=$work;
+  OriginalManifestPath=$originalUserManifest;OriginalManifestSHA256=(Hash $originalCopy);
+  ReuseBasis='Exact product tree path/blob/mode match for 43 of 44 files; only driver AudioCodec.vcxproj differs; verified original user manifest and both EXE hashes';
+  UserBuildPerformed=$false}
+ $reuse | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath ($userManifest+'.tmp') -Encoding UTF8
+ Move-Item -LiteralPath ($userManifest+'.tmp') -Destination $userManifest -Force
+ Copy-Item -LiteralPath $userManifest -Destination (Join-Path $work 'UserReuse.json')
+ $buildDecision='USER_REUSED_VERIFIED'
+ Write-Host "USER_REUSED_VERIFIED BUILT_SOURCE=$userBuiltSourceSha CURRENT_SOURCE=$sourceSha USER_BUILD_PERFORMED=false"
+
+ $phase='SYNTHETIC_BUILD'
+ $driverDir=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver'
+ $sln=Join-Path $driverDir 'AudioCodec.sln'
+ $cachedDriver=CheckCache $driverManifest $pack $driverNames $toolIdentity
+ if(-not $cachedDriver){
+  # Existing MSBuild intermediates retained; no Clean/Rebuild or normal build.
+  $driverBuildPerformed=$true
+  Checked $msbuild @($sln,'/t:Build','/m','/nr:false','/p:Configuration=Release','/p:Platform=x64',
+   '/p:PreferredToolArchitecture=x64',"/p:WindowsTargetPlatformVersion=$ver",'/p:SignMode=Off',
+   '/p:EnableInf2cat=false','/p:SdpcmSyntheticTrace=true','/v:minimal',
+   "/flp:logfile=$work\Synthetic_MSBuild.log;verbosity=normal") (Join-Path $work 'Synthetic_Console.log')
+ }
+ $phase='RESOURCE_PRECHECK'
+ $unsignedSys=Join-Path $pack 'AudioCodec.sys'
+ # Record RC output path and hash as well as actual linked SYS version metadata.
+ $res=@(Get-ChildItem -LiteralPath (Join-Path $driverDir 'x64\Release') -Filter Resources.res -Recurse -File)
+ if($res.Count -ne 1){throw "Expected one Release x64 Resources.res; found $($res.Count)"}
+ @{SourceSha=$sourceSha;ResourcePath=$res[0].FullName;ResourceSHA256=(Hash $res[0].FullName);
+   BuildPerformed=$driverBuildPerformed;LinkedSysPath=$unsignedSys;LinkedSysSHA256=(Hash $unsignedSys)} |
+  ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'ResourceBuildIdentity.json') -Encoding UTF8
+ AssertSysVersion $unsignedSys 'Unsigned'
+ if(-not $cachedDriver){SaveCache $driverManifest $pack $driverNames $toolIdentity;$buildDecision+=';DRIVER_INCREMENTAL_BUILT'}
+ else{$buildDecision+=';DRIVER_REUSED_VERIFIED'}
+ $driverBuiltSourceSha=$sourceSha
+ # Preserve unsigned bytes separately; signing only uses copies.
+ $unsigned=Join-Path $work 'UnsignedDriver'
+ New-Item -ItemType Directory -Path $unsigned | Out-Null
+ foreach($name in $driverNames){Copy-Item -LiteralPath (Join-Path $pack $name) -Destination $unsigned}
+ if(-not(CheckCache $driverManifest $unsigned $driverNames $toolIdentity)){throw 'Verified unsigned driver copy missing'}
+ $pack=$unsigned
+ Copy-Item -LiteralPath $driverManifest -Destination (Join-Path $work 'DriverArtifacts.json')
  $package=Join-Path $work 'Synthetic'
  New-Item -ItemType Directory -Path $package | Out-Null
  if($Mode -eq 'Field'){
@@ -383,12 +426,13 @@ exit /b %errorlevel%
   foreach($name in $signedNames){Copy-Item -LiteralPath (Join-Path $signed $name) -Destination $package}
   # Verify once per field invocation, on the actual package used for update.
   PackageVerify $package 'Synthetic'
+  AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'Signed'
   if($signDecision -eq 'SIGNED_TEST_CREATED'){SaveCache $signManifest $signed $signedNames $signIdentity}
  }else{
   foreach($name in $driverNames){Copy-Item -LiteralPath (Join-Path $pack $name) -Destination $package}
   $signDecision='NOT_NEEDED_BUILD_ONLY'
  }
- @{SourceSha=$sourceSha;PreviousSourceSha=$previousSourceSha;DriverBuiltSourceSha=$driverBuiltSourceSha;CachePath=$cache;ToolIdentity=$toolIdentity;BuildDecision=$buildDecision;SigningDecision=$signDecision;SourceRestored=$restored;
+ @{SourceSha=$sourceSha;PreviousSourceSha=$previousSourceSha;DriverBuiltSourceSha=$driverBuiltSourceSha;UserBuiltSourceSha=$userBuiltSourceSha;DriverBuildPerformed=$driverBuildPerformed;UserBuildPerformed=$false;CachePath=$cache;ToolIdentity=$toolIdentity;BuildDecision=$buildDecision;SigningDecision=$signDecision;SourceRestored=$restored;
   DriverManifest=(Get-Content -LiteralPath $driverManifest -Raw | ConvertFrom-Json);
   UserManifest=(Get-Content -LiteralPath $userManifest -Raw | ConvertFrom-Json)} |
   ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
@@ -448,7 +492,7 @@ exit /b %errorlevel%
  }
  @{SourceSha=$sourceSha;Phase=$phase;Mode=$Mode;ExitCode=$code;TestExit=$testExit;
    UpdateAttempted=$updateAttempted;Recovery=$rollbackState;IndependentApproval=$false;
-   BuildDecision=$buildDecision;SigningDecision=$signDecision;BuildCache=$cache;DriverBuiltSourceSha=$driverBuiltSourceSha;DriverBuildPerformed=$false;FinalProductBuild=$false;SyntheticTestOnly=$true;BootTrustPowerChanged=$false} |
+   BuildDecision=$buildDecision;SigningDecision=$signDecision;BuildCache=$cache;DriverBuiltSourceSha=$driverBuiltSourceSha;UserBuiltSourceSha=$userBuiltSourceSha;DriverBuildPerformed=$driverBuildPerformed;UserBuildPerformed=$false;FinalProductBuild=$false;SyntheticTestOnly=$true;BootTrustPowerChanged=$false} |
   ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
  if($cacheLock){$cacheLock.Dispose()}
  $manifestPath=Join-Path $work 'FileHashes.csv'
