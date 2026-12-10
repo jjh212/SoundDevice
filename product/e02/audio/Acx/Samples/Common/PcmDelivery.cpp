@@ -568,20 +568,25 @@ void PcmSetProtection(PcmSource* s, BOOLEAN blocked) {
         WdfObjectDereference(wait->device);
     }
 }
-NTSTATUS PcmSubmit(PcmSource* s, ULONG packet, ULONG flags, ULONG eosBytes) {
+NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes) {
     Lock guard;
-    if (!s->packetCount || s->packetCount > 2) return STATUS_INVALID_DEVICE_STATE;
-    if (s->eosSubmitted) return STATUS_INVALID_DEVICE_STATE;
-    ULONG delta = packet - s->nextPacket; // unsigned 32-bit generation arithmetic
-    // The approved E02 SetRenderPacket checks the current ACX packet before
-    // calling here. This boundary only tracks the next unpublished generation:
-    // delta == 0 is a valid next submission after a packet completes. A stale
-    // or duplicate slot still fails below, without removing any copy guard.
-    if (delta >= 0x80000000u) {
+    if (!s->packetCount || s->packetCount > 2 || s->eosSubmitted) {
+        SourceFault(s, ReasonSubmissionInvalid, packet);
+        return STATUS_INVALID_DEVICE_STATE;
+    }
+    // ACX documents a zero-based pre-roll before RUN, then submissions of
+    // current render packet + 1. During PAUSE, the current unconsumed slot
+    // can be filled; an already registered generation is never overwritten.
+    // Subtraction is modulo 2^32, including MAXULONG -> 0.
+    const ULONG ahead = packet - currentPacket;
+    const ULONG delta = packet - s->nextPacket;
+    const bool preroll = !s->running && ahead == 0 && delta == 0;
+    if (ahead >= 0x80000000u || delta >= 0x80000000u ||
+        (ahead == 0 && !preroll)) {
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_DATA_LATE_ERROR;
     }
-    if (delta > 1 || (!s->running && delta >= s->packetCount)) {
+    if (ahead > 1 || delta >= s->packetCount) {
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_DATA_OVERRUN;
     }
@@ -607,7 +612,7 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG packet, ULONG flags, ULONG eosBytes) {
     return STATUS_SUCCESS;
 }
 
-void PcmPublish(PcmSource* s, ULONG packet, PVOID const* buffers) {
+void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
     WDFREQUEST request = nullptr;
     ControlContext* c = nullptr;
     ULONG frames = 0;
@@ -638,14 +643,13 @@ void PcmPublish(PcmSource* s, ULONG packet, PVOID const* buffers) {
             return;
         }
         ULONG offset = index == 0 ? s->firstOffset : 0;
-        if (!buffers[index] || offset > s->allocationBytes ||
+        if (!payload || offset > s->allocationBytes ||
             submission.bytes > s->allocationBytes - offset ||
             submission.bytes > s->packetBytes || submission.bytes % s->format.blockAlign ||
             (!submission.bytes && submission.flags != AcxEos)) {
             Terminate(c, StateFault, ReasonBufferOrMapping, packet, true);
             return;
         }
-        auto payload = static_cast<const UCHAR*>(buffers[index]) + offset;
         frames = submission.bytes / s->format.blockAlign;
         if (c->status.accepted_records == Unknown ||
             c->status.accepted_frames > Unknown - frames || c->copyingSource) {

@@ -26,5 +26,5 @@ void PcmConfigureSource(PcmSource* source, ULONG count, ULONG bytes,
 void PcmStartSource(PcmSource* source);
 void PcmStopSource(PcmSource* source, sdpcm::Reason reason, BOOLEAN reset);
 void PcmSetProtection(PcmSource* source, BOOLEAN blocked);
-NTSTATUS PcmSubmit(PcmSource* source, ULONG packet, ULONG flags, ULONG eosBytes);
-void PcmPublish(PcmSource* source, ULONG packet, PVOID const* buffers);
+NTSTATUS PcmSubmit(PcmSource* source, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes);
+void PcmPublish(PcmSource* source, ULONG packet, const UCHAR* payload);

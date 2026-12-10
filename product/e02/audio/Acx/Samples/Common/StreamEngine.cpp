@@ -851,19 +851,23 @@ PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength)
 {
     PAGED_CODE();
-    // Preserve the approved E02 ACX packet admission boundary. Its current
-    // packet is the one being rendered; the next packet is writable.
+    // Admission and slot registration are one operation. Use the actual
+    // E02 render counter, not the consumer's record sequence.
     const ULONG currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);
-    if (Packet <= currentPacket) return STATUS_DATA_LATE_ERROR;
-    if (Packet > currentPacket + 1) return STATUS_DATA_OVERRUN;
-    return PcmSubmit(&m_PcmSource, Packet, Flags, EosPacketLength);
+    return PcmSubmit(&m_PcmSource, currentPacket, Packet, Flags, EosPacketLength);
 }
 
 _Use_decl_annotations_
 VOID CRenderStreamEngine::ProcessPacket()
 {
     const ULONG currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);
-    PcmPublish(&m_PcmSource, currentPacket, m_Packets);
+    // Same ring index, allocation and first-packet offset as the frozen E02.
+    if (!m_PacketsCount || m_PacketsCount > MAX_PACKET_COUNT) return;
+    const ULONG packetIndex = currentPacket % m_PacketsCount;
+    PBYTE packetBuffer = (PBYTE)m_Packets[packetIndex];
+    if (packetBuffer && packetIndex == 0)
+        packetBuffer += m_FirstPacketOffset;
+    PcmPublish(&m_PcmSource, currentPacket, packetBuffer);
 }
 
 _Use_decl_annotations_
