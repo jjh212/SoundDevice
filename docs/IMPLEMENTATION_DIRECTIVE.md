@@ -65,5 +65,21 @@ No damage to working implementation or original evidence, fabricated performance
 ## 9. Final completion criteria
 Secure final-source Release x64 build and actual test-signed package including SYS/INF/CAT, independent receiver, public contract, necessary dependencies and installation/removal instructions. Verify actual signature/catalog and installation, device load, direct PCM acquisition, lossless delivery, normal stop/removal of the same package in authorized environment. Register actual downloadable GitHub test-release artifacts with version, source SHA, file SHA-256, review results, environment limits and usage instructions, and pass independent verification. Source, build or hashes alone are not completion. External production certification, Microsoft distribution signing and production release retain separate approval requirements.
 
+### Final product naming specification — FIXED
+
+| Field | Fixed name |
+|---|---|
+| Brand | DSDPCM |
+| Lineup | Sound |
+| Product | Device |
+| Full name | DSDPCM Sound Device |
+| Windows device name | DSDPCM (Sound-Device) |
+| Driver name | Sound-Device |
+| Manufacturer | DSDPCM |
+
+Preserve capitalization, spaces, parentheses and hyphens exactly. Apply the relevant fields consistently to final product display names, driver package metadata, installation/removal instructions and official distribution documentation. The driver name is the fixed display designation; this decision does not separately specify SYS/INF/CAT filenames, service name, hardware IDs, version or signing publisher identity. Do not confuse the actual signing certificate publisher with the product manufacturer name. Preserve existing successful source, binaries and experiment records in their original form.
+
+Apply the relevant naming information in the actual STEP 09 package and independently verify the installed Windows device/driver display information and distribution documentation in STEP 10. No new development step or budget change.
+
 ## 10. Document hierarchy and transition
 Root approved purpose → overall implementation directive → schedule → per-step directives. This is the overall product contract; it does not arbitrarily determine detailed schedule, budgets or technical methods. Preserve historical research and STEP 01 approval records. Do not execute the superseded mandatory shared acquisition STEP 02 instruction under the amended purpose. Proceed according to the amended schedule and relevant step directive. Registration itself is not a new test, build, installation or performance PASS.

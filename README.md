@@ -39,6 +39,20 @@ DSP, resampling, modulation, EQ, filters, sound-field processing, gain/volume pr
 
 This purpose is the governing criterion for the current development schedule and directives. Existing documents that mandate a particular acquisition method must be revised in accordance with this purpose; preserve historical successes and failures. Record specific schedule amendments and implementation directives separately.
 
+## Final product identity — designer-approved (2026-12-10 KST)
+
+| Field | Fixed name |
+|---|---|
+| Brand | DSDPCM |
+| Lineup | Sound |
+| Product | Device |
+| Full name | DSDPCM Sound Device |
+| Windows device name | DSDPCM (Sound-Device) |
+| Driver name | Sound-Device |
+| Manufacturer | DSDPCM |
+
+Preserve capitalization, spaces, parentheses and hyphens exactly. Apply the relevant fields consistently to final product display names, driver package metadata, installation/removal instructions and official distribution documentation. The driver name is the fixed display designation; this decision does not separately specify SYS/INF/CAT filenames, service name, hardware IDs, version or signing publisher identity. Do not confuse the actual signing certificate publisher with the product manufacturer name. Preserve existing successful source, binaries and experiment records in their original form.
+
 ## Status
 
 The E02 72-frame research baseline has been adopted and product development is underway. Research results do not establish final product application compatibility, end-to-end delivery latency, or completion of production signing and distribution. See the [research closure](research/R003_E02_64_CLOSURE.md) and [development schedule](docs/E02_DEVELOPMENT_SCHEDULE.md).
