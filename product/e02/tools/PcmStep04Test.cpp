@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+#include <devicetopology.h>
 #include <initguid.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
@@ -156,7 +157,51 @@ static void save(const fs::path& name, const void* data, size_t bytes) {
     if (bytes) out.write(static_cast<const char*>(data), bytes);
     if (!out) throw std::runtime_error("evidence write failed");
 }
-static ComPtr<IMMDevice> selectEndpoint() {
+// Reuse the connected-filter identity approach from the existing E03 field
+// resolver. Friendly name alone is not proof of the target adapter.
+static bool belongsToAdapter(IMMDeviceEnumerator* en, IMMDevice* endpoint,
+                             const wchar_t* expected, std::ofstream& evidence) {
+    ComPtr<IDeviceTopology> top;
+    ComPtr<IConnector> connector;
+    ComPtr<IMMDevice> filter;
+    ComPtr<IPropertyStore> props;
+    LPWSTR link = nullptr, id = nullptr;
+    PROPVARIANT v;
+    PropVariantInit(&v);
+    HRESULT h = endpoint->GetId(&id);
+    if (SUCCEEDED(h)) h = endpoint->Activate(__uuidof(IDeviceTopology), CLSCTX_ALL, nullptr,
+                                             reinterpret_cast<void**>(top.GetAddressOf()));
+    UINT count = 0;
+    if (SUCCEEDED(h)) h = top->GetConnectorCount(&count);
+    if (SUCCEEDED(h) && count != 1) h = E_UNEXPECTED;
+    if (SUCCEEDED(h)) h = top->GetConnector(0, connector.GetAddressOf());
+    if (SUCCEEDED(h)) h = connector->GetDeviceIdConnectedTo(&link);
+    if (SUCCEEDED(h) && !link) h = E_UNEXPECTED;
+    if (SUCCEEDED(h)) h = en->GetDevice(link, filter.GetAddressOf());
+    if (SUCCEEDED(h)) h = filter->OpenPropertyStore(STGM_READ, props.GetAddressOf());
+    if (SUCCEEDED(h)) h = props->GetValue(PKEY_Device_InstanceId, &v);
+    if (SUCCEEDED(h) && (v.vt != VT_LPWSTR || !v.pwszVal)) h = E_UNEXPECTED;
+    bool match = SUCCEEDED(h) && _wcsicmp(v.pwszVal, expected) == 0;
+    auto utf8 = [](const wchar_t* value) {
+        if (!value) return std::string{};
+        int n = WideCharToMultiByte(CP_UTF8, 0, value, -1, nullptr, 0, nullptr, nullptr);
+        if (n <= 0) return std::string{};
+        std::string result(size_t(n), '\0');
+        if (!WideCharToMultiByte(CP_UTF8, 0, value, -1, result.data(), n, nullptr, nullptr))
+            return std::string{};
+        result.pop_back();
+        return result;
+    };
+    evidence << utf8(id) << '|' << utf8(link) << '|'
+             << (SUCCEEDED(h) ? utf8(v.pwszVal) : "") << '|'
+             << std::hex << static_cast<unsigned long>(h) << std::dec << '|' << match << '\n';
+    PropVariantClear(&v);
+    CoTaskMemFree(link);
+    CoTaskMemFree(id);
+    if (!evidence) throw std::runtime_error("endpoint identity evidence write failed");
+    return match;
+}
+static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& directory) {
     ComPtr<IMMDeviceEnumerator> en;
     hr(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
                          IID_PPV_ARGS(en.GetAddressOf())), "MMDeviceEnumerator");
@@ -165,6 +210,9 @@ static ComPtr<IMMDevice> selectEndpoint() {
     UINT n = 0;
     hr(coll->GetCount(&n), "GetCount");
     ComPtr<IMMDevice> selected;
+    std::ofstream identity(directory / L"EndpointIdentity.txt");
+    identity << "EndpointId|FilterId|AdapterInstance|HRESULT|Match\n";
+    if (!identity) throw std::runtime_error("endpoint identity output failed");
     for (UINT i=0; i<n; ++i) {
         ComPtr<IMMDevice> d;
         hr(coll->Item(i, d.GetAddressOf()), "endpoint item");
@@ -178,6 +226,8 @@ static ComPtr<IMMDevice> selectEndpoint() {
         PropVariantClear(&v);
         for (auto& ch : name) ch = wchar_t(towlower(ch));
         if (name.find(L"audiocodec") != std::wstring::npos) {
+            if (!belongsToAdapter(en.Get(), d.Get(), adapter, identity))
+                throw std::runtime_error("AudioCodec endpoint adapter identity mismatch");
             if (selected) throw std::runtime_error("multiple active AudioCodec endpoints");
             selected = d;
         }
@@ -289,8 +339,8 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
     return pass;
 }
 int wmain(int argc, wchar_t** argv) {
-    if (argc!=3 || std::wstring(argv[2])!=L"--confirm-isolated-synthetic") {
-        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic\n"
+    if (argc!=4 || std::wstring(argv[2])!=L"--confirm-isolated-synthetic" || !argv[3][0]) {
+        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID\n"
                      "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
                      "Close all other audio sources. No driver install or system change is performed here.\n";
         return 2;
@@ -305,7 +355,7 @@ int wmain(int argc, wchar_t** argv) {
         created=true;
         LARGE_INTEGER q{};
         QueryPerformanceFrequency(&q); freq=q.QuadPart;
-        auto d=selectEndpoint();
+        auto d=selectEndpoint(argv[3], dir);
         auto o=open(d.Get(),15000); // R20 72 frames @ 48k; not a global product requirement
         if (o.n!=72) throw std::runtime_error("R20-equivalent negotiated 72 frames not confirmed");
         Handle e;

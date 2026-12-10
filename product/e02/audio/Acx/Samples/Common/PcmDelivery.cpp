@@ -33,9 +33,10 @@ struct ControlContext {
     ULONG registrations;
     ULONG inFlight;
     ULONG terminalState;
+    ULONG stopWaiters; // pins the terminal event to its epoch until STOP completes
     BOOLEAN retiring;
     BOOLEAN unknownGap;
-    BOOLEAN drainInProgress;
+    BOOLEAN drainPending; // latched before enqueue; cleared only after synchronous purge/start
     KEVENT terminalEvent;
     KEVENT copyIdle;
 };
@@ -83,7 +84,7 @@ ULONG Queued(ControlContext* c) {
     return count;
 }
 void FinishIfDrained(ControlContext* c) {
-    if (c->status.state != StateDraining || c->drainInProgress || c->inFlight || c->registrations || Queued(c))
+    if (c->status.state != StateDraining || c->drainPending || c->inFlight || c->registrations || Queued(c))
         return;
     auto& s = c->status;
     if (s.accepted_frames != s.published_frames || s.accepted_records != s.published_records) {
@@ -115,8 +116,10 @@ void Terminate(ControlContext* c, State state, Reason reason,
     c->terminalState = state;
     c->unknownGap = unknownGap ? TRUE : FALSE;
     c->source = nullptr;
+    // A zero queue count does not prove framework cancellation is complete.
+    // Reserve the drain before enqueue, including an empty manual queue.
+    c->drainPending = TRUE;
     WdfWorkItemEnqueue(c->drain);
-    FinishIfDrained(c);
 }
 void CompleteOwned(ControlContext* c, WDFREQUEST request, NTSTATUS status,
                    ULONG_PTR bytes, bool published, ULONG frames) {
@@ -137,8 +140,7 @@ void DrainWork(WDFWORKITEM work) {
     auto c = GetPcmControl((WDFDEVICE)WdfWorkItemGetParentObject(work));
     {
         Lock guard;
-        if (c->status.state != StateDraining || c->drainInProgress) return;
-        c->drainInProgress = TRUE;
+        if (c->status.state != StateDraining || !c->drainPending) return;
     }
     // Framework owns queued cancellation, including cancellation races. A
     // dequeued request is ours and completes outside the lock in CompleteOwned.
@@ -147,7 +149,9 @@ void DrainWork(WDFWORKITEM work) {
     WdfIoQueueStart(c->pending);
     {
         Lock guard;
-        c->drainInProgress = FALSE;
+        // No old-epoch queue operation follows this point. Registrations and
+        // driver-owned completion returns are independently counted.
+        c->drainPending = FALSE;
         FinishIfDrained(c);
     }
 }
@@ -168,6 +172,7 @@ void FileCreate(WDFDEVICE device, WDFREQUEST request, WDFFILEOBJECT file) {
         Lock guard;
         if (WdfRequestGetRequestorMode(request) == UserMode && name && !name->Length &&
             !c->retiring && c == gControl && SoleDevice() && !c->file &&
+            !c->drainPending && !c->registrations && !c->inFlight && !c->stopWaiters &&
             gSessionId != Unknown) {
             c->file = file;
             c->ownerPid = WdfRequestGetRequestorProcessId(request);
@@ -310,6 +315,8 @@ void Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes, 
             break;
         }
         case Stop:
+            if (c->stopWaiters == MAXULONG) { result = STATUS_QUOTA_EXCEEDED; break; }
+            ++c->stopWaiters;
             Terminate(c, StateStopped, ReasonClientStop);
             wait = true;
             break;
@@ -327,7 +334,14 @@ void Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes, 
             RtlCopyMemory(buffer, code == GetCaps ? static_cast<PVOID>(&caps) : static_cast<PVOID>(&snapshot), bytes);
         else bytes = 0;
     }
+    // Hold the epoch through the STOP completion itself; cleanup may run in
+    // parallel, but FileCreate cannot reset terminalEvent while a waiter exists.
+    if (wait) WdfObjectReference(c->device);
     WdfRequestCompleteWithInformation(request, result, NT_SUCCESS(result) ? bytes : 0);
+    if (wait) {
+        { Lock guard; --c->stopWaiters; }
+        WdfObjectDereference(c->device);
+    }
 }
 
 NTSTATUS CreateControl(WDFDRIVER driver, ControlContext** output) {
@@ -449,8 +463,11 @@ void PcmDevicePower(WDFDEVICE device, BOOLEAN online) {
     Lock guard;
     auto entry = FindDevice(device);
     if (!entry) return;
+    const BOOLEAN wasOnline = entry->online;
     entry->online = online;
-    if (!online && gDeviceCount == 1 && Active(gControl))
+    // Initial offline/duplicate exit is not a new D0 loss. On an actual D0
+    // transition all existing OPEN/ARMED/RUNNING epochs become terminal.
+    if (wasOnline && !online && gDeviceCount == 1)
         Terminate(gControl, StateFault, ReasonDeviceRemovedOrPower);
 }
 void PcmDetachDevice(WDFDEVICE device) {
