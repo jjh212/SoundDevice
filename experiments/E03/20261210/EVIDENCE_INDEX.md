@@ -6,3 +6,6 @@
 - Local ZIP: %USERPROFILE%/Downloads/SoundDeviceLab/E03_Preparation_20261210-145026_EvidenceRecovery_20261210-145210.zip, SHA256 55C4A9C50A4EA269503B3AFED3C0A6DC6480B2DC3C1D2E875488A28A37BA105A.
 - Actual ZIP, original manifest and 65 listed files not received; no independent rehash. Request user ZIP, assess publication suitability, register actual artifacts and request independent review. This record is not a substitute for original artifact registration.
 - Installation, 1ms contract query and PCM measurement not performed. E01/E02 and frozen common tester unchanged.
+
+## Actual ZIP received (subsequent record)
+[Receipt and integrity](ARTIFACT_RECEIPT.md), [hash comparison](ARTIFACT_RECEIPT_HASHES.csv). Actual original ZIP received and implementer 65/65 rehash PASS. This updates earlier not-received status. Public derivative binary Git upload pending; independent verifier review not performed.

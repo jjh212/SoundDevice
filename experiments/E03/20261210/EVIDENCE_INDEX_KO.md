@@ -6,3 +6,6 @@
 - 로컬 ZIP: %USERPROFILE%/Downloads/SoundDeviceLab/E03_Preparation_20261210-145026_EvidenceRecovery_20261210-145210.zip, SHA256 55C4A9C50A4EA269503B3AFED3C0A6DC6480B2DC3C1D2E875488A28A37BA105A.
 - 실제 ZIP, manifest 원본 및 내부 65개 파일 미수령. 독립 재해시 미수행. 사용자에게 ZIP 제출 요청. 공개 적합성 검토 후 실제 원본 산출물 등록 및 독립 검증 요청. 이 기록은 원본 등록을 대체하지 않는다.
 - 설치, 1ms 계약 조회, PCM 실측 미실행. E01/E02 및 동결 공통 시험기 변경 없음.
+
+## 실제 ZIP 수령 (후속 기록)
+[수령 및 무결성 확인](ARTIFACT_RECEIPT_KO.md), [해시 대조](ARTIFACT_RECEIPT_HASHES.csv). 원본 ZIP 실제 수령 및 구현자 65/65 재해시 PASS. 이전 미수령 상태는 이 후속 기록으로 갱신. 공개 파생 ZIP 바이너리 Git 업로드 미완료, 독립 검증자 재검증 미수행.
