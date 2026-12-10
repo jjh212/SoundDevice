@@ -172,6 +172,80 @@ public static class E03Setup {
   $blob=& git hash-object --no-filters $dest
   if($LASTEXITCODE -ne 0 -or "$blob".Trim() -ne $blobs[$name]){throw "Frozen common blob mismatch: $name"}
  }
+ # Read-only MMDevice topology identity helper; never opens or plays a PCM stream.
+ # Uses the same Windows SDK/VS toolchain as the frozen runner, not a new measurement tool.
+ $identitySource=Join-Path $work 'ResolveEndpoint.cpp'
+ $identityExe=Join-Path $work 'ResolveEndpoint.exe'
+ $identityCpp=@'
+#include <windows.h>
+#include <mmdeviceapi.h>
+#include <devicetopology.h>
+#include <functiondiscoverykeys_devpkey.h>
+#include <propsys.h>
+#include <wrl/client.h>
+#include <iostream>
+#include <string>
+using Microsoft::WRL::ComPtr;
+static std::string utf8(const wchar_t* p){
+ if(!p)return {};
+ int n=WideCharToMultiByte(CP_UTF8,0,p,-1,nullptr,0,nullptr,nullptr);
+ if(n<=1)return {};
+ std::string s(n,'\0');WideCharToMultiByte(CP_UTF8,0,p,-1,&s[0],n,nullptr,nullptr);s.pop_back();return s;
+}
+int main(){
+ HRESULT h=CoInitializeEx(nullptr,COINIT_MULTITHREADED);if(FAILED(h))return 2;
+ int rc=2;
+ {
+ ComPtr<IMMDeviceEnumerator> en;ComPtr<IMMDeviceCollection> col;
+ h=CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(en.GetAddressOf()));
+ if(SUCCEEDED(h))h=en->EnumAudioEndpoints(eRender,DEVICE_STATEMASK_ALL,col.GetAddressOf());
+ UINT n=0;if(SUCCEEDED(h))h=col->GetCount(&n);
+ if(SUCCEEDED(h)){
+ std::cout<<"EndpointId|State|FilterId|AdapterInstance|HRESULT\n";
+ for(UINT i=0;i<n;++i){
+ ComPtr<IMMDevice> ep,filter;ComPtr<IDeviceTopology> top;ComPtr<IConnector> conn;ComPtr<IPropertyStore> props;
+ LPWSTR id=nullptr,link=nullptr;DWORD state=0;PROPVARIANT v;PropVariantInit(&v);
+ h=col->Item(i,ep.GetAddressOf());
+ if(SUCCEEDED(h))h=ep->GetId(&id);
+ if(SUCCEEDED(h))h=ep->GetState(&state);
+ if(SUCCEEDED(h))h=ep->Activate(__uuidof(IDeviceTopology),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(top.GetAddressOf()));
+ UINT count=0;
+ if(SUCCEEDED(h))h=top->GetConnectorCount(&count);
+ if(SUCCEEDED(h)&&count!=1)h=E_UNEXPECTED;
+ if(SUCCEEDED(h))h=top->GetConnector(0,conn.GetAddressOf());
+ if(SUCCEEDED(h))h=conn->GetDeviceIdConnectedTo(&link);
+ if(SUCCEEDED(h)&&!link)h=E_UNEXPECTED;
+ if(SUCCEEDED(h))h=en->GetDevice(link,filter.GetAddressOf());
+ if(SUCCEEDED(h))h=filter->OpenPropertyStore(STGM_READ,props.GetAddressOf());
+ if(SUCCEEDED(h))h=props->GetValue(PKEY_Device_InstanceId,&v);
+ if(SUCCEEDED(h)&&(v.vt!=VT_LPWSTR||!v.pwszVal))h=E_UNEXPECTED;
+ std::cout<<utf8(id)<<'|'<<state<<'|'<<utf8(link)<<'|'<<(SUCCEEDED(h)?utf8(v.pwszVal):"")<<'|'<<std::hex<<static_cast<unsigned long>(h)<<std::dec<<'\n';
+ PropVariantClear(&v);CoTaskMemFree(id);CoTaskMemFree(link);
+ }
+ rc=0;
+ }
+ }
+ CoUninitialize();return rc;
+}
+'@
+ [IO.File]::WriteAllText($identitySource,$identityCpp,[Text.Encoding]::ASCII)
+ $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+ $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+ if(-not $vs){throw 'Visual C++ installation not found'}
+ $devcmd=Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+ $batch=@"
+@echo off
+call "$devcmd" -arch=x64 -host_arch=x64
+if errorlevel 1 exit /b 1
+cl.exe /nologo /std:c++17 /EHsc /O2 /DUNICODE /D_UNICODE ResolveEndpoint.cpp /Fe:ResolveEndpoint.exe /link ole32.lib uuid.lib propsys.lib
+exit /b %errorlevel%
+"@
+ [IO.File]::WriteAllText((Join-Path $work 'BuildIdentity.cmd'),$batch,[Text.Encoding]::ASCII)
+ Push-Location $work
+ try{
+  & $env:ComSpec /d /c BuildIdentity.cmd 2>&1 | Tee-Object -FilePath (Join-Path $work 'BuildIdentity.log')
+  if($LASTEXITCODE -ne 0 -or -not(Test-Path -LiteralPath $identityExe)){throw 'Endpoint identity helper build failed'}
+ }finally{Pop-Location}
  $state.Phase='STAGING';Save-State
  $state.PublishedInf=[E03Setup]::Stage((Join-Path $package 'cableloom.inf'))
  $state.Cleanup='PENDING';Save-State
@@ -203,30 +277,25 @@ public static class E03Setup {
  if($serviceHash -ne $expected['cableloom.sys']){throw 'Installed service file hash mismatch'}
  Write-Host "DRIVER_FILE_IDENTITY=FILE_HASH_MATCH SERVICE=$svc INF=$inf INSTANCE=$instance"
  Write-Host "INSTALLED_FILE_SHA256=$serviceHash"
- # Render MMDevice ID derived from SWD\MMDEVAPI PnP instance, then independently matched by frozen tester.
- # Require new endpoint and explicit present-device parent chain to exact root; no friendly-name fallback.
+ # Resolve active render MMDevice -> connected KS filter -> exact adapter instance.
+ # Endpoint IDs can be reused across installations; do not require a new ID or a PnP parent chain.
  $owned=@()
  for($i=0;$i -lt 20;$i++){
-  $owned=@(foreach($ep in @(Get-PnpDevice -PresentOnly -Class AudioEndpoint -ErrorAction Stop)){
-   if($ep.Status -ne 'OK' -or $before -icontains $ep.InstanceId -or $ep.InstanceId -notmatch '^SWD\\MMDEVAPI\\(\{0\.0\.0\.00000000\}\.\{[0-9a-f-]{36}\})$'){continue}
-   $mmId=$Matches[1];$chain=@($ep.InstanceId);$cur=$ep.InstanceId
-   for($depth=0;$depth -lt 12;$depth++){
-    try{$parent=[string](PnpProp $cur 'DEVPKEY_Device_Parent')}catch{break}
-    if(-not $parent -or $chain -icontains $parent){break}
-    $chain+=@($parent)
-    if($parent -ieq $instance){[pscustomobject]@{EndpointId=$mmId;PnpEndpoint=$ep.InstanceId;FriendlyName=$ep.FriendlyName;ParentChain=$chain};break}
-    $cur=$parent
-   }
-  })
+  $lines=@(& $identityExe)
+  if($LASTEXITCODE -ne 0){throw 'MMDevice topology enumeration failed'}
+  $lines | Set-Content -LiteralPath (Join-Path $work ('EndpointTopology_{0:D2}.txt' -f $i)) -Encoding UTF8
+  $rows=@($lines | ConvertFrom-Csv -Delimiter '|')
+  $owned=@($rows | Where-Object {$_.State -eq '1' -and $_.HRESULT -eq '0' -and $_.AdapterInstance -ieq $instance -and $_.EndpointId -match '^\{0\.0\.0\.00000000\}\.\{[0-9a-f-]{36}\}$'})
   if($owned.Count){break}
   Start-Sleep -Seconds 1
  }
- if($owned.Count -ne 1){throw "Cannot prove unique E03 render endpoint ancestry; candidates=$($owned.Count)"}
+ Get-PnpDevice -PresentOnly -Class AudioEndpoint -ErrorAction Stop | Select-Object Status,Class,FriendlyName,InstanceId | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $work 'EndpointsAfter.json') -Encoding UTF8
+ if($owned.Count -ne 1){throw "Cannot prove unique active E03 render endpoint by connected topology; candidates=$($owned.Count)"}
  $ep=$owned[0]
  $state.EndpointId=$ep.EndpointId;Save-State
  @{Instance=$instance;HardwareIds=$hardware;Service=$svc;ServiceState=$service.State;PublishedInf=$inf;Location=$location;ServiceBinaryPath=$loadedFile;InstalledFileSHA256=$serviceHash;Endpoint=$ep;FileHashNotLoadedImageProof=$true} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $work 'EndpointIdentity.json') -Encoding UTF8
  Write-Host "ENDPOINT_ID=$($ep.EndpointId)"
- Write-Host "ENDPOINT_PARENT_CHAIN=$($ep.ParentChain -join ' -> ')"
+ Write-Host "ENDPOINT_CONNECTED_FILTER=$($ep.FilterId) ADAPTER_INSTANCE=$($ep.AdapterInstance)"
  $state.Phase='QUERY';Save-State
  $saved=$ErrorActionPreference
  try{

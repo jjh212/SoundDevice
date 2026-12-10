@@ -1,0 +1,13 @@
+﻿{
+    "ScreenedFrames":  null,
+    "FrozenCommonSha":  "7747bda8dc5c2c42958f9a85456f3fd719532aed",
+    "TestExit":  null,
+    "OwnedSession":  null,
+    "Phase":  "ORIGINAL_INSTALL_OR_RESUME",
+    "IndependentApproval":  false,
+    "Revision":  "fce019cda1e701c9390d784e009788fbf5c226ad",
+    "ExitCode":  2,
+    "Cleanup":  "NOT_NEEDED",
+    "ContractDecision":  "NOT_REACHED",
+    "LastVerdict":  null
+}

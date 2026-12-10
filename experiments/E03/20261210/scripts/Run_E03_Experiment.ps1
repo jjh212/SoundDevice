@@ -53,17 +53,14 @@ function Assert-Identity([string]$session,[string]$expectedSys){
  if((Get-FileHash -LiteralPath $inf -Algorithm SHA256).Hash -ne '423FB37779B3AC5BF0689D54A82BAABBF51F117F790314D87F881F8FA621F225'){throw 'Current INF hash mismatch'}
  $binary=Service-Path ([string]$svc[0].PathName)
  if($binary -ine $e.ServiceBinaryPath -or (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash -ne $expectedSys){throw 'Current service binary mismatch'}
- $ep=Get-PnpDevice -PresentOnly -InstanceId $e.Endpoint.PnpEndpoint -ErrorAction Stop
- if($ep.Status -ne 'OK' -or $ep.InstanceId -ine ('SWD\MMDEVAPI\'+$s.EndpointId)){throw 'Current render endpoint mismatch'}
- $chain=@($ep.InstanceId);$cur=$ep.InstanceId
- for($i=0;$i -lt 12;$i++){
-  $parent=[string](PnpProp $cur 'DEVPKEY_Device_Parent')
-  if(-not $parent -or $chain -icontains $parent){break}
-  $chain+=@($parent)
-  if($parent -ieq $instance){break}
-  $cur=$parent
- }
- if($chain[-1] -ine $instance){throw 'Current endpoint ancestry unproved'}
+ $resolver=Join-Path $session 'ResolveEndpoint.exe'
+ if(-not(Test-Path -LiteralPath $resolver -PathType Leaf)){throw 'No topology identity helper in session'}
+ $lines=@(& $resolver)
+ if($LASTEXITCODE -ne 0){throw 'Current topology enumeration failed'}
+ $lines | Set-Content -LiteralPath (Join-Path $work ('EndpointRecheck_'+[guid]::NewGuid().ToString('N')+'.txt')) -Encoding UTF8
+ $rows=@($lines | ConvertFrom-Csv -Delimiter '|')
+ $owned=@($rows | Where-Object {$_.State -eq '1' -and $_.HRESULT -eq '0' -and $_.AdapterInstance -ieq $instance})
+ if($owned.Count -ne 1 -or $owned[0].EndpointId -ine $s.EndpointId -or $owned[0].FilterId -ine $e.Endpoint.FilterId){throw 'Current connected filter/adapter identity mismatch'}
  $q=@(Get-ChildItem -LiteralPath $session -Directory -Filter 'PCM_E03_query_*')
  if($q.Count -ne 1){throw 'Query evidence missing or ambiguous'}
  $c=@(Import-Csv -LiteralPath (Join-Path $q[0].FullName 'Contract.csv'))
@@ -76,7 +73,7 @@ try{
  $tools=Join-Path $work 'Scripts';New-Item -ItemType Directory -Path $tools | Out-Null
  Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $tools 'Run_E03_Experiment.ps1')
  $base="https://raw.githubusercontent.com/jjh212/SoundDevice/$Revision/experiments/E03/20261210/scripts"
- $hashes=@{'Install_E03_Experiment.ps1'='faa13f452f4c9b428d6fed6a37abffd0580fef6f';'Build_E03_1ms.ps1'='598f02bb6f4c11e3bcca888fd3c50799e8517e28'}
+ $hashes=@{'Install_E03_Experiment.ps1'='e81121161fdbbe9df9467a40aa1d59a5ed923f66';'Build_E03_1ms.ps1'='598f02bb6f4c11e3bcca888fd3c50799e8517e28'}
  foreach($name in $hashes.Keys){
   $dest=Join-Path $tools $name
   Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $dest
@@ -106,7 +103,11 @@ try{
  }else{
   $field=Join-Path $work 'OriginalField'
   $rc=Invoke-Child $install @('-ConfirmIsolatedTestHostAndRecovery','-Preparation',$Preparation,'-FieldWork',$field) (Join-Path $work 'OriginalField.log')
-  if($rc -ne 0){throw "Original field install/query exit=$rc"}
+  if($rc -ne 0){
+   $failedState=Join-Path $field 'InstallationState.json'
+   if(Test-Path -LiteralPath $failedState){$fs=Get-Content -LiteralPath $failedState -Raw | ConvertFrom-Json;$cleanupStatus=$fs.Cleanup}
+   throw "Original field install/query exit=$rc"
+  }
   $ownedSession=$field
   $state=Assert-Identity $field $originalHash
  }
@@ -133,7 +134,11 @@ try{
    $ownedSession=$null
    $field=Join-Path $work 'ContractField'
    $rc=Invoke-Child $install @('-ConfirmIsolatedTestHostAndRecovery','-Preparation',$contractBuild,'-FieldWork',$field,'-ContractBuildManifest',$manifest) (Join-Path $work 'ContractField.log')
-   if($rc -ne 0){throw "1ms field install/query exit=$rc; no unapproved retry"}
+   if($rc -ne 0){
+    $failedState=Join-Path $field 'InstallationState.json'
+    if(Test-Path -LiteralPath $failedState){$fs=Get-Content -LiteralPath $failedState -Raw | ConvertFrom-Json;$cleanupStatus=$fs.Cleanup}
+    throw "1ms field install/query exit=$rc; no unapproved retry"
+   }
    $ownedSession=$field
    $selectedHash=$sysRow[0].SHA256
    $state=Assert-Identity $field $selectedHash

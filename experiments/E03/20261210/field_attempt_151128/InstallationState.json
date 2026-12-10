@@ -1,0 +1,13 @@
+﻿{
+    "FrozenCommonSha":  "7747bda8dc5c2c42958f9a85456f3fd719532aed",
+    "InstanceId":  "ROOT\\CABLELOOM\\0001",
+    "AbsenceConfirmed":  true,
+    "PublishedInf":  "oem60.inf",
+    "AddAttempted":  true,
+    "Cleanup":  "REMOVED_CHECKED",
+    "EndpointId":  "",
+    "Minimum100ns":  null,
+    "Default100ns":  null,
+    "PackageSysSHA256":  "1BBC9A054D01DCE5C04172591AAFF9857F8291DFD8CCD18E97BC9E3FEEC2FD31",
+    "Phase":  "IDENTITY"
+}

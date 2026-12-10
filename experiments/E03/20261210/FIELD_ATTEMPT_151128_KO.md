@@ -1,0 +1,8 @@
+# E03 — 151128 현장 진입 중단 및 식별 수정
+[English](FIELD_ATTEMPT_151128.md)
+
+2026-12-10 KST. 실행 SHA fce019cda1e701c9390d784e009788fbf5c226ad; 동결 시험기 7747bda8dc5c2c42958f9a85456f3fd719532aed. 실제 수령 ZIP E03_Experiment_20261210-151128.zip SHA256 6D4ED810758A821920E404D19C1445B73CC08F41CF33948B97929E90B67F7F59 일치, CRC PASS, 18 파일, 전체 manifest 17/17 및 하위 manifest 8/8 길이/해시 일치. 원본은 설계자 로컬 및 첨부로 보존. 공개 저장소에는 사용자 경로와 타 장치 ID를 공개하지 않는다. 원본 ZIP 전체 미공개; 실제 경로 비포함 상태/실패 파일 4개는 원본 바이트 그대로 등록([자료](field_attempt_151128/)). 다른 파일은 기존 고정 소스 또는 로컬 원본 참조. 콘솔 원본 해시 2B68AB8D55E67D2D89D6B9541D0A42EA1F39A3036BB76BF1B3CBB158D3868854.
+
+SYS/INF/CAT 해시 일치, ROOT\\CABLELOOM\\0001 / Cableloom / oem60.inf 설치 및 서비스 파일 일치. IDENTITY 단계 unique render endpoint ancestry candidates=0, 원래 계약 미조회, 공통 시험기 미컴파일, PCM/ETL 없음, EXPERIMENT_EXIT=2. 설치 자식 상태 REMOVED_CHECKED, 상위 상태 NOT_NEEDED는 자식 정리 상태 미반영 표시 결함. 실제 PnP 제거 성공 기록. E03 PCM 성능 FAIL 아님; HOLD. 후보 순위/누적 성능표 변경 없음.
+
+수정: [Windows IConnector::GetDeviceIdConnectedTo](https://learn.microsoft.com/en-us/windows/win32/api/devicetopology/nf-devicetopology-iconnector-getdeviceidconnectedto), [endpoint ID 문서](https://learn.microsoft.com/en-us/windows/win32/coreaudio/endpoint-id-strings), [Chromium 공개 참조 구현](https://chromium.googlesource.com/chromium/src/media/+/master/audio/win/device_enumeration_win.cc) 의 API 사용 흐름 참고(코드 복제 없음). 기존 PnP parent 및 신규 ID 제한을 MMDevice active render→connected filter→PKEY_Device_InstanceId 정확 일치로 대체. 정확한 root/INF/service/SYS 검사 유지. 읽기 전용 식별 helper는 측정기가 아니며 동결 시험기 변경 없음. 조회 목록, filter ID, HRESULT, 현재 장치 재확인 결과를 보존. 실제 엔드포인트 미생성인지 parent 제한/ID 재사용 문제인지는 원자료 부족으로 미확정. 1회 동일 연속 실행, 원래 실험 범위 유지. 수정 소스만 확인; Windows 컴파일/실행 미검증. 
