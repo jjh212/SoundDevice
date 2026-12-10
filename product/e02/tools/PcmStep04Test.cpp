@@ -452,7 +452,9 @@ int wmain(int argc, wchar_t** argv) {
                             reinterpret_cast<void**>(render.GetAddressOf())),"GetService render");
         Trace trace(G2,dir/L"P1.etl");
         sdclient::Client consumer;
-        consumer.prepare();
+        // R5.1: keep the published cap and one in-flight accounting headroom.
+        consumer.prepare(7);
+        const unsigned actualCredits=static_cast<unsigned>(std::min<uint64_t>(7, std::min<uint64_t>(consumer.caps().max_pending_requests, consumer.caps().max_retained_output_bytes/(sizeof(sdpcm::Record)+consumer.caps().max_payload_bytes))-1));
         consumer.arm();
         const UINT32 total=FS*Seconds;
         const uint32_t seed=0xa5a5a5a5u ^ 0x01020305u;
@@ -489,6 +491,21 @@ int wmain(int argc, wchar_t** argv) {
             while(!loadStop.load(std::memory_order_relaxed))
                 for(unsigned i=0;i<4096;++i) value=value*6364136223846793005ull+1;
         });
+        // Elevate only the receiver thread using the same MMCSS class as the producer.
+        // Register before source RUN; failure is explicit, not a silently different load test.
+        struct ReceiverMmcss {
+            HANDLE handle=nullptr;
+            ~ReceiverMmcss(){if(handle) AvRevertMmThreadCharacteristics(handle);}
+        } receiverMmcss;
+        DWORD receiverTask=0;
+        receiverMmcss.handle=AvSetMmThreadCharacteristicsW(L"Pro Audio", &receiverTask);
+        if(!receiverMmcss.handle) win(GetLastError(),"receiver MMCSS Pro Audio");
+        {
+            std::ofstream out(dir/L"ConsumerScheduling.txt");
+            out<<"requested_credits=7\n"; 
+            out<<"actual_credits="<<actualCredits<<"\nreceiver_mmcss=Pro Audio\nreceiver_mmcss_registered=1\n";
+            if(!out) throw std::runtime_error("consumer scheduling evidence write failed");
+        }
         std::atomic<bool> done{false}, abort{false};
         std::exception_ptr producerError;
         std::thread producer([&] {
@@ -575,6 +592,10 @@ int wmain(int argc, wchar_t** argv) {
             describe("stop_and_drain",terminalError);
             errors<<"terminal_status_valid="<<statusValid<<'\n';
             if(!errors) throw std::runtime_error("exception evidence write failed");
+        }
+        if(receiverMmcss.handle) {
+            if(!AvRevertMmThreadCharacteristics(receiverMmcss.handle)) resourceValid=false;
+            else receiverMmcss.handle=nullptr;
         }
         resource.push_back(snapshot());
         trace.stop();
