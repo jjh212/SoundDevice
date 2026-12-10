@@ -1,0 +1,6 @@
+# E03 — 원본 계약 현장 조회 절차
+[English](FIELD_QUERY.md)
+
+기존 준비 산출물 d6bb685f47e3249401587de15a12e2f415378fd6의 실제 SYS/INF/CAT SHA256 일치 확인. 재빌드/재서명 금지. 공통 시험기 동결 7747bda8dc5c2c42958f9a85456f3fd719532aed; 세 파일 Git blob 검증 후 기존 runner query 그대로 호출. Cargo 미설치이므로 Cableloom 고정 원본 [src/win.rs add()](https://github.com/n3dypop/cableloom/blob/58f72a6abc0aec3672561c4c81c6618344f64643/src/win.rs#L419-L471)와 같은 Windows SetupAPI 순서로 신규 장치 하나만 생성. 기존 장치/서비스/패키지 존재 시 HOLD. SetupCopyOEMInfW NOOVERWRITE로 새 published INF 확인, 기존 패키지 덮어쓰기 금지. ROOT\\CABLELOOM\\0001, hardware Root\\Cableloom, location 1. 정확한 PnP 서비스/INF/위치, 실행 중 서비스 파일 해시, 새 렌더 MMDEVAPI Endpoint의 present PnP parent chain이 정확한 E03 root로 연결됨을 확인한 경우에만 실제 Endpoint ID 전달. 연결 불명확 시 HOLD, 이름만으로 선택 금지. 서비스 파일 해시는 메모리 로드 이미지 증명 아님.
+
+격리 환경/복구 수단 설계자 확인을 명시적 실행 스위치로 요구. 기존 전원/테스트 서명 상태 조회만, 다른 장치/설정 변경 없음, 재부팅 없음. 설치 실패 시 본 실행 소유 신규 장치 및 INF만 제거, 강제 제거 금지. 성공 시 다음 승인 단계까지 E03만 유지; 동일 스크립트 -Cleanup -Session <FIELD_SESSION>으로 정리. 커널 장애/강제 종료 자동 복구 보장 불가. 사용자 실행 1회, 설치/조회 예상 30~120초(실측 아님); 1ms 계약 적용 필요 시 별도 준비, PCM 실측 별도 1회. 원본 minimum<=10000hns면 유지; 더 크면 승인된 패치 검토. 이번 단계는 72 frames PCM 송신 없음. 실제 실행 전 정적 검토 상태, Windows 미검증. 실험 결과/측정 산출물에 집중하고 추가 빌드 패키징·공개용 가공 없음.
