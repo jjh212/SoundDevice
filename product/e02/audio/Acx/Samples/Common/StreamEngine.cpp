@@ -671,8 +671,11 @@ CStreamEngine::ScheduleNextPass()
 
     // R4: low-frame research scope, preserve other packet periods.
     const bool lowFrameCandidate = m_DeferRenderCatchup &&
-        bytesPerSecond == 192000 && (m_PacketSize == 208 || m_PacketSize == 196 || m_PacketSize == 192);
-    const ULONGLONG lowFrameFloor = 7500;
+        bytesPerSecond == 192000 && (m_PacketSize == 208 || m_PacketSize == 196 || m_PacketSize == 192 ||
+            m_PacketSize == 176 || m_PacketSize == 160 || m_PacketSize == 144);
+    // SUB04: preserve 49/52 floor; at <=48 use 3/4 of the nominal period.
+    const ULONGLONG lowFrameFloor = lowFrameCandidate && m_PacketSize < 192
+        ? ((ULONGLONG)m_PacketSize * HNS_PER_SEC * 3 / (4ull * bytesPerSecond)) : 7500;
     delay = -(LONGLONG)(nextPacketTime - currentTime);
 
     // If the delay isn't negative, this means we lost some time (e.g. broken into kernel debugger). Update
@@ -778,7 +781,7 @@ CStreamEngine::ScheduleNextPass()
     // relative time at arm, and protect actual processing with the callback floor.
     m_R5FloorHns = 0;
     m_R5WakeDueHns = 0;
-    if (lowFrameCandidate && m_PacketSize != 192 && m_LastRenderNotifyHns &&
+    if (lowFrameCandidate && m_LastRenderNotifyHns &&
         m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
     {
         const ULONGLONG target = currentTime + (ULONGLONG)(-delay);
