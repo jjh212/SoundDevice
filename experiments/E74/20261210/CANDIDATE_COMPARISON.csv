@@ -1,6 +1,6 @@
 candidate,frames,nominal_ms,completed_trials,pcm_status,expected_frames,matched_frames,jitter_p95_ms,jitter_p99_ms,jitter_max_ms,T01_p50_ms,T01_p99_ms,T01_max_ms,eligible,notes
 E02,72,1.500000,4/4,PASS,4320000,4320000,0.4648,0.5522,0.9919,3.0421,3.4749,4.0785,REFERENCE_ONLY,R20 60s timing; excluded from E74; different block size
-E01,74,1.541667,1/4,FAIL,480000,70,0.521067,0.531167,1.503267,776.932,1519.1833,1534.4682,NO,10s failed; positional timing invalid; stop
+E01,74,1.541667,1/4,FAIL,480000,70,0.521067,0.531167,1.503267,776.932,1519.1833,1534.4682,EXCLUDED,10s failed; positional timing invalid; designer exclusion confirmed after 48-frame comparison
 E03,74,1.541667,0/4,NOT_RUN,,,,,,,,,HOLD,await designer confirmation
 E04,74,1.541667,0/4,NOT_RUN,,,,,,,,,HOLD,await prior candidate
 E05,74,1.541667,0/4,NOT_RUN,,,,,,,,,HOLD,await prior candidate
