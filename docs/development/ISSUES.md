@@ -63,3 +63,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 assigned remediation candidates and execution preparation (2026-12-10)
 [Remediation result](STEP04/CONTINUE_RESULT.md) · [Evidence](STEP04/CONTINUE_EVIDENCE.md) · [Field preparation](STEP04/FIELD_RUN.md) · [Recheck request](STEP04/RECHECK_REQUEST.md). Product `05867ec1651afa35396be3f29621fb06ccf02fd5`, script `784b4f8541a449aeff8dd31f02d643cd18468e1d`. D-STEP04-02 remains OPEN: source candidate for D0 loss termination including OPEN. D-STEP04-03 remains HOLD: drain reservation latch/STOP epoch protection source candidate, actual races unverified. D-STEP04-01 HOLD: integrated build/field preparation registered, no actual execution. Preserve reviewer HOLD/STEP05 nonapproval and STEP01/02 OPEN history.
+
+## STEP04 remediation recheck and build scope correction (2026-12-10)
+[Recheck](STEP04/RECHECK.md) · [Minimum build directive](STEP04/FIELD_SCOPE.md). D-STEP04-02/03 source remediation acceptable, runtime race/power OPEN/HOLD. D-STEP04-01 runtime HOLD. Existing dual-build Field execution not authorized; reduce to one test build. Final product build at STEP09. STEP05 not authorized. Preserve prior records.

@@ -63,3 +63,6 @@
 
 ## STEP04 지정 결함 수정 후보 및 실행 준비 (2026-12-10)
 [수정 결과](STEP04/CONTINUE_RESULT_KO.md) · [증거](STEP04/CONTINUE_EVIDENCE_KO.md) · [실행 준비](STEP04/FIELD_RUN_KO.md) · [재검증 요청](STEP04/RECHECK_REQUEST_KO.md). 제품 `05867ec1651afa35396be3f29621fb06ccf02fd5`, 스크립트 `784b4f8541a449aeff8dd31f02d643cd18468e1d`. D-STEP04-02 OPEN 유지: D0 손실 OPEN 포함 종료 소스 후보. D-STEP04-03 HOLD 유지: drain 예약 latch·STOP epoch 보호 소스 후보, 실제 경쟁 미검증. D-STEP04-01 HOLD: 통합 빌드/현장 실행 준비 등록, 실제 실행 없음. 기존 검증자 HOLD/STEP05 불승인·STEP01/02 OPEN 이력 유지.
+
+## STEP04 지정 결함 재검증 및 빌드 범위 정정 (2026-12-10)
+[재검증](STEP04/RECHECK_KO.md) · [최소 빌드 지시](STEP04/FIELD_SCOPE_KO.md). D-STEP04-02/03 소스 조치 적합, 실제 경쟁/전원 확인 OPEN/HOLD. D-STEP04-01 실제 시험 HOLD. 기존 이중 빌드 Field 실행 불승인, 단일 시험 빌드로 축소. 최종 제품 빌드 STEP09. STEP05 불승인. 기존 기록 보존.
