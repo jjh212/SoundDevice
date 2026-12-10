@@ -31,6 +31,9 @@
   <ItemGroup>
     <Inf Include="AudioCodec.inf" />
   </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Resources.rc" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ACX_VERSION_MAJOR>1</ACX_VERSION_MAJOR>
     <ACX_VERSION_MINOR>1</ACX_VERSION_MINOR>
