@@ -102,3 +102,6 @@
 
 ## STEP04 초기 패킷 수정 독립 재검증
 [검증 및 현장 재개 승인](STEP04/IMPLEMENTER_FIX_REVIEW_02_KO.md). 제품 ec2de858, 스크립트 3eb64529. 기존 차단 2건 정적 조치 적합, 기존 72 frames 단일 현장 재개 조건부 승인. 실제 원인·복구 미검증. D-STEP04-09 OPEN, D-STEP04-01 HOLD, STEP04 HOLD, STEP05 불승인.
+
+## STEP04 현장 06 실패
+[독립 판정](STEP04/FIELD_ATTEMPT06_REVIEW_KO.md). 동일 제출 144/P1/P2 0, 상태/원인 6/6, 패킷 1. 빌드 6.95초, 오류/경고 0/0, 명칭/서명/설치/복구 PASS. D-STEP04-09 FAIL/OPEN, STEP04 HOLD. 추정 수정 및 추가 빌드/현장 실행 중단, 원인 분석 우선.

@@ -102,3 +102,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 initial packet correction independent recheck
 [Review](STEP04/IMPLEMENTER_FIX_REVIEW_02.md). Product ec2de858, script 3eb64529. Both prior blockers have appropriate static corrections. Conditional one existing 72-frame field restart approved; actual cause and recovery remain unverified. D-STEP04-09 OPEN, D-STEP04-01 HOLD; STEP04 HOLD, STEP05 not approved.
+
+## STEP04 field attempt 06 failure
+[Independent decision](STEP04/FIELD_ATTEMPT06_REVIEW.md). Same observed 144 submitted/0 P1/P2, state/reason 6/6, packet 1. Build 6.95s, 0/0 errors/warnings, naming/sign/install/recovery PASS. D-STEP04-09 FAIL/OPEN, STEP04 HOLD. Stop speculative changes and further builds/field runs; root-cause analysis first.
