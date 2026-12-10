@@ -1,0 +1,2 @@
+marker_found,marker_offset_frames,captured_frames,window_frames,unseen_source_tokens,repeated_source_tokens,foreign_nonzero_words,unexpected_zero_words,earlier_token_wrong_position,discontinuity_runs
+1,0,387792,387792,95340,2988,0,144,0,2
