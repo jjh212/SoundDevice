@@ -1,4 +1,4 @@
-# STEP04: pinned build and optional, explicitly authorized isolated field run.
+# STEP04: single synthetic Release x64 incremental build / authorized isolated field run.
 # Based on E02 Prepare_1ms.ps1 / R20 identity checks. No boot/trust/power changes.
 [CmdletBinding()]
 param(
@@ -9,7 +9,7 @@ param(
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='05867ec1651afa35396be3f29621fb06ccf02fd5'
+$sourceSha='519c78c05c3fd7150df8f7b303c9487e4e9e4275'
 $repo='https://github.com/jjh212/SoundDevice.git'
 $priorSys='E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C'
 $thumb='4FBA74B65B856551C8AB7639AA7AD75AADAE7360'
@@ -26,8 +26,9 @@ if($Mode -eq 'Field'){
 if(-not (Test-Path -LiteralPath $root -PathType Container)){throw 'Existing SoundDeviceLab root unavailable'}
 $stamp=(Get-Date -Format yyyyMMdd-HHmmss)+'_'+([guid]::NewGuid().ToString('N').Substring(0,8))
 $work=Join-Path $root ("STEP04_"+$stamp)
-$scratch=Join-Path $root ("STEP04_src_"+$stamp)
-New-Item -ItemType Directory -Path $work,$scratch | Out-Null
+New-Item -ItemType Directory -Path $work | Out-Null
+$cacheLock=$null;$cache=$null;$buildDecision='NOT_REACHED';$signDecision='NOT_REACHED'
+$oldCatHash=$null
 Write-Host "RESULT_FOLDER=$work"
 $phase='PREFLIGHT';$code=2;$testExit=$null;$updateAttempted=$false
 $rollbackState='NOT_NEEDED';$instance=$null;$oldInfHash=$null;$newSys=$null;$newInfHash=$null
@@ -76,10 +77,37 @@ function AssertIdentity([string]$expectedSys,[string]$expectedInf,[string]$label
  $sysHash=Hash $binary
  $infHash=Hash (Join-Path "$env:windir\INF" $infName)
  @{Label=$label;AdapterInstance=$instance;Hardware=$hardware;Service='AudioCodec';ServiceState=$svc[0].State;
-   PublishedInf=$infName;InstalledSysSHA256=$sysHash;InstalledInfSHA256=$infHash;
+   PublishedInf=$infName;PnpFriendlyName=[string]$d.FriendlyName;ServiceDisplayName=[string]$svc[0].DisplayName;
+   InstalledSysSHA256=$sysHash;InstalledInfSHA256=$infHash;
    ExpectedSysSHA256=$expectedSys;ExpectedInfSHA256=$expectedInf;Evidence='Installed file identity, not loaded-memory attestation'} |
   ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work ($label+'_Identity.json')) -Encoding UTF8
  if($sysHash -ne $expectedSys -or $infHash -ne $expectedInf){throw 'Installed file identity mismatch'}
+}
+# The same field installation checks the approved display names; no name-only
+# adapter selection and no separate naming build or system-setting changes.
+function AssertDisplayNames {
+ $d=Get-PnpDevice -PresentOnly -InstanceId $instance -ErrorAction Stop
+ $desc=[string](Prop $instance 'DEVPKEY_Device_DeviceDesc')
+ $mfg=[string](Prop $instance 'DEVPKEY_Device_Manufacturer')
+ $provider=[string](Prop $instance 'DEVPKEY_Device_DriverProvider')
+ $svc=@(Get-CimInstance Win32_SystemDriver -Filter "Name='AudioCodec'")
+ if($svc.Count -ne 1){throw 'Driver service identity unavailable for display verification'}
+ $driverDisplay=[string]$svc[0].DisplayName
+ $binary=ServicePath ([string]$svc[0].PathName)
+ $versionInfo=(Get-Item -LiteralPath $binary).VersionInfo
+ @{AdapterInstance=$instance;PnpFriendlyName=[string]$d.FriendlyName;DeviceDesc=$desc;
+   Manufacturer=$mfg;DriverProvider=$provider;InternalService='AudioCodec';DriverDisplayName=$driverDisplay;
+   FileDescription=$versionInfo.FileDescription;CompanyName=$versionInfo.CompanyName;
+   ProductName=$versionInfo.ProductName;InternalName=$versionInfo.InternalName;OriginalFilename=$versionInfo.OriginalFilename} |
+  ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'InstalledDisplayNames.json') -Encoding UTF8
+ if($desc -cne 'DSDPCM (Sound-Device)' -or
+    ($d.FriendlyName -and [string]$d.FriendlyName -notlike '*DSDPCM (Sound-Device)*') -or
+    $mfg -cne 'DSDPCM' -or $provider -cne 'DSDPCM' -or
+    $driverDisplay -cne 'Sound-Device' -or $versionInfo.FileDescription -cne 'Sound-Device' -or
+    $versionInfo.CompanyName -cne 'DSDPCM' -or $versionInfo.ProductName -cne 'DSDPCM Sound Device' -or
+    $versionInfo.InternalName -cne 'AudioCodec.sys' -or $versionInfo.OriginalFilename -cne 'AudioCodec.sys'){
+  throw 'Installed Sound Device display/metadata mismatch; preserve evidence and restore prior package'
+ }
 }
 function WaitIdentity([string]$sysHash,[string]$infHash,[string]$label){
  $last=''
@@ -98,31 +126,35 @@ function PackageVerify([string]$package,[string]$label){
   Checked $sign @('verify','/pa','/v','/c',(Join-Path $package 'AudioCodec.cat'),(Join-Path $package ("AudioCodec."+$ext))) (Join-Path $work ($label+"_Catalog_$ext.log"))
  }
 }
-function BuildDriver([string]$src,[string]$label,[string]$trace){
+# Cache is local build evidence, not a trusted external package. Every reused
+# output must match its pinned-source/config/toolchain manifest.
+function CheckCache([string]$manifest,[string]$dir,[string[]]$names,[string]$identity){
+ if(-not(Test-Path -LiteralPath $manifest -PathType Leaf)){return $false}
+ $m=Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+ if($m.Identity -cne $identity){throw 'Cached artifact identity mismatch; no reuse'}
+ foreach($name in $names){
+  $row=@($m.Files | Where-Object {$_.Name -ceq $name})
+  $p=Join-Path $dir $name
+  if($row.Count -ne 1 -or -not(Test-Path -LiteralPath $p -PathType Leaf) -or (Hash $p) -ne $row[0].SHA256){
+   throw "Cached artifact changed/missing: $name; do not reuse or silently rebuild"
+  }
+ }
+ return $true
+}
+function SaveCache([string]$manifest,[string]$dir,[string[]]$names,[string]$identity){
+ $rows=@(foreach($name in $names){[pscustomobject]@{Name=$name;SHA256=(Hash (Join-Path $dir $name))}})
+ @{Identity=$identity;SourceSha=$sourceSha;Files=$rows;BuildEvidencePath=$work;Configuration='Release|x64|SdpcmSyntheticTrace=true'} |
+  ConvertTo-Json -Depth 4 | Set-Content -LiteralPath ($manifest+'.tmp') -Encoding UTF8
+ Move-Item -LiteralPath ($manifest+'.tmp') -Destination $manifest -Force
+}
+function BuildDriver([string]$src){
  $sln=Join-Path $src 'product\e02\audio\Acx\Samples\AudioCodec\Driver\AudioCodec.sln'
- $pack=Join-Path $src 'product\e02\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec'
- $dst=Join-Path $work $label
- New-Item -ItemType Directory -Path $dst | Out-Null
  Checked $msbuild @($sln,'/t:Build','/m','/nr:false','/p:Configuration=Release','/p:Platform=x64',
   '/p:PreferredToolArchitecture=x64',"/p:WindowsTargetPlatformVersion=$ver",'/p:SignMode=Off',
-  '/p:EnableInf2cat=false',"/p:SdpcmSyntheticTrace=$trace",'/v:minimal',
-  "/flp:logfile=$work\${label}_MSBuild.log;verbosity=normal") (Join-Path $work ($label+'_Console.log'))
- foreach($ext in @('sys','inf')){
-  $p=Join-Path $pack ("AudioCodec."+$ext)
-  if(-not (Test-Path -LiteralPath $p -PathType Leaf)){throw "Missing built $label $ext"}
-  Copy-Item -LiteralPath $p -Destination $dst
- }
- if($label -eq 'Synthetic' -and $Mode -eq 'Field'){
-  # Reuse the previously approved lab signer only; no certificate generation/import/trust changes.
-  Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,(Join-Path $dst 'AudioCodec.sys')) (Join-Path $work 'Synthetic_SignSys.log')
- }
- Checked $inf2cat @("/driver:$dst",'/os:10_25H2_X64','/uselocaltime') (Join-Path $work ($label+'_Inf2Cat.log'))
- if($label -eq 'Synthetic' -and $Mode -eq 'Field'){
-  Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,(Join-Path $dst 'AudioCodec.cat')) (Join-Path $work 'Synthetic_SignCat.log')
-  PackageVerify $dst 'Synthetic'
- }
- if(-not (Test-Path -LiteralPath (Join-Path $dst 'AudioCodec.cat') -PathType Leaf)){throw "Missing $label CAT"}
+  '/p:EnableInf2cat=false','/p:SdpcmSyntheticTrace=true','/v:minimal',
+  "/flp:logfile=$work\Synthetic_MSBuild.log;verbosity=normal") (Join-Path $work 'Synthetic_Console.log')
 }
+
 try{
  Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $work 'Run_STEP04_Field.ps1')
  $git=(Get-Command git.exe -ErrorAction Stop).Source
@@ -134,14 +166,15 @@ try{
  $kits=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10'
  $sign=Join-Path $kits "bin\$ver\x64\signtool.exe"
  $devcon=Join-Path $kits "Tools\$ver\x64\devcon.exe"
- $inf2cat=Get-ChildItem -LiteralPath (Join-Path $kits "bin\$ver") -Filter Inf2Cat.exe -Recurse -File | Select-Object -First 1 -ExpandProperty FullName
- foreach($p in @($msbuild,$devcmd,$inf2cat)){if(-not $p -or -not(Test-Path -LiteralPath $p -PathType Leaf)){throw 'Required existing WDK/VS tool unavailable'}}
+ $inf2cat=$null
+ if($Mode -eq 'Field'){$inf2cat=Get-ChildItem -LiteralPath (Join-Path $kits "bin\$ver") -Filter Inf2Cat.exe -Recurse -File | Select-Object -First 1 -ExpandProperty FullName}
+ foreach($p in @($msbuild,$devcmd)){if(-not $p -or -not(Test-Path -LiteralPath $p -PathType Leaf)){throw 'Required existing WDK/VS tool unavailable'}}
  $os=Get-CimInstance Win32_OperatingSystem
  @{SourceSha=$sourceSha;Mode=$Mode;OSBuild=$os.BuildNumber;OSArchitecture=$os.OSArchitecture;WDK=$ver;MSBuild=$msbuild;ScriptBlob=(& $git hash-object --no-filters $PSCommandPath);
    IsolatedRecoveryConfirmed=[bool]$ConfirmIsolatedTestHostAndRecovery;ExistingSignerUpdateConfirmed=[bool]$ConfirmExistingLabSignerAndDriverUpdate;OtherAudioStoppedConfirmed=[bool]$ConfirmOtherAudioStopped} |
   ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
  if($Mode -eq 'Field'){
-  foreach($p in @($sign,$devcon)){if(-not(Test-Path -LiteralPath $p -PathType Leaf)){throw 'Existing signing/devcon tools unavailable'}}
+  foreach($p in @($sign,$devcon,$inf2cat)){if(-not $p -or -not(Test-Path -LiteralPath $p -PathType Leaf)){throw 'Existing signing/devcon tools unavailable'}}
   $cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$thumb"
   if(-not $cert.HasPrivateKey -or -not (Test-Path -LiteralPath "Cert:\LocalMachine\TrustedPublisher\$thumb")){throw 'Existing lab certificate/trust not confirmed'}
   $boot=& bcdedit.exe /enum '{current}'
@@ -152,57 +185,122 @@ try{
   foreach($ext in @('sys','inf','cat')){Copy-Item -LiteralPath (Join-Path $RollbackPackage ("AudioCodec."+$ext)) -Destination $rollbackCopy}
   if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -ne $priorSys){throw 'R20 recovery SYS hash mismatch'}
   $oldInfHash=Hash (Join-Path $rollbackCopy 'AudioCodec.inf')
+  $oldCatHash=Hash (Join-Path $rollbackCopy 'AudioCodec.cat')
   PackageVerify $rollbackCopy 'Rollback'
   AssertIdentity $priorSys $oldInfHash 'Before'
   $rollbackReady=$true
  }
  $phase='SOURCE'
- $checkout=Join-Path $scratch 'Pinned'
- New-Item -ItemType Directory -Path $checkout | Out-Null
- Checked $git @('-C',$checkout,'init') (Join-Path $work 'GitInit.log')
- Checked $git @('-C',$checkout,'fetch','--no-tags','--depth=1',$repo,$sourceSha) (Join-Path $work 'GitFetch.log')
+ # One persistent, configuration-specific source/build tree. Retain intermediates
+ # and successful outputs across invocations; never use /t:Rebuild or Clean.
+ $vcVersion=(Get-Content -LiteralPath (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
+ $vcBin=Join-Path $vs "VC\Tools\MSVC\$vcVersion\bin\Hostx64\x64"
+ $toolIdentity=(@($sourceSha,'Release|x64|SdpcmSyntheticTrace=true',$ver,$vs,$vcVersion,
+  (Hash $msbuild),(Hash (Join-Path $vcBin 'cl.exe')),(Hash (Join-Path $vcBin 'link.exe'))) -join '|')
+ $sha256=[Security.Cryptography.SHA256]::Create()
+ try{$key=([BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($toolIdentity)))).Replace('-','').ToLowerInvariant()}
+ finally{$sha256.Dispose()}
+ $cache=Join-Path $root ("STEP04_SyntheticCache_"+$key.Substring(0,24))
+ New-Item -ItemType Directory -Path $cache -Force | Out-Null
+ # Exclusive local cache lease for entire invocation; no parallel cache writers.
+ $cacheLock=[IO.File]::Open((Join-Path $cache 'Cache.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+ $checkout=Join-Path $cache 'Pinned'
+ $srcRoot=Join-Path $cache 'Source'
+ $readySource=Join-Path $cache 'SourceReady.txt'
+ if(-not(Test-Path -LiteralPath $readySource -PathType Leaf)){
+  if(Test-Path -LiteralPath $srcRoot){throw 'Incomplete source extraction retained; no reuse'}
+  New-Item -ItemType Directory -Path $checkout -Force | Out-Null
+  Checked $git @('-C',$checkout,'init') (Join-Path $work 'GitInit.log')
+  Checked $git @('-C',$checkout,'fetch','--no-tags','--depth=1',$repo,$sourceSha) (Join-Path $work 'GitFetch.log')
+  $got=(& $git -C $checkout rev-parse FETCH_HEAD)
+  if($LASTEXITCODE -ne 0 -or "$got".Trim() -ne $sourceSha){throw 'Pinned source SHA mismatch'}
+  $archive=Join-Path $cache 'Pinned.zip'
+  Checked $git @('-C',$checkout,'archive','--format=zip',"--output=$archive",$sourceSha,'product/e02') (Join-Path $work 'GitArchive.log')
+  Expand-Archive -LiteralPath $archive -DestinationPath $srcRoot
+ }
+ if((Test-Path -LiteralPath $readySource) -and (Get-Content -LiteralPath $readySource -Raw).Trim() -ne $sourceSha){throw 'Cached source marker mismatch'}
  $got=(& $git -C $checkout rev-parse FETCH_HEAD)
- if($LASTEXITCODE -ne 0 -or "$got".Trim() -ne $sourceSha){throw 'Pinned source SHA mismatch'}
- $archive=Join-Path $scratch 'Pinned.zip'
- Checked $git @('-C',$checkout,'archive','--format=zip',"--output=$archive",$sourceSha,'product/e02') (Join-Path $work 'GitArchive.log')
- $normal=Join-Path $scratch 'Normal';$synthetic=Join-Path $scratch 'Synthetic'
- Expand-Archive -LiteralPath $archive -DestinationPath $normal
- Expand-Archive -LiteralPath $archive -DestinationPath $synthetic
+ if($LASTEXITCODE -ne 0 -or "$got".Trim() -ne $sourceSha){throw 'Cached checkout identity mismatch'}
  $entries=@(& $git -C $checkout ls-tree -r $sourceSha -- product/e02)
  if($LASTEXITCODE -ne 0 -or $entries.Count -eq 0){throw 'Pinned source tree unavailable'}
  $manifest=@(foreach($entry in $entries){
   if($entry -notmatch '^\d+ blob ([0-9a-f]{40})\t(.+)$'){throw "Unexpected tree entry: $entry"}
   $expected=$Matches[1];$relative=$Matches[2]
-  foreach($src in @($normal,$synthetic)){
-   $file=Join-Path $src $relative
-   $actual=(& $git hash-object --no-filters $file)
-   if($LASTEXITCODE -ne 0 -or "$actual".Trim() -ne $expected){throw "Source blob mismatch: $relative"}
-  }
+  $actual=(& $git hash-object --no-filters (Join-Path $srcRoot $relative))
+  if($LASTEXITCODE -ne 0 -or "$actual".Trim() -ne $expected){throw "Pinned source blob mismatch: $relative"}
   [pscustomobject]@{Path=$relative;Blob=$expected}
  })
  $manifest | Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'SourceBlobs.csv')
+ if(-not(Test-Path -LiteralPath $readySource)){Set-Content -LiteralPath $readySource -Value $sourceSha -Encoding ASCII}
  $env:MSBUILDDISABLENODEREUSE='1'
- $phase='NORMAL_BUILD'
- BuildDriver $normal 'Normal' 'false'
+ $pack=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec'
+ $driverNames=@('AudioCodec.sys','AudioCodec.inf')
+ $driverManifest=Join-Path $cache 'DriverArtifacts.json'
  $phase='SYNTHETIC_BUILD'
- BuildDriver $synthetic 'Synthetic' 'true'
+ if(CheckCache $driverManifest $pack $driverNames $toolIdentity){
+  $buildDecision='DRIVER_REUSED'
+ }else{
+  BuildDriver $srcRoot
+  SaveCache $driverManifest $pack $driverNames $toolIdentity
+  $buildDecision='DRIVER_INCREMENTAL_BUILD'
+ }
  $phase='USER_BUILD'
- $user=Join-Path $work 'UserTools'
- New-Item -ItemType Directory -Path $user | Out-Null
- $src=Join-Path $normal 'product\e02'
- $batch=@"
+ $cachedUser=Join-Path $cache 'UserTools'
+ New-Item -ItemType Directory -Path $cachedUser -Force | Out-Null
+ $userNames=@('PcmReceiver.exe','PcmStep04Test.exe')
+ $userManifest=Join-Path $cache 'UserArtifacts.json'
+ if(CheckCache $userManifest $cachedUser $userNames $toolIdentity){
+  $buildDecision+=';USER_REUSED'
+ }else{
+  $src=Join-Path $srcRoot 'product\e02'
+  $batch=@"
 @echo off
-call "$devcmd" -arch=x64 -host_arch=x64
+call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
 if errorlevel 1 exit /b 1
 cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "$src\consumer\PcmReceiver.cpp" /Fe:PcmReceiver.exe
 if errorlevel 1 exit /b 1
 cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "$src\tools\PcmStep04Test.cpp" /Fe:PcmStep04Test.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib
 exit /b %errorlevel%
 "@
- [IO.File]::WriteAllText((Join-Path $user 'BuildUser.cmd'),$batch,[Text.Encoding]::Default)
- Push-Location $user
- try{Checked $env:ComSpec @('/d','/c','BuildUser.cmd') (Join-Path $work 'UserBuild.log')}finally{Pop-Location}
- foreach($name in @('PcmReceiver.exe','PcmStep04Test.exe')){if(-not(Test-Path -LiteralPath (Join-Path $user $name) -PathType Leaf)){throw "Missing $name"}}
+  [IO.File]::WriteAllText((Join-Path $cachedUser 'BuildUser.cmd'),$batch,[Text.Encoding]::Default)
+  Push-Location $cachedUser
+  try{Checked $env:ComSpec @('/d','/c','BuildUser.cmd') (Join-Path $work 'UserBuild.log')}finally{Pop-Location}
+  SaveCache $userManifest $cachedUser $userNames $toolIdentity
+  $buildDecision+=';USER_BUILT'
+ }
+ $user=Join-Path $work 'UserTools'
+ New-Item -ItemType Directory -Path $user | Out-Null
+ foreach($name in $userNames){Copy-Item -LiteralPath (Join-Path $cachedUser $name) -Destination $user}
+ $package=Join-Path $work 'Synthetic'
+ New-Item -ItemType Directory -Path $package | Out-Null
+ if($Mode -eq 'Field'){
+  $phase='TEST_PACKAGE'
+  $signIdentity=($toolIdentity+'|'+$thumb+'|'+(Hash $sign)+'|'+(Hash $inf2cat)+'|'+(Hash (Join-Path $pack 'AudioCodec.sys'))+'|'+(Hash (Join-Path $pack 'AudioCodec.inf')))
+  $signed=Join-Path $cache 'SignedTest'
+  New-Item -ItemType Directory -Path $signed -Force | Out-Null
+  $signManifest=Join-Path $cache 'SignedArtifacts.json'
+  $signedNames=@('AudioCodec.sys','AudioCodec.inf','AudioCodec.cat')
+  if(CheckCache $signManifest $signed $signedNames $signIdentity){
+   $signDecision='SIGNED_TEST_REUSED'
+  }else{
+   foreach($name in $driverNames){Copy-Item -LiteralPath (Join-Path $pack $name) -Destination $signed -Force}
+   Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,(Join-Path $signed 'AudioCodec.sys')) (Join-Path $work 'Synthetic_SignSys.log')
+   Checked $inf2cat @("/driver:$signed",'/os:10_25H2_X64','/uselocaltime') (Join-Path $work 'Synthetic_Inf2Cat.log')
+   Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,(Join-Path $signed 'AudioCodec.cat')) (Join-Path $work 'Synthetic_SignCat.log')
+   $signDecision='SIGNED_TEST_CREATED'
+  }
+  foreach($name in $signedNames){Copy-Item -LiteralPath (Join-Path $signed $name) -Destination $package}
+  # Verify once per field invocation, on the actual package used for update.
+  PackageVerify $package 'Synthetic'
+  if($signDecision -eq 'SIGNED_TEST_CREATED'){SaveCache $signManifest $signed $signedNames $signIdentity}
+ }else{
+  foreach($name in $driverNames){Copy-Item -LiteralPath (Join-Path $pack $name) -Destination $package}
+  $signDecision='NOT_NEEDED_BUILD_ONLY'
+ }
+ @{SourceSha=$sourceSha;CachePath=$cache;ToolIdentity=$toolIdentity;BuildDecision=$buildDecision;SigningDecision=$signDecision;
+  DriverManifest=(Get-Content -LiteralPath $driverManifest -Raw | ConvertFrom-Json);
+  UserManifest=(Get-Content -LiteralPath $userManifest -Raw | ConvertFrom-Json)} |
+  ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
  $phase='BUILD_READY'
  $code=0
  if($Mode -eq 'Field'){
@@ -212,16 +310,17 @@ exit /b %errorlevel%
   $newInfHash=Hash (Join-Path $package 'AudioCodec.inf')
   if(-not $rollbackReady){throw 'Recovery preflight missing'}
   AssertIdentity $priorSys $oldInfHash 'PreUpdate'
-  PackageVerify $package 'PreUpdateSynthetic'
   # Durable recovery identity is saved BEFORE the only device-changing call.
   @{SourceSha=$sourceSha;AdapterInstance=$instance;Hardware=$hardware;RollbackDirectory=$rollbackCopy;
-    PriorSysSHA256=$priorSys;PriorInfSHA256=$oldInfHash;NewSysSHA256=$newSys;NewInfSHA256=$newInfHash;
+    PriorSysSHA256=$priorSys;PriorInfSHA256=$oldInfHash;PriorCatSHA256=$oldCatHash;NewSysSHA256=$newSys;NewInfSHA256=$newInfHash;
     Devcon=$devcon;State='UPDATE_ABOUT_TO_BE_ATTEMPTED';NoReboot=$true} |
    ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'Recovery.json') -Encoding UTF8
   Write-Host "RECOVERY_PACKAGE=$rollbackCopy"
   $phase='FIELD_UPDATE';$updateAttempted=$true;$rollbackState='REQUIRED'
   Checked $devcon @('update',(Join-Path $package 'AudioCodec.inf'),$hardware) (Join-Path $work 'Update.log')
   WaitIdentity $newSys $newInfHash 'AfterUpdate'
+  $phase='DISPLAY_IDENTITY'
+  AssertDisplayNames
   $phase='FIELD_RUN'
   $testExit=Logged (Join-Path $user 'PcmStep04Test.exe') @((Join-Path $work 'Measurement'),'--confirm-isolated-synthetic',$instance) (Join-Path $work 'MeasurementConsole.log')
   AssertIdentity $newSys $newInfHash 'AfterRun'
@@ -241,8 +340,7 @@ exit /b %errorlevel%
  if($updateAttempted){
   try{
    if(-not $rollbackReady -or (OneAdapter) -ine $instance){throw 'Recovery adapter ownership no longer confirmed'}
-   if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -ne $priorSys -or (Hash (Join-Path $rollbackCopy 'AudioCodec.inf')) -ne $oldInfHash){throw 'Recovery bytes changed'}
-   PackageVerify $rollbackCopy 'PreRestore'
+   if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -ne $priorSys -or (Hash (Join-Path $rollbackCopy 'AudioCodec.inf')) -ne $oldInfHash -or (Hash (Join-Path $rollbackCopy 'AudioCodec.cat')) -ne $oldCatHash){throw 'Recovery bytes changed'}
    # If the prior package remained in place, no extra update is needed.
    $already=$false
    try{AssertIdentity $priorSys $oldInfHash 'AlreadyRestored';$already=$true}catch{}
@@ -259,8 +357,9 @@ exit /b %errorlevel%
  }
  @{SourceSha=$sourceSha;Phase=$phase;Mode=$Mode;ExitCode=$code;TestExit=$testExit;
    UpdateAttempted=$updateAttempted;Recovery=$rollbackState;IndependentApproval=$false;
-   NormalPackageUnsigned=$true;SyntheticTestOnly=$true;BootTrustPowerChanged=$false} |
+   BuildDecision=$buildDecision;SigningDecision=$signDecision;BuildCache=$cache;FinalProductBuild=$false;SyntheticTestOnly=$true;BootTrustPowerChanged=$false} |
   ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+ if($cacheLock){$cacheLock.Dispose()}
  $manifestPath=Join-Path $work 'FileHashes.csv'
  Get-ChildItem -LiteralPath $work -Recurse -File | Where-Object {$_.FullName -ne $manifestPath} | Sort-Object FullName | ForEach-Object {
   [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
