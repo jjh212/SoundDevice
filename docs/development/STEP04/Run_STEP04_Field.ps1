@@ -1,4 +1,4 @@
-# STEP04: exact endpoint naming; preserve verified PCM; receiver reused, test name check rebuilt.
+# STEP04: explicit ACX bridge pin name; both user tools reused; retain verified install on success.
 # Based on E02 Prepare_1ms.ps1 / R20 identity checks. No boot/trust/power changes.
 [CmdletBinding()]
 param(
@@ -9,11 +9,10 @@ param(
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5'
+$sourceSha='877e50c746d7980fbbedca76720ff0367b7b620b'
 $userBuiltSourceSha='0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b'
-$previousDriverSourceSha='fd9ecd00092068198b46a0dbe24d867d2d7d2129'
-$userTestBuiltSourceSha=$sourceSha
-$priorUserTestSourceSha='fd9ecd00092068198b46a0dbe24d867d2d7d2129'
+$previousDriverSourceSha='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5'
+$userTestBuiltSourceSha='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5'
 $driverBuiltSourceSha=$null
 $driverBuildPerformed=$false
 $userBuildPerformed=$false
@@ -40,7 +39,7 @@ $oldCatHash=$null
 Write-Host "RESULT_FOLDER=$work"
 $phase='PREFLIGHT';$code=2;$testExit=$null;$updateAttempted=$false
 $rollbackState='NOT_NEEDED';$instance=$null;$oldInfHash=$null;$newSys=$null;$newInfHash=$null
-$devcon=$null;$rollbackReady=$false;$rollbackCopy=$null
+$devcon=$null;$rollbackReady=$false;$rollbackCopy=$null;$keepInstalled=$false
 function Hash([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
 function Logged([string]$exe,[string[]]$argsList,[string]$log){
  $saved=$ErrorActionPreference
@@ -309,12 +308,12 @@ try{
  }
  $entries=@(& $git -C $checkout ls-tree -r $sourceSha -- product/e02)
  if($LASTEXITCODE -ne 0 -or $entries.Count -ne 44){throw 'Pinned product tree count mismatch'}
- # Compare to Field 08 PASS product; only INF and existing test name check may differ.
+ # Compare against Field 09 built product. Only INF and render pin name code changed.
  $builtEntries=@(& $git -C $checkout ls-tree -r $previousDriverSourceSha -- product/e02)
- if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Field 08 source tree unavailable'}
+ if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Prior built source tree unavailable'}
  $changedInputs=@(
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.inf';Old='69475a29c821b8731f4261dfc1e10d2ac1c61745';New='fb0054fd680d7d35763311ed710d7ffc12d68e85'},
-  @{Path='product/e02/tools/PcmStep04Test.cpp';Old='7276fcc5b13f96982a26a3f6b84cbfeafc3a8aac';New='55310bc6bb3874107fc6b2ae265cb3c0c71b3385'}
+  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.inf';Old='fb0054fd680d7d35763311ed710d7ffc12d68e85';New='959a9ff1177891f3a07b1dc74a4851ed1393edcd'},
+  @{Path='product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp';Old='7a6428bd85a882d6cac7833efe06474382d7ebeb';New='d586a1ad31be0b8892df5af6ca497b9647cee79a'}
  )
  $builtOther=@($builtEntries)
  $currentOther=@($entries)
@@ -328,7 +327,7 @@ try{
   $currentOther=@($currentOther | Where-Object {$_ -cne $newEntry})
  }
  if($builtOther.Count -ne 42 -or $currentOther.Count -ne 42 -or
-    ($builtOther -join "`n") -cne ($currentOther -join "`n")){throw 'Unexpected changes outside naming inputs'}
+    ($builtOther -join "`n") -cne ($currentOther -join "`n")){throw 'Unexpected changes outside pin naming inputs'}
  $restored=0
  $manifest=@(foreach($entry in $entries){
   if($entry -notmatch '^100644 blob ([0-9a-f]{40})\t(product/e02/.+)$'){throw "Unexpected tree entry: $entry"}
@@ -374,50 +373,37 @@ try{
  $originalCopy=Join-Path $work 'OriginalUserArtifacts.json'
  Copy-Item -LiteralPath $originalUserManifest -Destination $originalCopy
  if((Hash $originalCopy) -ne (Hash $originalUserManifest)){throw 'Original user manifest copy mismatch'}
- $priorUser=Join-Path $cache ('UserTools_'+$priorUserTestSourceSha)
- # Field 08 reused Field 07 EXEs into its evidence directory; the actual
- # diagnostic build cache still resides under the Field 07 product SHA.
- $priorManifest=Join-Path $cache ('UserArtifacts_'+$priorUserTestSourceSha+'.json')
- $priorMeta=Get-Content -LiteralPath $priorManifest -Raw | ConvertFrom-Json
- $diagnosticSource=[string]$priorMeta.TestBuiltSourceSha
- if($diagnosticSource -cne 'c2bf59690ca9f57a3abbeb0d292d126b73c0c5fc'){throw 'Unexpected prior diagnostic source'}
- $priorUser=Join-Path $cache ('UserTools_'+$diagnosticSource)
- $diagnosticManifest=Join-Path $cache ('UserArtifacts_'+$diagnosticSource+'.json')
- $diagnosticIdentity=$toolIdentity.Replace($sourceSha,$diagnosticSource)
- if(-not(CheckCache $diagnosticManifest $priorUser $userNames $diagnosticIdentity)){throw 'Prior diagnostic cache unavailable'}
- if((Hash (Join-Path $cachedUser 'PcmReceiver.exe')) -ne (Hash (Join-Path $priorUser 'PcmReceiver.exe'))){throw 'Receiver identity mismatch'}
- $diagnosticUser=Join-Path $cache ('UserTools_'+$sourceSha)
- New-Item -ItemType Directory -Path $diagnosticUser -Force | Out-Null
- if(-not(CheckCache $userManifest $diagnosticUser $userNames $toolIdentity)){
-  Copy-Item -LiteralPath (Join-Path $cachedUser 'PcmReceiver.exe') -Destination $diagnosticUser -Force
-  $phase='USER_NAMECHECK_BUILD'
-  $src=Join-Path $srcRoot 'product\e02'
-  $batch=@"
-@echo off
-call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
-if errorlevel 1 exit /b 1
-cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "$src\tools\PcmStep04Test.cpp" /Fe:PcmStep04Test.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib
-exit /b %errorlevel%
-"@
-  [IO.File]::WriteAllText((Join-Path $diagnosticUser 'BuildUser.cmd'),$batch,[Text.Encoding]::Default)
-  Push-Location $diagnosticUser
-  try{Checked $env:ComSpec @('/d','/c','BuildUser.cmd') (Join-Path $work 'UserBuild.log')}finally{Pop-Location}
-  $userBuildPerformed=$true
-  SaveCache $userManifest $diagnosticUser $userNames $toolIdentity
+ $diagnosticUser=Join-Path $cache ('UserTools_'+$userTestBuiltSourceSha)
+ $diagnosticManifest=Join-Path $cache ('UserArtifacts_'+$userTestBuiltSourceSha+'.json')
+ $diagnosticIdentity=$toolIdentity.Replace($sourceSha,$userTestBuiltSourceSha)
+ if(-not(CheckCache $diagnosticManifest $diagnosticUser $userNames $diagnosticIdentity)){
+  throw 'Prior exact name-check tools unavailable; no rebuild'
  }
+ $diag=Get-Content -LiteralPath $diagnosticManifest -Raw | ConvertFrom-Json
+ if($diag.SourceSha -cne $userTestBuiltSourceSha -or
+    $diag.Configuration -cne 'Release|x64|SdpcmSyntheticTrace=true' -or
+    @($diag.Files).Count -ne 2 -or -not $diag.BuildEvidencePath){throw 'Prior test provenance mismatch'}
  if((Hash (Join-Path $cachedUser 'PcmReceiver.exe')) -ne (Hash (Join-Path $diagnosticUser 'PcmReceiver.exe'))){throw 'Receiver bytes changed'}
+ $diagCopy=Join-Path $work 'PriorDiagnosticArtifacts.json'
+ Copy-Item -LiteralPath $diagnosticManifest -Destination $diagCopy
+ if((Hash $diagCopy) -ne (Hash $diagnosticManifest)){throw 'Diagnostic manifest copy mismatch'}
  $user=Join-Path $work 'UserTools'
  New-Item -ItemType Directory -Path $user | Out-Null
  foreach($name in $userNames){Copy-Item -LiteralPath (Join-Path $diagnosticUser $name) -Destination $user}
- if(-not(CheckCache $userManifest $user $userNames $toolIdentity)){throw 'User tool output copy mismatch'}
- @{SourceSha=$sourceSha;ReceiverBuiltSourceSha=$userBuiltSourceSha;TestBuiltSourceSha=$sourceSha;
+ if(-not(CheckCache $diagnosticManifest $user $userNames $diagnosticIdentity)){throw 'Reused user output copy mismatch'}
+ @{Identity=$toolIdentity;SourceSha=$sourceSha;Configuration=$diag.Configuration;Files=$diag.Files;
+  BuildEvidencePath=$diag.BuildEvidencePath;ReceiverBuiltSourceSha=$userBuiltSourceSha;
+  TestBuiltSourceSha=$userTestBuiltSourceSha;ReuseEvidencePath=$work} |
+  ConvertTo-Json -Depth 4 | Set-Content -LiteralPath ($userManifest+'.tmp') -Encoding UTF8
+ Move-Item -LiteralPath ($userManifest+'.tmp') -Destination $userManifest -Force
+ @{SourceSha=$sourceSha;ReceiverBuiltSourceSha=$userBuiltSourceSha;TestBuiltSourceSha=$userTestBuiltSourceSha;
   OriginalManifestPath=$originalUserManifest;OriginalManifestSHA256=(Hash $originalCopy);
-  ReuseBasis='42/44 inputs identical to Field 08 PASS; only INF names and existing test exact name gate changed';
-  ReceiverBuildPerformed=$false;TestBuildPerformed=$userBuildPerformed} |
+  PriorDiagnosticManifestPath=$diagnosticManifest;PriorDiagnosticManifestSHA256=(Hash $diagCopy);
+  ReuseBasis='42/44 inputs identical to Field 09 build; only driver pin name and INF changed';
+  ReceiverBuildPerformed=$false;TestBuildPerformed=$false} |
   ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'UserReuse.json') -Encoding UTF8
- $buildDecision='RECEIVER_REUSED_VERIFIED'
- if($userBuildPerformed){$buildDecision+=';EXISTING_TEST_NAMECHECK_BUILT'}else{$buildDecision+=';EXISTING_TEST_NAMECHECK_REUSED'}
- Write-Host "RECEIVER_REUSED_VERIFIED RECEIVER_SOURCE=$userBuiltSourceSha TEST_SOURCE=$sourceSha TEST_BUILD_PERFORMED=$userBuildPerformed"
+ $buildDecision='RECEIVER_REUSED_VERIFIED;EXISTING_TEST_NAMECHECK_REUSED'
+ Write-Host "RECEIVER_REUSED_VERIFIED RECEIVER_SOURCE=$userBuiltSourceSha TEST_SOURCE=$userTestBuiltSourceSha TEST_BUILD_PERFORMED=$userBuildPerformed"
 
  $phase='SYNTHETIC_BUILD'
  $driverDir=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver'
@@ -509,7 +495,18 @@ exit /b %errorlevel%
   if(-not (Test-Path -LiteralPath $result) -or -not (Get-Content -LiteralPath $result | Where-Object {$_ -eq 'P1_P2_AND_SYNTHETIC_SIGNAL=PASS'})){
    throw 'Expected actual full comparison gate missing'
   }
-  $phase='FIELD_RECORDED';$code=0
+  # The exact MMDevice name gate in the unchanged test and PCM gate both passed.
+  $endpointEvidence=Join-Path $work 'Measurement\EndpointIdentity.txt'
+  $matched=@(Get-Content -LiteralPath $endpointEvidence -Encoding UTF8 | Where-Object {($_ -split '\|',6).Count -eq 6 -and ($_ -split '\|',6)[4] -ceq '1'})
+  if($matched.Count -ne 1 -or ($matched[0] -split '\|',6)[5] -cne 'DSDPCM(Sound-Device)'){throw 'Exact installed endpoint name not recorded'}
+  AssertIdentity $newSys $newInfHash 'Retained'
+  @{SourceSha=$sourceSha;AdapterInstance=$instance;Hardware=$hardware;RollbackDirectory=$rollbackCopy;
+    PriorSysSHA256=$priorSys;PriorInfSHA256=$oldInfHash;PriorCatSHA256=$oldCatHash;NewSysSHA256=$newSys;NewInfSHA256=$newInfHash;
+    Devcon=$devcon;State='VERIFIED_TEST_INSTALL_RETAINED';NoReboot=$true;EndpointName='DSDPCM(Sound-Device)'} |
+   ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'Recovery.json') -Encoding UTF8
+  $phase='FIELD_RECORDED';$code=0;$keepInstalled=$true;$rollbackState='NOT_NEEDED_SUCCESS_INSTALL_RETAINED'
+  Write-Host 'OUTPUT_ENDPOINT_NAME=DSDPCM(Sound-Device)'
+  Write-Host 'INSTALL_RETAINED=True (test-signed synthetic build; recovery package preserved)'
  }
 }catch{
  $message=$_.Exception.Message
@@ -517,7 +514,7 @@ exit /b %errorlevel%
  Set-Content -LiteralPath (Join-Path $work 'Failure.txt') -Value $message -Encoding UTF8
  $code=2
 }finally{
- if($updateAttempted){
+ if($updateAttempted -and -not ($keepInstalled -and $code -eq 0)){
   try{
    if(-not $rollbackReady -or (OneAdapter) -ine $instance){throw 'Recovery adapter ownership no longer confirmed'}
    if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -ne $priorSys -or (Hash (Join-Path $rollbackCopy 'AudioCodec.inf')) -ne $oldInfHash -or (Hash (Join-Path $rollbackCopy 'AudioCodec.cat')) -ne $oldCatHash){throw 'Recovery bytes changed'}
@@ -536,7 +533,7 @@ exit /b %errorlevel%
   }
  }
  @{SourceSha=$sourceSha;Phase=$phase;Mode=$Mode;ExitCode=$code;TestExit=$testExit;
-   UpdateAttempted=$updateAttempted;Recovery=$rollbackState;IndependentApproval=$false;
+   UpdateAttempted=$updateAttempted;InstalledRetained=$keepInstalled;Recovery=$rollbackState;IndependentApproval=$false;
    BuildDecision=$buildDecision;SigningDecision=$signDecision;BuildCache=$cache;DriverBuiltSourceSha=$driverBuiltSourceSha;UserBuiltSourceSha=$userBuiltSourceSha;UserTestBuiltSourceSha=$userTestBuiltSourceSha;DriverBuildPerformed=$driverBuildPerformed;UserBuildPerformed=$userBuildPerformed;FinalProductBuild=$false;SyntheticTestOnly=$true;BootTrustPowerChanged=$false} |
   ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
  if($cacheLock){$cacheLock.Dispose()}
