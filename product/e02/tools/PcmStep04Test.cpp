@@ -47,6 +47,8 @@ static UINT32 FS=48000, ALIGN=4, Seconds=3;
 static USHORT ContainerBits=16, ValidBits=16;
 static UINT32 Encoding=1, LoadThreads=0;
 static bool Require72=true;
+static UINT32 RequestedFrames=0;
+static REFERENCE_TIME RequestedHns=15000;
 static UINT32 parseUInt(const wchar_t* s) {
     wchar_t* end=nullptr;
     unsigned long v=std::wcstoul(s,&end,10);
@@ -62,11 +64,17 @@ static void configure(int argc,wchar_t** argv) {
         !((Encoding==1 && ((bits==16&&valid==16)||(bits==24&&valid==24)||
                            (bits==32&&(valid==24||valid==32)))) ||
           (Encoding==3&&bits==32&&valid==32)) ||
-        (Seconds!=3&&Seconds!=60&&Seconds!=180)||LoadThreads>1)
+        (Seconds!=3&&Seconds!=10&&Seconds!=60&&Seconds!=180)||LoadThreads>1)
         throw std::runtime_error("unsupported synthetic test configuration");
     ContainerBits=static_cast<USHORT>(bits);ValidBits=static_cast<USHORT>(valid);
     ALIGN=2u*ContainerBits/8u;
     Require72=(FS==48000&&ContainerBits==16&&ValidBits==16&&Encoding==1);
+    if(argc==11) {
+        RequestedFrames=parseUInt(argv[10]);
+        if(!Require72 || (RequestedFrames!=72&&RequestedFrames!=68&&RequestedFrames!=64&&RequestedFrames!=60&&RequestedFrames!=56&&RequestedFrames!=52&&RequestedFrames!=49&&RequestedFrames!=48) || (Seconds!=10&&Seconds!=60) || LoadThreads!=0)
+            throw std::runtime_error("invalid descent configuration");
+        RequestedHns=(REFERENCE_TIME)llround(10000000.0*RequestedFrames/FS);
+    }
 }
 const GUID G1={0xd5014711,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x01}};
 const GUID G2={0xd5014712,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x02}};
@@ -354,7 +362,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
                 extra+=h.frame_count-common;
             }
         }
-        if (h.sample_rate_hz!=FS || h.block_align!=ALIGN || h.channels!=2 ||
+        if ((RequestedFrames && h.frame_count!=RequestedFrames) || h.sample_rate_hz!=FS || h.block_align!=ALIGN || h.channels!=2 ||
             h.container_bits!=ContainerBits || h.valid_bits!=ValidBits || h.encoding!=Encoding ||
             h.avg_bytes_per_sec!=FS*ALIGN || h.qpc_frequency!=uint64_t(freq)) ++p0Bad;
         else for (uint32_t i=0;i<h.frame_count;++i) {
@@ -405,8 +413,8 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
 }
 int wmain(int argc, wchar_t** argv) {
     const bool probe=argc==4 && std::wstring(argv[2])==L"--identify-only";
-    if ((argc!=4 && argc!=10) || (!probe && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
-        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads]\n"
+    if ((argc!=4 && argc!=10 && argc!=11) || (!probe && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
+        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads [requestedFrames]]\n"
                      "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
                      "Close all other audio sources. No driver install or system change is performed here.\n";
         return 2;
@@ -429,8 +437,10 @@ int wmain(int argc, wchar_t** argv) {
             CoUninitialize();
             return 0;
         }
-        auto o=open(d.Get(),15000); // R20 72 frames @ 48k; not a global product requirement
-        if (Require72 && o.n!=72) throw std::runtime_error("R20-equivalent negotiated 72 frames not confirmed");
+        { std::ofstream out(dir/L"Negotiation.txt"); out<<"requested_frames="<<(RequestedFrames?RequestedFrames:72)<<"\nrequested_100ns="<<RequestedHns<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
+        auto o=open(d.Get(),RequestedHns);
+        { std::ofstream out(dir/L"Negotiation.txt",std::ios::app); out<<"negotiated_frames="<<o.n<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
+        if (Require72 && o.n!=(RequestedFrames?RequestedFrames:72)) throw std::runtime_error("exact requested frames not negotiated");
         Handle e;
         e.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
         if (!e.h) win(GetLastError(),"CreateEvent render");
@@ -562,7 +572,7 @@ int wmain(int argc, wchar_t** argv) {
         if (!sf) throw std::runtime_error("submission output failed");
         sf.close();
         std::ofstream context(dir/L"Context.txt");
-        context<<"sample_rate="<<FS<<"\nchannels=2\ncontainer_bits="<<ContainerBits<<"\nvalid_bits="<<ValidBits<<"\nencoding="<<Encoding<<"\nseconds="<<Seconds<<"\nload_threads="<<LoadThreads<<"\nrequested_100ns=15000\nnegotiated_frames="<<o.n
+        context<<"sample_rate="<<FS<<"\nchannels=2\ncontainer_bits="<<ContainerBits<<"\nvalid_bits="<<ValidBits<<"\nencoding="<<Encoding<<"\nseconds="<<Seconds<<"\nload_threads="<<LoadThreads<<"\nrequested_100ns="<<RequestedHns<<"\nnegotiated_frames="<<o.n
                <<"\nqpc_frequency="<<freq<<"\nsession_id="<<consumer.caps().session_id
                <<"\nmax_payload="<<consumer.caps().max_payload_bytes
                <<"\nmax_requests="<<consumer.caps().max_pending_requests
@@ -582,6 +592,42 @@ int wmain(int argc, wchar_t** argv) {
             summary<<"events="<<p1.boundary.size()<<"\nmalformed="<<p1.boundaryMalformed<<"\ntrace_lost="<<trace.lost<<'\n';
         }
         bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError);
+        // Historical R20 provisional clock screen: fully inside signal only.
+        // Keep exact PCM gate independent; never hide a clock failure.
+        if(RequestedFrames) {
+            uint64_t firstQ=0,lastQ=0,firstFrame=0,lastFrame=0,intervals=0,gaps=0,bad=0;
+            double minGap=0,maxGap=0;
+            const double nominal=1000.0*RequestedFrames/FS;
+            for(const auto& kv:p1.records) {
+                const auto& h=kv.second.header;
+                if(h.first_frame>=total || h.frame_count>total-h.first_frame) continue;
+                if(h.frame_count!=RequestedFrames || h.qpc_frequency!=uint64_t(freq)) { ++bad; continue; }
+                if(!firstQ) {firstQ=h.p1_qpc;firstFrame=h.first_frame;}
+                else {
+                    if(h.p1_qpc<=lastQ || h.first_frame!=lastFrame+RequestedFrames) ++bad;
+                    else {
+                        double gap=1000.0*double(h.p1_qpc-lastQ)/double(freq);
+                        if(!intervals || gap<minGap) minGap=gap;
+                        if(gap>maxGap) maxGap=gap;
+                        // Same R20 strict >2T comparison, no discarded intervals.
+                        if(gap>2*nominal) ++gaps;
+                        ++intervals;
+                    }
+                }
+                lastQ=h.p1_qpc;lastFrame=h.first_frame;
+            }
+            bool valid=pass && !bad && intervals>0 && lastQ>firstQ && lastFrame>firstFrame;
+            double elapsed=valid?1000.0*double(lastQ-firstQ)/double(freq):0;
+            double spanNominal=valid?1000.0*double(lastFrame-firstFrame)/FS:0;
+            double drift=elapsed-spanNominal;
+            double rate=valid?1000.0*double(lastFrame-firstFrame)/elapsed:0;
+            bool screen=valid && gaps==0 && std::abs(drift)<=2*nominal;
+            std::ofstream clock(dir/L"Clock.csv");
+            clock<<"frames,seconds,pcm_gate,clock_screen,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,min_gap_ms,max_gap_ms,gaps_over_2T,intervals,bad\n"<<std::setprecision(12)
+                 <<RequestedFrames<<','<<Seconds<<','<<(pass?"PASS":"FAIL")<<','<<(screen?"SCREEN_PASS":valid?"CLOCK_REVIEW":"HOLD")<<','<<(valid?lastFrame-firstFrame:0)<<','<<elapsed<<','<<spanNominal<<','<<drift<<','<<rate<<','<<(valid?(rate/FS-1)*1e6:0)<<','<<minGap<<','<<maxGap<<','<<gaps<<','<<intervals<<','<<bad<<'\n';
+            if(!clock)throw std::runtime_error("clock screen evidence write failed");
+            std::cout<<"CLOCK_SCREEN="<<(screen?"PASS":valid?"REVIEW":"HOLD")<<" effective_rate_hz="<<rate<<" drift_ms="<<drift<<" gaps_over_2T="<<gaps<<'\n';
+        }
         if (producerError) std::rethrow_exception(producerError);
         if (readError) std::rethrow_exception(readError);
         if(!resourceValid)throw std::runtime_error("resource counters incomplete; PCM raw evidence retained");
