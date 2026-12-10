@@ -310,7 +310,7 @@ static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& 
 static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
                     const sdpcm::Status& status, uint64_t lost,
                     UINT32 signalFrames, uint32_t seed, uint64_t submittedFrames,
-                    const fs::path& directory, bool executionOk) {
+                    const fs::path& directory, bool executionOk, bool statusValid) {
     uint64_t matched=0, modified=0, missing=0, extra=0, metadata=0;
     uint64_t p1Frames=0, p2Frames=0, p2Records=0, sequenceErrors=0, p0Bad=0;
     uint64_t duplicateRecords=0, outOfOrderRecords=0, gapRecords=0;
@@ -383,7 +383,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
     if (!timing) throw std::runtime_error("timing output failed");
     // P1/P2 comparison never trims any record or frame. P0 separately checks the
     // R20 deterministic signal and at most two explicit source-submitted zero tails.
-    bool pass=executionOk && sdclient::exactNormal(status) && !status.pending_requests && !status.in_flight_requests && p1Frames>0 &&
+    bool pass=executionOk && statusValid && sdclient::exactNormal(status) && !status.pending_requests && !status.in_flight_requests && p1Frames>0 &&
         !duplicateRecords && !outOfOrderRecords && !gapRecords &&
         !lost && !p1.malformed && !modified && !missing && !extra && !metadata &&
         !sequenceErrors && !p0Bad && matched==p1Frames && matched==p2Frames &&
@@ -399,13 +399,15 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
            << "\nduplicate_records=" << duplicateRecords << "\nout_of_order_records=" << outOfOrderRecords
            << "\nsequence_gap_records=" << gapRecords << "\nexecution_ok=" << executionOk
            << "\nP0_signal_or_tail_errors=" << p0Bad << "\nETW_lost=" << lost
-           << "\nmalformed_events=" << p1.malformed << "\nterminal_state=" << status.state
+           << "\nmalformed_events=" << p1.malformed << "\nterminal_status_valid=" << statusValid;
+    if (statusValid) report << "\nterminal_state=" << status.state
            << "\nterminal_reason=" << status.reason << "\naccepted_records=" << status.accepted_records
            << "\naccepted_frames=" << status.accepted_frames << "\npublished_records=" << status.published_records
            << "\npublished_frames=" << status.published_frames << "\nfirst_missing_frame=" << status.first_missing_frame
            << "\nstatus_missing_frames=" << status.missing_frames
-           << "\npending_requests=" << status.pending_requests << "\nin_flight_requests=" << status.in_flight_requests
-           << "\nP1_P2_AND_SYNTHETIC_SIGNAL=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
+           << "\npending_requests=" << status.pending_requests << "\nin_flight_requests=" << status.in_flight_requests;
+    else report << "\nterminal_state=UNAVAILABLE";
+    report << "\nP1_P2_AND_SYNTHETIC_SIGNAL=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
     if (!report) throw std::runtime_error("result output failed");
     std::cout << "P1_frames=" << p1Frames << " P2_frames=" << p2Frames
               << " exact_matched=" << matched << " gate=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
@@ -552,8 +554,28 @@ int wmain(int argc, wchar_t** argv) {
         loadStop.store(true);if(load.joinable())load.join();
         sdpcm::Status terminal{};
         bool statusValid=false;
+        std::exception_ptr terminalError;
         try { terminal=consumer.stopAndDrain(receive); statusValid=true; }
-        catch (...) { if (!readError) readError=std::current_exception(); }
+        catch (...) { terminalError=std::current_exception(); }
+        // Evidence only; preserve original error, do not retry or bypass STOP.
+        {
+            std::ofstream errors(dir/L"ExecutionErrors.txt");
+            auto describe=[&](const char* stage, const std::exception_ptr& error) {
+                errors<<stage<<'=';
+                if(!error) errors<<"NONE";
+                else {
+                    try { std::rethrow_exception(error); }
+                    catch(const std::exception& e) { errors<<e.what(); }
+                    catch(...) { errors<<"NON_STD_EXCEPTION"; }
+                }
+                errors<<'\n';
+            };
+            describe("producer",producerError);
+            describe("receiver",readError);
+            describe("stop_and_drain",terminalError);
+            errors<<"terminal_status_valid="<<statusValid<<'\n';
+            if(!errors) throw std::runtime_error("exception evidence write failed");
+        }
         resource.push_back(snapshot());
         trace.stop();
         {
@@ -578,7 +600,7 @@ int wmain(int argc, wchar_t** argv) {
                <<"\nmax_requests="<<consumer.caps().max_pending_requests
                <<"\ntrace_lost="<<trace.lost<<"\nresource_counters_valid="<<resourceValid<<"\naborted_requests="<<consumer.aborted()<<'\n';
         context.close();
-        if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
+        // Decode native trace even if STOP/drain failed. Terminal gate remains mandatory.
         auto p1=loadP1(dir/L"P1.etl",consumer.caps().session_id);
         {
             std::ofstream out(dir/L"Boundary.csv");
@@ -591,7 +613,7 @@ int wmain(int argc, wchar_t** argv) {
             std::ofstream summary(dir/L"BoundaryStatus.txt");
             summary<<"events="<<p1.boundary.size()<<"\nmalformed="<<p1.boundaryMalformed<<"\ntrace_lost="<<trace.lost<<'\n';
         }
-        bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError);
+        bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError && !terminalError,statusValid);
         // R1 descent: measure clock on full signal packets, without applying
         // any historical timing acceptance limits. PCM gate stays independent.
         if(RequestedFrames) {
@@ -634,6 +656,8 @@ int wmain(int argc, wchar_t** argv) {
         }
         if (producerError) std::rethrow_exception(producerError);
         if (readError) std::rethrow_exception(readError);
+        if (terminalError) std::rethrow_exception(terminalError);
+        if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
         if(!resourceValid)throw std::runtime_error("resource counters incomplete; PCM raw evidence retained");
         exitCode=pass?0:1;
     } catch (const std::exception& e) {
