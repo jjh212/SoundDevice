@@ -1,0 +1,14 @@
+# STEP07 동적 실사용 부하 — Branch13 재현 및 경계 증거
+[English](YOUTUBE_180S_X3_RESULT.md) | 한국어
+
+2026-12-10~11 KST. 실행 a5beb20857a0ff2bac656227f0c65453934d89fa, 진단 드라이버 9fd10704f749fee5e14b91232870f0480dc52b11, 시험기 241fe91821a18ed6faa343e1fef3d0c042f81751. ZIP STEP07_YouTube_180s_x3_20261210-235443_ffca853b.zip SHA256 212F9FDD569667DBE647CB54785B5CF443CBFED6CBCC0704E16E2F9BC170C701, manifest 66/66 크기 및 SHA256 일치. 원본 공개 미등록(호스트 식별정보). 직전 3/3과 정확히 같은 서명 SYS F615680C1E3A11D7F37EF44840EE4B2C6F296CD8C865EE8081D7C59869B28936 및 시험기 SHA256 7D34AF2BC2E7AAF99307AD5648944DB92A85CFFFAEFEAE6977F0B0A1F813D9CA. 재빌드/재서명 없음. 48k PCM16 stereo, exclusive/event, 72 frames, 180초×3 계획. 사용자 확정 조건은 **메인보드 내장 사운드 공유모드 YouTube 및 동적 실사용 조작**. Context.json의 Acer X34 P는 이전 스크립트 하드코딩 명칭이므로 정정한다. 실제 앱 라우팅/조작 시각은 사용자 보고이며 독립 추적하지 않았다.
+
+1차 120001 records/8640072 frames, 180s PASS, terminal 5/3. 2차 17219 records/1239768 frames, 25.8285s 정상 prefix 후 Branch13, STATUS_DATA_OVERRUN (0xC000003C), render timeout, terminal 6/6 FAIL. 3차 미실행. P1/P2 전수 비교 및 P2.bin 별도 토큰 파싱 양 시험 전체 9879840 frames 일치, ETW loss/변형/누락/추가/중복/역순/metadata 오류 0 (정상 전달된 prefix만; 전체 계획 신호 미완). 2차 P0 17221 submissions, 마지막 144 frames 정상 공급 밖. 기존 SYS/INF 신원 및 현재 live endpoint 명칭 DSDPCM(Sound-Device) 복구 PASS, 서비스 Running. EXIT=2. P1 ETL 독립 디코드 미수행.
+
+## 재현된 경계
+QPC 10MHz. 실패 seq103323, QPC 211062914459. P1 packet17217/17218 간격 0.0051ms, 직전 3.4743ms. Branch50 completion17217 성공; Branch52 seq103313 delay 8447×100ns=0.8447ms; 기존 ScheduleNextPass가 m_GlitchAdjust를 증가시키고 StreamPassCallback을 직접 호출; P1 packet17218 및 Branch50 completion17218 성공. current=next=17219. P0 실제 제출 frame1239768 (gen17219) 후 0.0069ms에 첫 SetRenderPacket raw17220 trace, current/next expected physical slots 0/72 및 0/72 match (branches40/41), raw17220 slot 등록 성공. 0.0112ms 후 다음 P0 제출 frame1239840 (gen17220); 두 번째 raw17220 콜백, current expected 0/72, next expected 72/72, slot valid packet17220, Branch13. [경계 원자료 발췌](evidence/YOUTUBE_235443_boundary.csv). 진단 소스의 ObserveSyntheticSlots는 예상 토큰 비교만 수행하므로 첫 콜백 때 현재 세대 실제 payload가 어느 슬롯에 있었는지는 확정 불가. 동일 raw 번호의 서로 다른 실제 제출 및 catch-up 후 등록 충돌 확인. E02 catch-up 경로와 PcmSubmit 세대 등록 가정의 충돌이 직접 중단 경로임이 확인됨. 최초 타이머 지연의 시스템 원인 및 ACX raw 번호 동작의 일반 계약/안전한 수정은 추가 소스 검토 필요. 중복 검사 단순 제거, 샘플 삭제/삽입, 타이머 임의 변경 금지. 유튜브가 필수 원인이라는 결론 불가(기존 단독 실패 존재).
+
+## 지표
+[비교 분포](evidence/YOUTUBE_235443_metrics.csv). T01/T02 실제 P0 first_frame 대응 signal only; T12 모든 record; QPC 10MHz, median, floor(n*p) P99, abs(gap-1.5ms). 부하 1차 T01 MAX4.1605, T12 MAX8.226, T02 MAX11.2238, P1 jitter MAX1.1278ms. 부하2차 T01 MAX4.971, T12 MAX0.2952, T02 MAX5.0085, P1 jitter MAX1.9743ms. 2차 중단 전 prefix만. 시스템 CPU 5.616/7.909%, 시험기 one-core 4.789/1.754%, peak WS57.371/17.539MiB, private max48.727/48.695MiB. 시험기 버퍼 포함, 드라이버 단독/커널 누수 미확정. 무부하 3/3의 제품 신원 동일 진단 비교지만 부하 변동 통제 없음.
+
+STEP05 성능/자원 HOLD, STEP06 1/18 기존 실증 유지, STEP07 동적 실사용 FAIL 및 D-STEP04-09 OPEN. 제품 소스 변경 없음. 추가 반복 현장 시험 없이 확인된 경계와 기존 E02/ACX 계약 분석 우선. STEP08 일반 호환성 승인 아님.
