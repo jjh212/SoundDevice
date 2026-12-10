@@ -1,4 +1,4 @@
-# STEP04: resource-only project correction; incremental driver build, verified user EXE reuse.
+# STEP04: PCM admission correction; incremental driver build, verified user EXE reuse.
 # Based on E02 Prepare_1ms.ps1 / R20 identity checks. No boot/trust/power changes.
 [CmdletBinding()]
 param(
@@ -9,9 +9,9 @@ param(
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='021614ae722d5e23dad35bc5f86e7248296d4587'
+$sourceSha='ec2de8585764fe0dda6428db65776081ca561548'
 $userBuiltSourceSha='0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b'
-$previousDriverSourceSha='73266da35bff3eb7caa43dc8e16f58c2a69b961a'
+$previousDriverSourceSha='021614ae722d5e23dad35bc5f86e7248296d4587'
 $driverBuiltSourceSha=$null
 $driverBuildPerformed=$false
 $previousSourceSha='519c78c05c3fd7150df8f7b303c9487e4e9e4275'
@@ -275,9 +275,21 @@ try{
  $checkout=Join-Path $cache 'Pinned'
  $srcRoot=Join-Path $cache 'Source'
  $readySource=Join-Path $cache 'SourceReady.txt'
- if(Test-Path -LiteralPath $readySource -PathType Leaf){
-  $marker=(Get-Content -LiteralPath $readySource -Raw).Trim()
-  if($marker -notin @($previousSourceSha,$previousDriverSourceSha,$userBuiltSourceSha,$sourceSha)){throw 'Unexpected source cache revision; no reuse'}
+ if(-not(Test-Path -LiteralPath $readySource -PathType Leaf)){throw 'Previous successful source cache missing; no full build'}
+ $marker=(Get-Content -LiteralPath $readySource -Raw).Trim()
+ if($marker -notin @($previousDriverSourceSha,$sourceSha)){throw 'Unexpected source cache revision; no reuse'}
+ if($marker -eq $previousDriverSourceSha){
+  $priorDriverManifest=Join-Path $cache ('DriverArtifacts_'+$previousDriverSourceSha+'.json')
+  $priorPack=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec'
+  $priorIdentity=$toolIdentity.Replace($sourceSha,$previousDriverSourceSha)
+  if(-not(CheckCache $priorDriverManifest $priorPack @('AudioCodec.sys','AudioCodec.inf') $priorIdentity)){
+   throw 'Previous successful driver artifact manifest missing; no full build'
+  }
+  $priorManifest=Get-Content -LiteralPath $priorDriverManifest -Raw | ConvertFrom-Json
+  if($priorManifest.SourceSha -cne $previousDriverSourceSha -or
+     $priorManifest.Configuration -cne 'Release|x64|SdpcmSyntheticTrace=true'){
+   throw 'Previous driver provenance mismatch'
+  }
  }
  if(-not(Test-Path -LiteralPath (Join-Path $checkout '.git') -PathType Container)){
   if(Test-Path -LiteralPath $srcRoot){throw 'Source cache has no pinned Git object store; no reuse'}
@@ -294,22 +306,32 @@ try{
  }
  $entries=@(& $git -C $checkout ls-tree -r $sourceSha -- product/e02)
  if($LASTEXITCODE -ne 0 -or $entries.Count -ne 44){throw 'Pinned product tree count mismatch'}
- # Only the driver project ResourceCompile item may differ from the
- # successful user build; every other product input must match exactly.
+ # Verify the four exact driver-only input differences against the successful
+ # user build. All other path/blob/mode entries (including the ABI) must match.
  $builtEntries=@(& $git -C $checkout ls-tree -r $userBuiltSourceSha -- product/e02)
  if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Successful user source tree unavailable; no reuse'}
- $projectPath='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.vcxproj'
- $oldProject=@($builtEntries | Where-Object {$_.EndsWith("`t$projectPath",[StringComparison]::Ordinal)})
- $newProject=@($entries | Where-Object {$_.EndsWith("`t$projectPath",[StringComparison]::Ordinal)})
- if($oldProject.Count -ne 1 -or $newProject.Count -ne 1 -or
-    $oldProject[0] -cne "100644 blob 6121501b5ba734ef7842c4a0d395d3da55fb5b12`t$projectPath" -or
-    $newProject[0] -cne "100644 blob e7717306aff68f7deee398502cf089de9569b58a`t$projectPath"){
-  throw 'Unexpected driver project identity; no user reuse'
+ $driverChanges=@(
+  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.vcxproj';Old='6121501b5ba734ef7842c4a0d395d3da55fb5b12';New='e7717306aff68f7deee398502cf089de9569b58a'},
+  @{Path='product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp';Old='f115184081027026c4aaabf586ed11a5b08df07c';New='972efdea4a87db5b1f1bfa589c69a35cb17ad94a'},
+  @{Path='product/e02/audio/Acx/Samples/Common/PcmDelivery.h';Old='64d1869c965b6c28057b7d03dfee36e3a2373118';New='8e0efc00f54b8c238b0ac250d26d85c32b32b0b4'},
+  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.cpp';Old='7e694ac6b8298743a28ed82e613e24ba7bddd0f9';New='3f9556912a189da7c8e602aefe8f3ce6523e72cc'}
+ )
+ $builtOther=@($builtEntries)
+ $currentOther=@($entries)
+ foreach($change in $driverChanges){
+  $relative=$change.Path
+  $oldEntry="100644 blob $($change.Old)`t$relative"
+  $newEntry="100644 blob $($change.New)`t$relative"
+  if(@($builtOther | Where-Object {$_ -ceq $oldEntry}).Count -ne 1 -or
+     @($currentOther | Where-Object {$_ -ceq $newEntry}).Count -ne 1){
+   throw "Unexpected driver input identity: $relative; no user reuse"
+  }
+  $builtOther=@($builtOther | Where-Object {$_ -cne $oldEntry})
+  $currentOther=@($currentOther | Where-Object {$_ -cne $newEntry})
  }
- $builtOther=@($builtEntries | Where-Object {$_ -cne $oldProject[0]})
- $currentOther=@($entries | Where-Object {$_ -cne $newProject[0]})
- if(($builtOther -join "`n") -cne ($currentOther -join "`n")){
-  throw 'Product inputs changed outside approved driver project; no user reuse'
+ if($builtOther.Count -ne 40 -or $currentOther.Count -ne 40 -or
+    ($builtOther -join "`n") -cne ($currentOther -join "`n")){
+  throw 'Product inputs changed outside four approved driver-only files; no user reuse'
  }
  $restored=0
  $manifest=@(foreach($entry in $entries){
@@ -366,7 +388,7 @@ try{
   BuiltIdentity=$builtIdentity;Configuration=$original.Configuration;Files=$original.Files;
   BuildEvidencePath=$original.BuildEvidencePath;ReuseEvidencePath=$work;
   OriginalManifestPath=$originalUserManifest;OriginalManifestSHA256=(Hash $originalCopy);
-  ReuseBasis='Exact product tree path/blob/mode match for 43 of 44 files; only driver AudioCodec.vcxproj differs; verified original user manifest and both EXE hashes';
+  ReuseBasis='Exact product tree path/blob/mode match for 40 of 44 files; four pinned driver-only differences; verified original user manifest and both EXE hashes';
   UserBuildPerformed=$false}
  $reuse | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath ($userManifest+'.tmp') -Encoding UTF8
  Move-Item -LiteralPath ($userManifest+'.tmp') -Destination $userManifest -Force
