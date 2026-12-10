@@ -602,7 +602,7 @@ void PcmSetProtection(PcmSource* s, BOOLEAN blocked) {
         WdfObjectDereference(wait->device);
     }
 }
-NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes) {
+NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes, NTSTATUS sourceStatus) {
     Lock guard;
     TRACE_BOUNDARY(s, 1, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
     if (!s->packetCount || s->packetCount > 2 || s->eosSubmitted) {
@@ -644,6 +644,12 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
         TRACE_BOUNDARY(s, 15, packet, currentPacket, flags, eosBytes, STATUS_INVALID_PARAMETER);
         SourceFault(s, flags == AcxEos ? ReasonEosInvalid : ReasonSubmissionInvalid, packet);
         return STATUS_INVALID_PARAMETER;
+    }
+    // Never register a generation that the acquisition callback rejected.
+    if (!NT_SUCCESS(sourceStatus)) {
+        TRACE_BOUNDARY(s, 16, packet, currentPacket, flags, eosBytes, sourceStatus);
+        SourceFault(s, ReasonSubmissionInvalid, packet);
+        return sourceStatus;
     }
     slot.packet = packet;
     slot.bytes = bytes;

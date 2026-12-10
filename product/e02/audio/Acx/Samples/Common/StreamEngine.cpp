@@ -855,12 +855,16 @@ NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG E
     // A consumer-side admission fault must not change that result.
     const ULONG currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);
     const ULONG ahead = Packet - currentPacket;
+    // The initial documented ACX pre-roll is independent of any consumer.
+    // During RUN use the E02 current/next rule with unsigned wrap arithmetic.
+    const bool initialPreroll = currentPacket == 0 && Packet == 0 &&
+                                m_CurrentState != AcxStreamStateRun;
     NTSTATUS status = STATUS_SUCCESS;
-    if (ahead == 0 || ahead >= 0x80000000u)
+    if ((ahead == 0 && !initialPreroll) || ahead >= 0x80000000u)
         status = STATUS_DATA_LATE_ERROR;
     else if (ahead > 1)
         status = STATUS_DATA_OVERRUN;
-    (void)PcmSubmit(&m_PcmSource, currentPacket, Packet, Flags, EosPacketLength);
+    (void)PcmSubmit(&m_PcmSource, currentPacket, Packet, Flags, EosPacketLength, status);
     return status;
 }
 
