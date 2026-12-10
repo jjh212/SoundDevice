@@ -45,3 +45,6 @@
 | D-STEP02-01 | SetRenderPacket Flags/EosPacketLength 미사용, ProcessPacket 전량 취득, 제출 상태 별도 전달 없음. 미제출·지연·partial EOS/전환 정확성 미검증 | OPEN / STEP03 계약, STEP04 연결, STEP07 검증; 단계 귀속은 독립 검증자 판정 |
 | D-STEP02-02 | ETW 결과 무시, 샘플 파일 저장 경로 초기화 실패 및 버퍼 부족 시 누락 위험. P2로 사용 불가 | OPEN / STEP03·04 실제 전달·오류 계약 및 불필요 파일 I/O 제거·격리 검토; 보호 제한 유지 |
 기존 STEP01 결함 및 승인 유지. 제품 소스 38/38 동일. 새로운 성능 FAIL이나 독립 PASS로 표시하지 않는다.
+
+## STEP02 독립 검증 및 진행 승인 (2026-12-10)
+[독립 검증](STEP02/REVIEW_KO.md): 기존 정상 R20 full-packet 직접 취득 범위 PASS, STEP03 착수 승인. D-STEP02-01/02 OPEN 귀속 확정(STEP03 계약, STEP04 실제 연결/오류 처리, 01은 STEP07 실증). 신규 D-STEP02-03 OPEN: 기존 upstream 가상 마이크 회로 및 INF 등록 잔존 확인, STEP03 소비 계약에서 제외, STEP04 불필요한 노출 제거, STEP09/10 패키지·설치 확인. 기존 정상 취득 및 동결 원본 보존. 신규 실험 없음.
