@@ -105,3 +105,6 @@
 
 ## STEP04 현장 06 실패
 [독립 판정](STEP04/FIELD_ATTEMPT06_REVIEW_KO.md). 동일 제출 144/P1/P2 0, 상태/원인 6/6, 패킷 1. 빌드 6.95초, 오류/경고 0/0, 명칭/서명/설치/복구 PASS. D-STEP04-09 FAIL/OPEN, STEP04 HOLD. 추정 수정 및 추가 빌드/현장 실행 중단, 원인 분석 우선.
+
+## STEP04 빌드 및 PCM 취득·공급 성공 검수요청 (2026-12-10)
+[최종 검수요청](STEP04/FINAL_REVIEW_REQUEST_KO.md). 설계자 확정 성공 제품 f766e19df9a11219de8543c4594bd9d0513e76e5, 스크립트 7c12773492f1134dc1513c4cf8bb24ee42c50520. D-STEP04-01 정상 사례 실제 성공, D-STEP04-09 동일 제품 중도 실패 이력 OPEN, 이전 전원/경쟁 결함 유지. 일반 앱 취득 미승인. [YouTube 및 게임 동시 재생 고도화](STEP08/YOUTUBE_CONCURRENT_ACQUISITION_KO.md)는 설계자 지시로 STEP08에서 수행, 현재 수정 금지. 독립 검증 및 진행 승인 대기.

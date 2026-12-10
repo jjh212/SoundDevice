@@ -1,0 +1,9 @@
+archive,sha256,manifest_matches,manifest_entries,phase,exit_code,pcm_frames,matched_frames,interpretation
+STEP04_20261210-212423_e063eb3f.zip,a1456632395ff71acad80d6d85f769e3b87cd64c99d2d8ffc0693f1f5e3a9ed0,20,20,BUILD_READY,0,,,driver and tester build
+STEP04_20261210-212723_d8f96c57.zip,df70b43615c428651104b72af0fac3da1c8a853e6231d78921e395dd88737bcb,55,55,FIELD_RUN,2,0,0,initial duplicate slot branch 13
+STEP04_20261210-213827_40b72bdf.zip,3960271762a55aae1b07ad9cbcaf74e30d8df6dbcf859558cd72d40132fcff7a,57,57,FIELD_RECORDED,0,144072,144072,first PCM supply pass
+STEP04_20261210-214944_54c93837.zip,e702d1a3784e1b182549ef8b300d4437c787a1521a63160f1af3a9a4e33f7126,50,50,FIELD_RUN,2,,,name mismatch before PCM
+STEP04_20261210-215533_612ef283.zip,b5d1368c467d5a48bc7143a10394b2e61d4afbb0d486bba365212d2636c3bb72,50,50,FIELD_RUN,2,,,pin name experiment mismatch before PCM
+STEP04_NAME_20261210-220145_ef7c95a1.zip,9b438e4e7fd5992e8e5f4b4b8424ac599d617ec8aeddc880d5fb4562ec960332,33,33,ENDPOINT_RENAME,2,,,registry access denied
+STEP04_20261210-221159_4d3e6a04.zip,12f044154b0c26114dd1ad552b725d8e25bafeb4916cb32bf3a5be1d041aa7f8,66,66,FIELD_RUN,2,132912,132912,integrated build and exact name succeeded; duplicate slot fault at 1847
+STEP04_20261210-221703_1bb195da.zip,0c18252bf05f23c8353c7082b6bb5cdaf5f22e4bbd6493b1ddccdbc576a22868,56,56,FIELD_RECORDED,0,144072,144072,identical signed package reused; retained successful install
