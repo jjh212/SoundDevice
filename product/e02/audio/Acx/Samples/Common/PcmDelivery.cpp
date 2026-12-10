@@ -573,9 +573,11 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG packet, ULONG flags, ULONG eosBytes) {
     if (!s->packetCount || s->packetCount > 2) return STATUS_INVALID_DEVICE_STATE;
     if (s->eosSubmitted) return STATUS_INVALID_DEVICE_STATE;
     ULONG delta = packet - s->nextPacket; // unsigned 32-bit generation arithmetic
-    // Pre-roll packet zero is allowed before RUN; during RUN the next event packet
-    // must be the next free slot, not the packet already being rendered.
-    if (delta >= 0x80000000u || (s->running && delta == 0)) {
+    // The approved E02 SetRenderPacket checks the current ACX packet before
+    // calling here. This boundary only tracks the next unpublished generation:
+    // delta == 0 is a valid next submission after a packet completes. A stale
+    // or duplicate slot still fails below, without removing any copy guard.
+    if (delta >= 0x80000000u) {
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_DATA_LATE_ERROR;
     }

@@ -851,6 +851,11 @@ PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength)
 {
     PAGED_CODE();
+    // Preserve the approved E02 ACX packet admission boundary. Its current
+    // packet is the one being rendered; the next packet is writable.
+    const ULONG currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);
+    if (Packet <= currentPacket) return STATUS_DATA_LATE_ERROR;
+    if (Packet > currentPacket + 1) return STATUS_DATA_OVERRUN;
     return PcmSubmit(&m_PcmSource, Packet, Flags, EosPacketLength);
 }
 
