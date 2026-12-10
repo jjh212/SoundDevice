@@ -69,3 +69,6 @@
 
 ## STEP04 명칭 적용 및 최소 시험 준비 (2026-12-10)
 [결과·자체검수·단일 실행 절차](STEP04/FIELD_MINIMUM_KO.md) · [독립 재검증 요청](STEP04/FIELD_RECHECK_REQUEST_KO.md). 제품 `519c78c05c3fd7150df8f7b303c9487e4e9e4275`, 스크립트 `8efcf18130942add0a6cbbc9665539b5ea0d88fd`. 설계자 승인 명칭 소스 반영, 내부 식별자/PCM/ABI 보존. 기존 이중 빌드 불승인 유지; 단일 합성 증분 시험 빌드 및 신원 일치 산출물 재사용 준비. D-STEP04-01 실제 Windows 빌드·실행/표시 HOLD, D-STEP04-02/03 실제 전원·경쟁 및 기존 STEP01/02 OPEN/HOLD 유지. 현장 실행 미승인. STEP09 최종 빌드, STEP10 배포 실설치 표시 확인 유지.
+
+## STEP04 현장 실행 01 (2026-12-10)
+[독립 기록](STEP04/FIELD_ATTEMPT01_KO.md). D-STEP04-04 OPEN: 추출 raw blob 불일치로 SOURCE 안전 중단. 기존 드라이버/복구 신원 확인, 빌드/설치 없음. 원본 blob 복원 후 동일 절차 재개 지시. 기존 HOLD 유지.

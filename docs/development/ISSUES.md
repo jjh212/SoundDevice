@@ -69,3 +69,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 naming and minimum test preparation (2026-12-10)
 [Result/self-check/single field procedure](STEP04/FIELD_MINIMUM.md) · [Independent recheck request](STEP04/FIELD_RECHECK_REQUEST.md). Product `519c78c05c3fd7150df8f7b303c9487e4e9e4275`, script `8efcf18130942add0a6cbbc9665539b5ea0d88fd`. Apply designer-approved names in source, preserve internal identifiers/PCM/ABI. Prior dual build remains disapproved; prepare one synthetic incremental test build and identity-matched artifact reuse. D-STEP04-01 actual Windows build/runtime/displays HOLD, retain D-STEP04-02/03 actual power/race and prior STEP01/02 OPEN/HOLD. No field execution approval. STEP09 final build and STEP10 actual release display verification retained.
+
+## STEP04 field attempt 01 (2026-12-10)
+[Independent record](STEP04/FIELD_ATTEMPT01.md). D-STEP04-04 OPEN: extracted raw blob mismatch, safe SOURCE interruption. Existing driver/recovery identity confirmed; no build/install. Restore raw blobs then resume same procedure. Prior HOLD retained.
