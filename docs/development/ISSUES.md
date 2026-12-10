@@ -51,3 +51,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP03 contract incorporation (2026-12-10)
 [Public PCM consumer contract v1](STEP03/CONTRACT.md) · [Precedents/selection](STEP03/RESULT.md). D-STEP02-01: submission validity/length/EOS/order/failure contract incorporated; STEP04 remediation and STEP07 verification OPEN. D-STEP02-02: async Direct I/O, explicit error/credits/protection and ETW/file exclusion incorporated; STEP04 implementation OPEN. D-STEP02-03: virtual microphone excluded; STEP04 exposure removal and STEP09/10 verification OPEN. Preserve prior independent approval/defect history. Single session/source, no-credit terminal, cap derivation and actual performance/protection/recovery recorded as design limitations and later verification; not new measured FAIL/PASS. STEP04 not started.
+
+## STEP03 independent review and progression (2026-12-10)
+[Independent review](STEP03/REVIEW.md): public consumer contract v1 design PASS, STEP04 authorized. D-STEP02-01/02/03 contract coverage confirmed, actual implementation resolution OPEN. STEP04 verify valid packets, protection, MDL/request lifetime, control-device/ACX lifetime and actual independent receipt. STEP08 verify app compatibility with single source/epoch/pre-ARM. Prior STEP01 OPEN remains. No new experiment.
