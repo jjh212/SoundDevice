@@ -578,7 +578,13 @@ CStreamEngine::StreamPassCallback()
     InterlockedExchange64(&m_CurrentPacketStart.QuadPart, qpcCompleted);
 
     // Tell ACX we've completed the packet.
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    const NTSTATUS notifyStatus=AcxRtStreamNotifyPacketComplete(m_Stream,completedPacket,qpcCompleted);
+    PcmDiagTimer(m_Stream,50,(ULONG)completedPacket,
+        (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1),qpcCompleted,notifyStatus);
+#else
     (void)AcxRtStreamNotifyPacketComplete(m_Stream, completedPacket, qpcCompleted);
+#endif
 
     // Schedule when our new current packet will finish
     ScheduleNextPass();
@@ -626,6 +632,10 @@ CStreamEngine::ScheduleNextPass()
         // Glitch!!!
         // Update the glitch adjustment and set the new delay.
         m_GlitchAdjust += delay;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+        const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+        PcmDiagTimer(m_Stream,52,current,current,(ULONGLONG)delay,STATUS_SUCCESS);
+#endif
 
         StreamPassCallback();
 
@@ -698,6 +708,9 @@ CRenderStreamEngine::CRenderStreamEngine(
 {
     PAGED_CODE();
     m_PcmSource.device = Device;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    m_PcmSource.diagnosticStream = Stream;
+#endif
     // Use the negotiated ACX format, not a nominal fixed sample rate.
     auto wf = (PWAVEFORMATEXTENSIBLE)AcxDataFormatGetWaveFormatExtensible(StreamFormat);
     if (!wf) return;
@@ -864,7 +877,17 @@ NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG E
         status = STATUS_DATA_LATE_ERROR;
     else if (ahead > 1)
         status = STATUS_DATA_OVERRUN;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    const UCHAR* ring0=nullptr;
+    const UCHAR* ring1=nullptr;
+    if(m_PacketsCount==2 && m_Packets[0] && m_Packets[1]) {
+        ring0=static_cast<const UCHAR*>(m_Packets[0])+m_FirstPacketOffset;
+        ring1=static_cast<const UCHAR*>(m_Packets[1]);
+    }
+    (void)PcmSubmit(&m_PcmSource,currentPacket,Packet,Flags,EosPacketLength,status,ring0,ring1);
+#else
     (void)PcmSubmit(&m_PcmSource, currentPacket, Packet, Flags, EosPacketLength, status);
+#endif
     return status;
 }
 

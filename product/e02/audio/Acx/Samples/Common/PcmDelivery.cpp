@@ -431,8 +431,13 @@ using namespace sdpcm_impl;
 void SdPcmTraceP1(const sdpcm::Record&, const void*);
 void SdPcmTraceBoundary(const ULONG*, ULONG);
 namespace {
-// All calls are within the existing gLock. Bound startup events per session;
-// failures are retained even if the startup event budget has been consumed.
+// Synthetic diagnostic only. All calls within the existing gLock.
+// Preserve first 24 events; retain the latest 32 subsequent rows in fixed
+// nonpaged storage. Flush that window on the first failure. No extra ETW
+// writes during ordinary steady-state supply. No kernel addresses/PCM bytes.
+constexpr ULONG BoundaryHistoryCap = 32;
+static ULONG boundaryHistory[BoundaryHistoryCap][26] = {};
+static ULONG boundaryNext = 0, boundaryCount = 0;
 void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
                    ULONG flags, ULONG eosBytes, NTSTATUS result)
 {
@@ -440,8 +445,9 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
     static ULONG seq = 0;
     auto c = gControl;
     if (!Active(c) || (c->source && c->source != s)) return;
-    if (session != c->caps.session_id) { session = c->caps.session_id; seq = 0; }
-    if (seq >= 24 && NT_SUCCESS(result)) return;
+    if (session != c->caps.session_id) {
+        session = c->caps.session_id; seq = 0; boundaryNext = 0; boundaryCount = 0;
+    }
     const ULONG idx = (s->packetCount && s->packetCount <= 2 && branch != 20 && branch != 21)
         ? (branch == 3 ? current : packet) % s->packetCount : MAXULONG;
     const PcmSubmission empty{};
@@ -455,8 +461,59 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
         s->submissionFault, (ULONG)c->status.accepted_records, (ULONG)result,
         slot.bytes, slot.flags, c->source == s
     };
-    SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
+    if (!NT_SUCCESS(result)) {
+        const ULONG first = (boundaryNext + BoundaryHistoryCap - boundaryCount) % BoundaryHistoryCap;
+        for (ULONG i=0; i<boundaryCount; ++i)
+            SdPcmTraceBoundary(boundaryHistory[(first+i)%BoundaryHistoryCap], RTL_NUMBER_OF(words));
+        boundaryCount=0;
+        SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
+    } else if (seq <= 24) {
+        SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
+    } else {
+        RtlCopyMemory(boundaryHistory[boundaryNext], words, sizeof(words));
+        boundaryNext=(boundaryNext+1)%BoundaryHistoryCap;
+        if (boundaryCount<BoundaryHistoryCap) ++boundaryCount;
+    }
 }
+// Only compare known synthetic tokens, no raw ring contents exported.
+// A match is an observation, never an admission decision.
+void ObserveSyntheticSlots(PcmSource* s, ULONG current, ULONG flags,
+                           const UCHAR* ring0, const UCHAR* ring1)
+{
+    auto c=gControl;
+    if (!Active(c) || c->source!=s || s->protectedContent || !s->running ||
+        !SourceValid(s) || current!=s->nextPacket || flags!=0 ||
+        s->packetBytes!=288 || s->format.sampleRate!=48000 ||
+        s->format.channels!=2 || s->format.blockAlign!=4 ||
+        s->format.containerBits!=16 || s->format.validBits!=16 || s->format.encoding!=1 ||
+        !ring0 || !ring1) return;
+    const UCHAR* const ring[2]={ring0,ring1};
+    // Compare each expected generation to its native physical slot.
+    // Diagnostic rows 40/41: packet=candidate, flags=matched frames,
+    // eos_bytes=sampled frames, slot fields=actual registration state.
+    constexpr ULONG seed=0xa5a5a5a5u ^ 0x01020305u;
+    for (ULONG i=0;i<2;++i) {
+        ULONG gen=current+i, matches=0;
+        const UCHAR* bytes=ring[gen%2];
+        for (ULONG j=0;j<72;++j) {
+            ULONG actual=0;
+            RtlCopyMemory(&actual,bytes+j*4,sizeof(actual));
+            const ULONG expected=((gen*72u+j+1u)*0x9e3779b1u)^seed;
+            if (actual==expected) ++matches;
+        }
+        TraceBoundary(s,40+i,gen,current,matches,72,STATUS_SUCCESS);
+    }
+}
+}
+void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current,
+                  ULONGLONG detail, NTSTATUS result)
+{
+    Lock guard;
+    auto c=gControl;
+    if (!Active(c) || !c->source || c->source->diagnosticStream!=stream) return;
+    // 50: completion return + pre-notify QPC, 52: catch-up delay in 100ns.
+    // detail is encoded in flags/eos_bytes low/high words.
+    TraceBoundary(c->source,branch,packet,current,(ULONG)detail,(ULONG)(detail>>32),result);
 }
 #define TRACE_BOUNDARY(...) TraceBoundary(__VA_ARGS__)
 #else
@@ -602,8 +659,15 @@ void PcmSetProtection(PcmSource* s, BOOLEAN blocked) {
         WdfObjectDereference(wait->device);
     }
 }
-NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes, NTSTATUS sourceStatus) {
+NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes, NTSTATUS sourceStatus
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    , const UCHAR* ring0, const UCHAR* ring1
+#endif
+) {
     Lock guard;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    ObserveSyntheticSlots(s,currentPacket,flags,ring0,ring1);
+#endif
     TRACE_BOUNDARY(s, 1, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
     if (!s->packetCount || s->packetCount > 2 || s->eosSubmitted) {
         TRACE_BOUNDARY(s, 10, packet, currentPacket, flags, eosBytes, STATUS_INVALID_DEVICE_STATE);

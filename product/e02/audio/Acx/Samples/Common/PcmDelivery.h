@@ -16,6 +16,9 @@ struct PcmSource {
     PcmSubmission slots[2];
     ULONG packetCount, packetBytes, allocationBytes, firstOffset, nextPacket;
     BOOLEAN running, protectedContent, formatValid, eosSubmitted, submissionFault;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PVOID diagnosticStream; // identity only, never exported
+#endif
 };
 void PcmInitialize();
 NTSTATUS PcmAttachDevice(WDFDEVICE device);
@@ -26,5 +29,12 @@ void PcmConfigureSource(PcmSource* source, ULONG count, ULONG bytes,
 void PcmStartSource(PcmSource* source);
 void PcmStopSource(PcmSource* source, sdpcm::Reason reason, BOOLEAN reset);
 void PcmSetProtection(PcmSource* source, BOOLEAN blocked);
-NTSTATUS PcmSubmit(PcmSource* source, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes, NTSTATUS sourceStatus);
+NTSTATUS PcmSubmit(PcmSource* source, ULONG currentPacket, ULONG packet, ULONG flags, ULONG eosBytes, NTSTATUS sourceStatus
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    , const UCHAR* ring0, const UCHAR* ring1
+#endif
+);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current, ULONGLONG detail, NTSTATUS result);
+#endif
 void PcmPublish(PcmSource* source, ULONG packet, const UCHAR* payload);
