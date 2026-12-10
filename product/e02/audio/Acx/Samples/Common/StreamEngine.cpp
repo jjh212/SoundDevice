@@ -627,7 +627,10 @@ CStreamEngine::ScheduleNextPass()
 
     currentTime = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
 
-    // Determine how long we want to wait, in HNS. Negative since it's a relative wait
+    // R4: low-frame research scope, preserve other packet periods.
+    const bool lowFrameCandidate = m_DeferRenderCatchup &&
+        bytesPerSecond == 192000 && (m_PacketSize == 208 || m_PacketSize == 196 || m_PacketSize == 192);
+    const ULONGLONG lowFrameFloor = 7500;
     delay = -(LONGLONG)(nextPacketTime - currentTime);
 
     // If the delay isn't negative, this means we lost some time (e.g. broken into kernel debugger). Update
@@ -641,6 +644,21 @@ CStreamEngine::ScheduleNextPass()
         {
             const ULONGLONG packetPeriod = (ULONGLONG)m_PacketSize * HNS_PER_SEC / bytesPerSecond;
             const ULONGLONG positivePeriod = packetPeriod ? packetPeriod : 1;
+            if (lowFrameCandidate && m_LastRenderNotifyHns &&
+                m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
+            {
+                const ULONGLONG earliest = m_LastRenderNotifyHns + lowFrameFloor;
+                const ULONGLONG target = earliest > currentTime ? earliest : currentTime + 1;
+                const ULONGLONG adjustment = target - nextPacketTime;
+                m_GlitchAdjust += adjustment;
+                delay = -(LONGLONG)(target - currentTime);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+                const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+                PcmDiagTimer(m_Stream,56,current,current,adjustment,STATUS_SUCCESS);
+#endif
+            }
+            else
+            {
             // Rebase the next deadline to now + one negotiated packet period.
             // No packet number, payload, slot validity, or completion is invented.
             m_GlitchAdjust += (ULONGLONG)delay + positivePeriod;
@@ -649,6 +667,7 @@ CStreamEngine::ScheduleNextPass()
             PcmDiagTimer(m_Stream,53,current,current,(ULONGLONG)delay,STATUS_SUCCESS);
 #endif
             delay = -(LONGLONG)positivePeriod;
+            }
         }
         else
         {
@@ -675,7 +694,8 @@ CStreamEngine::ScheduleNextPass()
         // Apply the 650us research floor only for packet periods >= 1ms.
         // Preserve R2 half-period rule for shorter periods outside this study.
         const ULONGLONG period = numerator / bytesPerSecond;
-        const ULONGLONG floorHns = (period >= 10000 && halfPeriod < 6500) ? 6500 : halfPeriod;
+        const ULONGLONG r3FloorHns = (period >= 10000 && halfPeriod < 6500) ? 6500 : halfPeriod;
+        const ULONGLONG floorHns = lowFrameCandidate && r3FloorHns < lowFrameFloor ? lowFrameFloor : r3FloorHns;
         const ULONGLONG earliest = m_LastRenderNotifyHns + floorHns;
         const ULONGLONG future = currentTime + 1;
         const ULONGLONG safeDeadline = earliest > future ? earliest : future;
