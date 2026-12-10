@@ -242,12 +242,10 @@ static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& 
             v.vt == VT_LPWSTR && v.pwszVal) name = v.pwszVal;
         PropVariantClear(&v);
         // Select by connected adapter identity first; preserve the literal
-        // Windows display name before testing the approved name substring.
+        // Windows display name before testing the exact approved name.
         if (belongsToAdapter(en.Get(), d.Get(), adapter, name, identity)) {
             if (selected) throw std::runtime_error("multiple active Sound Device endpoints");
-            std::wstring folded = name;
-            for (auto& ch : folded) ch = wchar_t(towlower(ch));
-            if (folded.find(L"dsdpcm (sound-device)") == std::wstring::npos)
+            if (name != L"DSDPCM(Sound-Device)")
                 throw std::runtime_error("Sound Device endpoint display name mismatch");
             selected = d;
         }
