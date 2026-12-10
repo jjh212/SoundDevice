@@ -1,0 +1,491 @@
+#include <array>
+// STEP04 synthetic-only field harness. Adapted R20 stimulus, trace session and QPC
+// helpers from experiments/E01_E02/20261210/R20_originals/SdLabTest.cpp.
+// Frozen R20 source/evidence is not modified. No device installation or setting changes.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <mmdeviceapi.h>
+#include <audioclient.h>
+#include <devicetopology.h>
+#include <initguid.h>
+#include <functiondiscoverykeys_devpkey.h>
+#include <wrl/client.h>
+#include <mmreg.h>
+#include <ks.h>
+#include <ksmedia.h>
+#include <evntrace.h>
+#include <evntcons.h>
+#include <avrt.h>
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+#include <stdexcept>
+#include <cmath>
+#include <cstdio>
+#include <cwctype>
+#include "../consumer/PcmClient.h"
+#include <atomic>
+#include <thread>
+#include <exception>
+#include <psapi.h>
+#include <cwchar>
+#include <limits>
+using Microsoft::WRL::ComPtr;
+namespace fs = std::filesystem;
+// STEP05-07: existing tester, explicit per-run configuration. The legacy
+// three-argument invocation retains the original 48k PCM16 3-second stimulus.
+static UINT32 FS=48000, ALIGN=4, Seconds=3;
+static USHORT ContainerBits=16, ValidBits=16;
+static UINT32 Encoding=1, LoadThreads=0;
+static bool Require72=true;
+static UINT32 RequestedFrames=0;
+static REFERENCE_TIME RequestedHns=15000;
+static UINT32 parseUInt(const wchar_t* s) {
+    wchar_t* end=nullptr;
+    unsigned long v=std::wcstoul(s,&end,10);
+    if (!s[0] || !end || *end || v>std::numeric_limits<UINT32>::max() || s[0]==L'-')
+        throw std::runtime_error("invalid numeric test parameter");
+    return static_cast<UINT32>(v);
+}
+static void configure(int argc,wchar_t** argv) {
+    if(argc==4) return;
+    FS=parseUInt(argv[4]); auto bits=parseUInt(argv[5]); auto valid=parseUInt(argv[6]);
+    Encoding=parseUInt(argv[7]); Seconds=parseUInt(argv[8]); LoadThreads=parseUInt(argv[9]);
+    if (!(FS==44100||FS==48000||FS==88200||FS==96000||FS==176400||FS==192000) ||
+        !((Encoding==1 && ((bits==16&&valid==16)||(bits==24&&valid==24)||
+                           (bits==32&&(valid==24||valid==32)))) ||
+          (Encoding==3&&bits==32&&valid==32)) ||
+        (Seconds!=3&&Seconds!=10&&Seconds!=60&&Seconds!=180)||LoadThreads>1)
+        throw std::runtime_error("unsupported synthetic test configuration");
+    ContainerBits=static_cast<USHORT>(bits);ValidBits=static_cast<USHORT>(valid);
+    ALIGN=2u*ContainerBits/8u;
+    Require72=(FS==48000&&ContainerBits==16&&ValidBits==16&&Encoding==1);
+    if(argc==11) {
+        RequestedFrames=parseUInt(argv[10]);
+        if(!Require72 || (RequestedFrames!=72&&RequestedFrames!=68&&RequestedFrames!=64&&RequestedFrames!=60&&RequestedFrames!=56&&RequestedFrames!=52&&RequestedFrames!=49&&RequestedFrames!=48) || (Seconds!=10&&Seconds!=60) || LoadThreads!=0)
+            throw std::runtime_error("invalid descent configuration");
+        RequestedHns=(REFERENCE_TIME)llround(10000000.0*RequestedFrames/FS);
+    }
+}
+const GUID G1={0xd5014711,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x01}};
+const GUID G2={0xd5014712,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x02}};
+const GUID PCM_GUID={1,0,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}};
+const GUID FLOAT_GUID={3,0,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}};
+static LONGLONG freq;
+static LONGLONG qpc(){LARGE_INTEGER q; QueryPerformanceCounter(&q); return q.QuadPart;}
+static double ms(LONGLONG t){return 1000.0*double(t)/double(freq);}
+static void hr(HRESULT r,const char* op){if(FAILED(r)){char s[128];sprintf_s(s,"%s HRESULT=0x%08lX",op,(unsigned long)r);throw std::runtime_error(s);}}
+static void win(ULONG r,const char* op){if(r!=ERROR_SUCCESS){char s[128];sprintf_s(s,"%s Win32=%lu",op,r);throw std::runtime_error(s);}}
+struct Handle{HANDLE h=nullptr;~Handle(){if(h)CloseHandle(h);}};
+struct Submit{UINT32 first,count;LONGLONG t;};
+struct Trace{
+    std::vector<BYTE> store;EVENT_TRACE_PROPERTIES* p;TRACEHANDLE h=0;std::wstring name,file;uint64_t lost=0;
+    Trace(const GUID& guid,const fs::path& path):store(sizeof(EVENT_TRACE_PROPERTIES)+2048*sizeof(wchar_t)),name(L"SoundDeviceLab_"+std::to_wstring(GetCurrentProcessId())+L"_"+std::to_wstring(qpc())),file(path.wstring()){
+        p=reinterpret_cast<EVENT_TRACE_PROPERTIES*>(store.data());
+        if(name.size()>=256||file.size()>=1792)throw std::runtime_error("trace path too long");
+        p->Wnode.BufferSize=(ULONG)store.size();p->Wnode.Flags=WNODE_FLAG_TRACED_GUID;p->Wnode.ClientContext=1;
+        p->BufferSize=256;p->MinimumBuffers=32;p->MaximumBuffers=128;p->FlushTimer=1;p->LogFileMode=EVENT_TRACE_FILE_MODE_SEQUENTIAL;
+        p->LoggerNameOffset=sizeof(EVENT_TRACE_PROPERTIES);p->LogFileNameOffset=sizeof(EVENT_TRACE_PROPERTIES)+256*sizeof(wchar_t);
+        memcpy(store.data()+p->LogFileNameOffset,file.c_str(),(file.size()+1)*sizeof(wchar_t));
+        win(StartTraceW(&h,name.c_str(),p),"StartTrace");
+        ULONG rc=EnableTraceEx2(h,&guid,EVENT_CONTROL_CODE_ENABLE_PROVIDER,TRACE_LEVEL_VERBOSE,0,0,0,nullptr);
+        if(rc){stop();win(rc,"EnableTraceEx2");}
+    }
+    void stop(){if(h){ULONG r=ControlTraceW(h,name.c_str(),p,EVENT_TRACE_CONTROL_STOP);h=0;lost=uint64_t(p->EventsLost)+p->LogBuffersLost+p->RealTimeBuffersLost;if(r!=ERROR_SUCCESS)lost+=1;}}
+    ~Trace(){stop();}
+};
+static uint32_t token(UINT32 i,uint32_t seed){return ((i+1u)*0x9e3779b1u)^seed;}
+// Deterministic bit patterns. Legacy PCM16 is byte-identical to R20/STEP04.
+static void sampleFrame(uint8_t* dst,UINT32 frame,uint32_t seed) {
+    if(ContainerBits==16) {uint32_t v=token(frame,seed);std::memcpy(dst,&v,4);return;}
+    const UINT32 bytes=ContainerBits/8u;
+    for(UINT32 ch=0;ch<2;++ch) {
+        uint32_t v=token(frame*2u+ch,seed);
+        if(Encoding==3) v=(v&0x807fffffu)|0x3e800000u; // finite float, +/- [0.25,0.5)
+        else if(ContainerBits==32&&ValidBits==24) v &= 0xffffff00u;
+        std::memcpy(dst+ch*bytes,&v,bytes);
+    }
+}
+static WAVEFORMATEXTENSIBLE fmt(){WAVEFORMATEXTENSIBLE w{};w.Format.wFormatTag=WAVE_FORMAT_EXTENSIBLE;w.Format.nChannels=2;w.Format.nSamplesPerSec=FS;w.Format.wBitsPerSample=ContainerBits;w.Format.nBlockAlign=static_cast<WORD>(ALIGN);w.Format.nAvgBytesPerSec=FS*ALIGN;w.Format.cbSize=22;w.Samples.wValidBitsPerSample=ValidBits;w.dwChannelMask=3;w.SubFormat=Encoding==3?FLOAT_GUID:PCM_GUID;return w;}
+static ComPtr<IAudioClient> activate(IMMDevice* dev){ComPtr<IAudioClient> c;hr(dev->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf())),"activate IAudioClient");return c;}
+struct Opened{ComPtr<IAudioClient> c;UINT32 n;double period;};
+static Opened open(IMMDevice* dev,REFERENCE_TIME requested){
+    auto w=fmt();WAVEFORMATEX plain=w.Format;plain.wFormatTag=WAVE_FORMAT_PCM;plain.cbSize=0;
+    auto c=activate(dev);WAVEFORMATEX* use=&w.Format;HRESULT h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+    if(h!=S_OK){
+        // Plain PCM cannot express 24 valid bits in a 32-bit container.
+        if(Encoding!=1||ValidBits!=ContainerBits) hr(FAILED(h)?h:E_FAIL,"exact extensible format unsupported");
+        use=&plain;h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+        if(h!=S_OK)hr(FAILED(h)?h:E_FAIL,"exact PCM format unsupported");
+    }
+    h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);
+    if(h==AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED){UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize alignment");requested=(REFERENCE_TIME)llround(10000000.0*n/FS);c=activate(dev);h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);}
+    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS||uint64_t(n)*ALIGN>16384)throw std::runtime_error("negotiated packet exceeds existing payload cap");return {c,n,1000.0*n/FS};
+}
+
+struct TraceChunk {
+    sdpcm::Record record;
+    uint32_t offset, bytes;
+};
+static_assert(sizeof(TraceChunk) == 104, "STEP04 trace layout");
+struct NativeRecord {
+    sdpcm::Record header{};
+    std::map<uint32_t, std::vector<uint8_t>> chunks;
+    std::vector<uint8_t> payload;
+};
+struct TraceData {
+    std::map<uint64_t, NativeRecord> records;
+    uint64_t malformed = 0;
+    uint64_t session = 0;
+    std::vector<std::array<uint32_t,26>> boundary;
+    uint64_t boundaryMalformed = 0;
+};
+static TraceData* reading = nullptr;
+static VOID WINAPI onP1(PEVENT_RECORD e) {
+    if (!reading || !IsEqualGUID(e->EventHeader.ProviderId, G2)) return;
+    if (e->EventHeader.EventDescriptor.Id == 3) {
+        try {
+            std::array<uint32_t,26> words{};
+            if (e->UserDataLength != sizeof(words)) { ++reading->boundaryMalformed; return; }
+            std::memcpy(words.data(), e->UserData, sizeof(words));
+            if (words[0] != 1 || (uint64_t(words[5]) | (uint64_t(words[6]) << 32)) != reading->session) {
+                ++reading->boundaryMalformed; return;
+            }
+            reading->boundary.push_back(words);
+        } catch (...) { ++reading->boundaryMalformed; }
+        return;
+    }
+    if (e->EventHeader.EventDescriptor.Id != 2) return;
+    try {
+        if (e->UserDataLength < sizeof(TraceChunk)) { ++reading->malformed; return; }
+        TraceChunk c{};
+        std::memcpy(&c, e->UserData, sizeof(c));
+        const auto& h = c.record;
+        if (h.version != sdpcm::Version || h.header_bytes != sizeof(h) ||
+            h.session_id != reading->session || h.qpc_frequency != uint64_t(freq) ||
+            h.payload_bytes > 16 * 1024 || !h.block_align ||
+            uint64_t(h.frame_count) * h.block_align != h.payload_bytes ||
+            c.offset > h.payload_bytes || c.bytes > h.payload_bytes - c.offset ||
+            (!c.bytes && (h.payload_bytes || c.offset || !(h.flags & sdpcm::Eos))) ||
+            e->UserDataLength != sizeof(c) + c.bytes) {
+            ++reading->malformed; return;
+        }
+        auto& r = reading->records[h.record_seq];
+        if (!r.chunks.empty() && std::memcmp(&r.header, &h, sizeof(h))) {
+            ++reading->malformed; return;
+        }
+        r.header = h;
+        auto p = static_cast<const uint8_t*>(e->UserData) + sizeof(c);
+        if (!r.chunks.emplace(c.offset, std::vector<uint8_t>(p, p+c.bytes)).second)
+            ++reading->malformed;
+    } catch (...) { ++reading->malformed; }
+}
+static TraceData loadP1(const fs::path& path, uint64_t session) {
+    TraceData data{};
+    data.session = session;
+    EVENT_TRACE_LOGFILEW log{};
+    std::wstring filename = path.wstring();
+    log.LogFileName = filename.data();
+    log.ProcessTraceMode = PROCESS_TRACE_MODE_EVENT_RECORD;
+    log.EventRecordCallback = onP1;
+    auto h = OpenTraceW(&log);
+    if (h == INVALID_PROCESSTRACE_HANDLE) win(GetLastError(), "OpenTrace P1");
+    reading = &data;
+    ULONG rc = ProcessTrace(&h, 1, nullptr, nullptr);
+    reading = nullptr;
+    CloseTrace(h);
+    win(rc, "ProcessTrace P1");
+    for (auto& kv : data.records) {
+        auto& r = kv.second;
+        uint32_t offset = 0;
+        for (auto& chunk : r.chunks) {
+            if (chunk.first != offset) { ++data.malformed; break; }
+            r.payload.insert(r.payload.end(), chunk.second.begin(), chunk.second.end());
+            offset += static_cast<uint32_t>(chunk.second.size());
+        }
+        if (offset != r.header.payload_bytes) ++data.malformed;
+    }
+    return data;
+}
+static void append(std::vector<uint8_t>& dst, const void* data, size_t bytes) {
+    auto p = static_cast<const uint8_t*>(data);
+    if (bytes) dst.insert(dst.end(), p, p + bytes);
+}
+static void save(const fs::path& name, const void* data, size_t bytes) {
+    std::ofstream out(name, std::ios::binary);
+    if (!out) throw std::runtime_error("cannot save evidence");
+    if (bytes) out.write(static_cast<const char*>(data), bytes);
+    if (!out) throw std::runtime_error("evidence write failed");
+}
+// Reuse the connected-filter identity approach from the existing E03 field
+// resolver. Friendly name alone is not proof of the target adapter.
+static bool belongsToAdapter(IMMDeviceEnumerator* en, IMMDevice* endpoint,
+                             const wchar_t* expected, const std::wstring& friendlyName,
+                             std::ofstream& evidence) {
+    ComPtr<IDeviceTopology> top;
+    ComPtr<IConnector> connector;
+    ComPtr<IMMDevice> filter;
+    ComPtr<IPropertyStore> props;
+    LPWSTR link = nullptr, id = nullptr;
+    PROPVARIANT v;
+    PropVariantInit(&v);
+    HRESULT h = endpoint->GetId(&id);
+    if (SUCCEEDED(h)) h = endpoint->Activate(__uuidof(IDeviceTopology), CLSCTX_ALL, nullptr,
+                                             reinterpret_cast<void**>(top.GetAddressOf()));
+    UINT count = 0;
+    if (SUCCEEDED(h)) h = top->GetConnectorCount(&count);
+    if (SUCCEEDED(h) && count != 1) h = E_UNEXPECTED;
+    if (SUCCEEDED(h)) h = top->GetConnector(0, connector.GetAddressOf());
+    if (SUCCEEDED(h)) h = connector->GetDeviceIdConnectedTo(&link);
+    if (SUCCEEDED(h) && !link) h = E_UNEXPECTED;
+    if (SUCCEEDED(h)) h = en->GetDevice(link, filter.GetAddressOf());
+    if (SUCCEEDED(h)) h = filter->OpenPropertyStore(STGM_READ, props.GetAddressOf());
+    if (SUCCEEDED(h)) h = props->GetValue(PKEY_Device_InstanceId, &v);
+    if (SUCCEEDED(h) && (v.vt != VT_LPWSTR || !v.pwszVal)) h = E_UNEXPECTED;
+    bool match = SUCCEEDED(h) && _wcsicmp(v.pwszVal, expected) == 0;
+    auto utf8 = [](const wchar_t* value) {
+        if (!value) return std::string{};
+        int n = WideCharToMultiByte(CP_UTF8, 0, value, -1, nullptr, 0, nullptr, nullptr);
+        if (n <= 0) return std::string{};
+        std::string result(size_t(n), '\0');
+        if (!WideCharToMultiByte(CP_UTF8, 0, value, -1, result.data(), n, nullptr, nullptr))
+            return std::string{};
+        result.pop_back();
+        return result;
+    };
+    evidence << utf8(id) << '|' << utf8(link) << '|'
+             << (SUCCEEDED(h) ? utf8(v.pwszVal) : "") << '|'
+             << std::hex << static_cast<unsigned long>(h) << std::dec << '|' << match
+             << '|' << utf8(friendlyName.c_str()) << '\n';
+    PropVariantClear(&v);
+    CoTaskMemFree(link);
+    CoTaskMemFree(id);
+    if (!evidence) throw std::runtime_error("endpoint identity evidence write failed");
+    return match;
+}
+static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& directory) {
+    ComPtr<IMMDeviceEnumerator> en;
+    hr(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                         IID_PPV_ARGS(en.GetAddressOf())), "MMDeviceEnumerator");
+    ComPtr<IMMDeviceCollection> coll;
+    hr(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, coll.GetAddressOf()), "render endpoints");
+    UINT n = 0;
+    hr(coll->GetCount(&n), "GetCount");
+    ComPtr<IMMDevice> selected;
+    std::ofstream identity(directory / L"EndpointIdentity.txt");
+    identity << "EndpointId|FilterId|AdapterInstance|HRESULT|Match|FriendlyName\n";
+    if (!identity) throw std::runtime_error("endpoint identity output failed");
+    for (UINT i=0; i<n; ++i) {
+        ComPtr<IMMDevice> d;
+        hr(coll->Item(i, d.GetAddressOf()), "endpoint item");
+        ComPtr<IPropertyStore> props;
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        std::wstring name;
+        if (SUCCEEDED(d->OpenPropertyStore(STGM_READ, props.GetAddressOf())) &&
+            SUCCEEDED(props->GetValue(PKEY_Device_FriendlyName, &v)) &&
+            v.vt == VT_LPWSTR && v.pwszVal) name = v.pwszVal;
+        PropVariantClear(&v);
+        // Select by connected adapter identity first; preserve the literal
+        // Windows display name before testing the exact approved name.
+        if (belongsToAdapter(en.Get(), d.Get(), adapter, name, identity)) {
+            if (selected) throw std::runtime_error("multiple active Sound Device endpoints");
+            if (name != L"DSDPCM(Sound-Device)")
+                throw std::runtime_error("Sound Device endpoint display name mismatch");
+            selected = d;
+        }
+    }
+    if (!selected) throw std::runtime_error("no active endpoint bound to the Sound Device adapter");
+    return selected;
+}
+static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
+                    const sdpcm::Status& status, uint64_t lost,
+                    UINT32 signalFrames, uint32_t seed, uint64_t submittedFrames,
+                    const fs::path& directory, bool executionOk, bool statusValid) {
+    uint64_t matched=0, modified=0, missing=0, extra=0, metadata=0;
+    uint64_t p1Frames=0, p2Frames=0, p2Records=0, sequenceErrors=0, p0Bad=0;
+    uint64_t duplicateRecords=0, outOfOrderRecords=0, gapRecords=0;
+    uint64_t p1Seq=0, p1First=0;
+    for (const auto& kv : p1.records) {
+        const auto& h = kv.second.header;
+        if (kv.first != p1Seq || h.first_frame != p1First) ++sequenceErrors;
+        ++p1Seq;
+        p1First += h.frame_count;
+        p1Frames += h.frame_count;
+    }
+    std::ofstream timing(directory / L"P2_observations.csv");
+    timing << "record_seq,first_frame,frame_count,p1_qpc,p2_qpc,qpc_frequency,acx_packet,flags\n";
+    if (!timing) throw std::runtime_error("timing output");
+    size_t offset=0;
+    std::map<uint64_t,bool> seen;
+    while (offset < p2.size()) {
+        if (p2.size()-offset < sizeof(uint64_t)+sizeof(sdpcm::Record)) {
+            ++sequenceErrors; break;
+        }
+        uint64_t observed{};
+        sdpcm::Record h{};
+        std::memcpy(&observed,p2.data()+offset,sizeof(observed)); offset+=sizeof(observed);
+        std::memcpy(&h,p2.data()+offset,sizeof(h)); offset+=sizeof(h);
+        if (h.payload_bytes > p2.size()-offset || !h.block_align ||
+            uint64_t(h.frame_count)*h.block_align!=h.payload_bytes) {
+            ++sequenceErrors; break;
+        }
+        const uint8_t* payload=p2.data()+offset;
+        if (!seen.emplace(h.record_seq,true).second) ++duplicateRecords;
+        if (h.record_seq < p2Records) ++outOfOrderRecords;
+        if (h.record_seq > p2Records) ++gapRecords;
+        if (h.record_seq!=p2Records || h.first_frame!=p2Frames) ++sequenceErrors;
+        auto it=p1.records.find(h.record_seq);
+        if (it==p1.records.end()) extra+=h.frame_count;
+        else {
+            const auto& n=it->second;
+            if (std::memcmp(&n.header,&h,sizeof(h))) ++metadata;
+            if (n.header.block_align!=h.block_align || n.payload.size()!=n.header.payload_bytes) {
+                ++metadata;
+            } else {
+                uint32_t common=std::min(n.header.frame_count,h.frame_count);
+                for (uint32_t i=0;i<common;++i) {
+                    if (std::memcmp(n.payload.data()+size_t(i)*h.block_align,
+                                    payload+size_t(i)*h.block_align,h.block_align)) ++modified;
+                    else ++matched;
+                }
+                missing+=n.header.frame_count-common;
+                extra+=h.frame_count-common;
+            }
+        }
+        if ((RequestedFrames && h.frame_count!=RequestedFrames) || h.sample_rate_hz!=FS || h.block_align!=ALIGN || h.channels!=2 ||
+            h.container_bits!=ContainerBits || h.valid_bits!=ValidBits || h.encoding!=Encoding ||
+            h.avg_bytes_per_sec!=FS*ALIGN || h.qpc_frequency!=uint64_t(freq)) ++p0Bad;
+        else for (uint32_t i=0;i<h.frame_count;++i) {
+            uint8_t expected[8]{};
+            uint64_t index=p2Frames+i;
+            if(index<signalFrames) sampleFrame(expected,static_cast<UINT32>(index),seed);
+            if (std::memcmp(expected,payload+size_t(i)*ALIGN,ALIGN)) ++p0Bad;
+        }
+        timing << h.record_seq << ',' << h.first_frame << ',' << h.frame_count << ','
+               << h.p1_qpc << ',' << observed << ',' << h.qpc_frequency << ','
+               << h.acx_packet << ',' << h.flags << '\n';
+        p2Frames+=h.frame_count;
+        ++p2Records;
+        offset+=h.payload_bytes;
+    }
+    for (const auto& kv:p1.records)
+        if (!seen.count(kv.first)) missing+=kv.second.header.frame_count;
+    if (!timing) throw std::runtime_error("timing output failed");
+    // P1/P2 comparison never trims any record or frame. P0 separately checks the
+    // R20 deterministic signal and at most two explicit source-submitted zero tails.
+    bool pass=executionOk && statusValid && sdclient::exactNormal(status) && !status.pending_requests && !status.in_flight_requests && p1Frames>0 &&
+        !duplicateRecords && !outOfOrderRecords && !gapRecords &&
+        !lost && !p1.malformed && !modified && !missing && !extra && !metadata &&
+        !sequenceErrors && !p0Bad && matched==p1Frames && matched==p2Frames &&
+        p1.records.size()==p2Records && p1.records.size()==status.accepted_records &&
+        p1Frames==status.accepted_frames && p2Frames>=signalFrames &&
+        p2Frames<=submittedFrames;
+    std::ofstream report(directory/L"Results.txt");
+    report << "P1_records=" << p1.records.size() << "\nP2_records=" << p2Records
+           << "\nP1_frames=" << p1Frames << "\nP2_frames=" << p2Frames
+           << "\nmatched_frames=" << matched << "\nmodified_frames=" << modified
+           << "\nmissing_frames=" << missing << "\nextra_frames=" << extra
+           << "\nmetadata_mismatches=" << metadata << "\nsequence_errors=" << sequenceErrors
+           << "\nduplicate_records=" << duplicateRecords << "\nout_of_order_records=" << outOfOrderRecords
+           << "\nsequence_gap_records=" << gapRecords << "\nexecution_ok=" << executionOk
+           << "\nP0_signal_or_tail_errors=" << p0Bad << "\nETW_lost=" << lost
+           << "\nmalformed_events=" << p1.malformed << "\nterminal_status_valid=" << statusValid;
+    if (statusValid) report << "\nterminal_state=" << status.state
+           << "\nterminal_reason=" << status.reason << "\naccepted_records=" << status.accepted_records
+           << "\naccepted_frames=" << status.accepted_frames << "\npublished_records=" << status.published_records
+           << "\npublished_frames=" << status.published_frames << "\nfirst_missing_frame=" << status.first_missing_frame
+           << "\nstatus_missing_frames=" << status.missing_frames
+           << "\npending_requests=" << status.pending_requests << "\nin_flight_requests=" << status.in_flight_requests;
+    else report << "\nterminal_state=UNAVAILABLE";
+    report << "\nP1_P2_AND_SYNTHETIC_SIGNAL=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
+    if (!report) throw std::runtime_error("result output failed");
+    std::cout << "P1_frames=" << p1Frames << " P2_frames=" << p2Frames
+              << " exact_matched=" << matched << " gate=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
+    return pass;
+}
+// SUB01-03 diagnostic: never Start, submit PCM, ARM, trace or run a consumer.
+int wmain(int argc, wchar_t** argv) {
+    if(argc!=4 || !argv[3][0] ||
+       (std::wstring(argv[2])!=L"--identify-only" && std::wstring(argv[2])!=L"--negotiate-only")) {
+        std::cerr<<"Usage: SubMsNegotiation.exe NEW_OUTPUT_DIRECTORY --identify-only|--negotiate-only ADAPTER_INSTANCE_ID\n";
+        return 2;
+    }
+    const bool identify=std::wstring(argv[2])==L"--identify-only";
+    const fs::path dir=argv[1];
+    HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+    if(FAILED(com)) return 2;
+    int rc=2; bool created=false;
+    try {
+        if(fs::exists(dir)||!fs::create_directories(dir)) throw std::runtime_error("output must be a new directory");
+        created=true;
+        {
+            auto dev=selectEndpoint(argv[3],dir);
+            if(!identify) {
+                auto query=activate(dev.Get());
+                REFERENCE_TIME def=0,min=0;
+                HRESULT hp=query->GetDevicePeriod(&def,&min);
+                std::ofstream period(dir/L"DevicePeriod.txt");
+                period<<"get_device_period_hr=0x"<<std::hex<<static_cast<uint32_t>(hp)<<std::dec
+                      <<"\ndefault_hns="<<def<<"\nminimum_hns="<<min<<"\n";
+                if(!period) throw std::runtime_error("device period evidence write failed");
+                period.close();
+                query.Reset();
+                hr(hp,"GetDevicePeriod");
+                std::ofstream out(dir/L"Contract.csv");
+                out<<"requested_frames,requested_hns,extensible_hr,pcm_hr,initial_hr,alignment_frames,retry_hns,retry_hr,buffer_hr,negotiated_frames,result\n";
+                const auto hex=[](HRESULT h) {char b[16];sprintf_s(b,"0x%08lX",static_cast<unsigned long>(h));return std::string(b);};
+                for(UINT32 f: {52u,49u,48u,40u,36u,32u,24u,16u,12u}) {
+                    const REFERENCE_TIME requested=static_cast<REFERENCE_TIME>(llround(10000000.0*f/48000.0));
+                    auto c=activate(dev.Get());
+                    auto w=fmt(); WAVEFORMATEX plain=w.Format;plain.wFormatTag=WAVE_FORMAT_PCM;plain.cbSize=0;
+                    WAVEFORMATEX* use=&w.Format;
+                    HRESULT ext=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+                    HRESULT pcm=E_PENDING,initial=E_PENDING,retry=E_PENDING,buffer=E_PENDING;
+                    UINT32 aligned=0,n=0; REFERENCE_TIME retryHns=0;
+                    if(ext!=S_OK) {
+                        use=&plain;pcm=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+                    }
+                    std::string result="FORMAT_REJECTED";
+                    if(ext==S_OK||pcm==S_OK) {
+                        initial=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);
+                        HRESULT finalHr=initial;
+                        if(initial==AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED) {
+                            buffer=c->GetBufferSize(&aligned);
+                            if(SUCCEEDED(buffer)&&aligned) {
+                                retryHns=static_cast<REFERENCE_TIME>(llround(10000000.0*aligned/48000.0));
+                                c.Reset();c=activate(dev.Get());
+                                retry=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,retryHns,retryHns,use,nullptr);
+                                finalHr=retry;
+                            }
+                        }
+                        result="INITIALIZE_REJECTED";
+                        if(SUCCEEDED(finalHr)) {
+                            buffer=c->GetBufferSize(&n);
+                            result=FAILED(buffer)||!n?"BUFFER_QUERY_FAILED":(n==f?"EXACT":"ALIGNED_OR_CHANGED");
+                        }
+                    }
+                    out<<f<<','<<requested<<','<<hex(ext)<<','<<hex(pcm)<<','<<hex(initial)<<','<<aligned<<','<<retryHns<<','<<hex(retry)<<','<<hex(buffer)<<','<<n<<','<<result<<'\n';
+                    out.flush();if(!out)throw std::runtime_error("contract evidence write failed");
+                    std::cout<<"REQUESTED="<<f<<" HNS="<<requested<<" NEGOTIATED="<<n<<" RESULT="<<result<<" INITIAL_HR="<<hex(initial)<<" RETRY_HR="<<hex(retry)<<'\n';
+                    c.Reset(); // release initialized but never started stream
+                }
+                std::cout<<"NEGOTIATION_ONLY_COMPLETE=1 MINIMUM_HNS="<<min<<" DEFAULT_HNS="<<def<<'\n';
+            }
+        }
+        rc=0;
+    } catch(const std::exception& e) {
+        if(created){std::ofstream error(dir/L"Failure.txt");error<<e.what()<<'\n';}
+        std::cerr<<"HOLD_OR_FAIL: "<<e.what()<<'\n';
+    }
+    CoUninitialize();return rc;
+}
