@@ -1,0 +1,8 @@
+# R2 — nonrecursive short completion-spacing candidate
+[한국어](R2_COMPLETION_SPACING_KO.md)
+
+Frozen R1 41f846ec8770d63bb033d272453bf32135c2b81b; see [descent evidence](https://github.com/jjh212/SoundDevice/blob/8414573b39ab7080d19eb7789ac73f4f3efd2aff/docs/development/STEP05/R1_DESCENT_RESULT.md). 72/68 passed 4/4; 64 T3 had 0.5489ms acquisition spacing, duplicate raw5876, branch13=1/53=0. Similar to R08-A nonrecursive event; OS internal numbering mechanism unproven.
+
+Render only: record QPC converted to HNS just after completion notification returns, reset every RUN. Preserve R1 overdue branch53, capture, nominal absolute deadline, PCM admission/copy/protection/credits/ABI. Only if still-future nominal deadline precedes last notify return + ceil(T/2), extend single timer reservation. 64 half-period .6667ms; 49 .5105ms. No accumulation into m_GlitchAdjust for ordinary extension; retain absolute phase. R09/R10 at 49 used .8T and slowed effective rate ~9%; this lower floor combined with R1 overdue policy is an unproven candidate, measure rate/drift/jitter/latency. .5T is an implementer-selected initial experiment, not guaranteed stability or final requirement. Short spacing is not established as sufficient cause; no guarantee client refill completed. WDF wake and presentation position effects unverified. No new PCM buffer/copy/wait/lock except existing synthetic diagnostic path.
+
+Branch54 logs extension HNS even on success. Extend synthetic token observations 40/41 from fixed 72 to actual supported test sizes 48–72, exactly two slots, retain 48k PCM16 stereo and protection guards; observation not admission. Delivery logic unchanged. Windows build/run and independent approval pending. Do not merge into frozen R1.

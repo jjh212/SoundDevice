@@ -396,6 +396,7 @@ CStreamEngine::Run()
 
     // Reset time we've lost to glitches
     m_GlitchAdjust = 0;
+    m_LastRenderNotifyHns = 0;
 
     ScheduleNextPass();
 
@@ -580,10 +581,14 @@ CStreamEngine::StreamPassCallback()
     // Tell ACX we've completed the packet.
 #if defined(SDPCM_SYNTHETIC_TRACE)
     const NTSTATUS notifyStatus=AcxRtStreamNotifyPacketComplete(m_Stream,completedPacket,qpcCompleted);
+    if (m_DeferRenderCatchup)
+        m_LastRenderNotifyHns = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
     PcmDiagTimer(m_Stream,50,(ULONG)completedPacket,
         (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1),qpcCompleted,notifyStatus);
 #else
     (void)AcxRtStreamNotifyPacketComplete(m_Stream, completedPacket, qpcCompleted);
+    if (m_DeferRenderCatchup)
+        m_LastRenderNotifyHns = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
 #endif
 
     // Schedule when our new current packet will finish
@@ -654,6 +659,31 @@ CStreamEngine::ScheduleNextPass()
 #endif
             StreamPassCallback();
             return;
+        }
+    }
+
+    // R2: only for a still-future render deadline, limit phase catch-up
+    // relative to the previous actual completion notification return.
+    // R1 overdue recovery is unchanged. Keep the absolute phase for this
+    // limited normal reservation; do not accumulate a new clock offset.
+    if (m_DeferRenderCatchup && nextPacketTime > currentTime &&
+        m_LastRenderNotifyHns && m_LastRenderNotifyHns >= m_StartTime &&
+        m_LastRenderNotifyHns <= currentTime)
+    {
+        const ULONGLONG periodNumerator = (ULONGLONG)m_PacketSize * HNS_PER_SEC;
+        const ULONGLONG denominator = 2ull * bytesPerSecond;
+        const ULONGLONG halfPeriod = (periodNumerator + denominator - 1) / denominator;
+        const ULONGLONG earliest = m_LastRenderNotifyHns + halfPeriod;
+        if (earliest > nextPacketTime)
+        {
+            const ULONGLONG extension = earliest - nextPacketTime;
+            delay = -(LONGLONG)(earliest - currentTime);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+            PcmDiagTimer(m_Stream,54,current,current,extension,STATUS_SUCCESS);
+#else
+            UNREFERENCED_PARAMETER(extension);
+#endif
         }
     }
 

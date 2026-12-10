@@ -247,6 +247,7 @@ protected:
     ULONGLONG           m_StartPosition;
     ULONGLONG           m_GlitchAdjust;
     bool                m_DeferRenderCatchup = false; // render-only overdue recovery candidate
+    ULONGLONG           m_LastRenderNotifyHns = 0; // R2: last returned completion notification in this RUN
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;

@@ -467,7 +467,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
             SdPcmTraceBoundary(boundaryHistory[(first+i)%BoundaryHistoryCap], RTL_NUMBER_OF(words));
         boundaryCount=0;
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
-    } else if (seq <= 24 || branch == 53) {
+    } else if (seq <= 24 || branch == 53 || branch == 54) {
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
     } else {
         RtlCopyMemory(boundaryHistory[boundaryNext], words, sizeof(words));
@@ -483,10 +483,13 @@ void ObserveSyntheticSlots(PcmSource* s, ULONG current, ULONG flags,
     auto c=gControl;
     if (!Active(c) || c->source!=s || s->protectedContent || !s->running ||
         !SourceValid(s) || current!=s->nextPacket || flags!=0 ||
-        s->packetBytes!=288 || s->format.sampleRate!=48000 ||
+        s->packetCount!=2 || s->format.sampleRate!=48000 ||
         s->format.channels!=2 || s->format.blockAlign!=4 ||
         s->format.containerBits!=16 || s->format.validBits!=16 || s->format.encoding!=1 ||
         !ring0 || !ring1) return;
+    const ULONG frames=s->packetBytes/4;
+    if (s->packetBytes!=frames*4 || (frames!=72 && frames!=68 && frames!=64 && frames!=60 &&
+        frames!=56 && frames!=52 && frames!=49 && frames!=48)) return;
     const UCHAR* const ring[2]={ring0,ring1};
     // Compare each expected generation to its native physical slot.
     // Diagnostic rows 40/41: packet=candidate, flags=matched frames,
@@ -495,13 +498,13 @@ void ObserveSyntheticSlots(PcmSource* s, ULONG current, ULONG flags,
     for (ULONG i=0;i<2;++i) {
         ULONG gen=current+i, matches=0;
         const UCHAR* bytes=ring[gen%2];
-        for (ULONG j=0;j<72;++j) {
+        for (ULONG j=0;j<frames;++j) {
             ULONG actual=0;
             RtlCopyMemory(&actual,bytes+j*4,sizeof(actual));
-            const ULONG expected=((gen*72u+j+1u)*0x9e3779b1u)^seed;
+            const ULONG expected=((gen*frames+j+1u)*0x9e3779b1u)^seed;
             if (actual==expected) ++matches;
         }
-        TraceBoundary(s,40+i,gen,current,matches,72,STATUS_SUCCESS);
+        TraceBoundary(s,40+i,gen,current,matches,frames,STATUS_SUCCESS);
     }
 }
 }
@@ -511,7 +514,7 @@ void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current,
     Lock guard;
     auto c=gControl;
     if (!Active(c) || !c->source || c->source->diagnosticStream!=stream) return;
-    // 50: completion return + pre-notify QPC, 52: catch-up delay in 100ns.
+    // 50: completion return + pre-notify QPC; 52/53: overdue HNS; 54: normal reservation extension HNS.
     // detail is encoded in flags/eos_bytes low/high words.
     TraceBoundary(c->source,branch,packet,current,(ULONG)detail,(ULONG)(detail>>32),result);
 }
