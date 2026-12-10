@@ -43,3 +43,7 @@ frames,stage,trial,pcm_gate,clock_screen,span_frames,elapsed_ms,nominal_ms,drift
 ```csv
 frames,trial,seconds,verdict,reason
 ```
+
+## D-COMMON-01 — negotiation error semantics
+
+No CSV columns changed. Each attempted IsFormatSupported HRESULT (extensible and, only after explicit AUDCLNT_E_UNSUPPORTED_FORMAT, plain PCM) is written to Console.txt. A failed probe retains all attempted HRESULTs in Results/Verdicts reason. Only explicit format rejection of both forms, Initialize returning AUDCLNT_E_UNSUPPORTED_FORMAT or AUDCLNT_E_INVALID_DEVICE_PERIOD, or successful allocation differing from requested frames (no PCM sent) yields UNSUPPORTED. All other format/initialization HRESULTs and execution/measurement exceptions remain HOLD, including unexpected non-S_OK format probe results. Existing trace/PCM/clock gates and FAIL rules unchanged. No HRESULT substring matching. Endpoint ID supplied to the runner must first be verified against the actual installed candidate driver/device instance and package identity by the candidate installation step; friendly name alone is insufficient. The common runner does not establish this association itself.

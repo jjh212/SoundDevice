@@ -14,3 +14,6 @@
 
 ## 공통화 승인 반영
 독립 검증자 승인 7d3b095c 기반. [공통 시험기](../../common/SdLabTest_Common.cpp), [공통 실행기](../../common/Run_Common_Acquisition.ps1), [CSV 규격](../../common/CSV_SCHEMA.md), [P1 규격](../../common/P1_BOUNDARIES_KO.md), [E03 설정](../../common/candidates/E03.json). 기존 E03 시험기 소스는 공통 위치로 전환; 고정 HEAD의 원본 보존. 실제 Endpoint ID는 설치 및 식별 후 제공. E04~E07 config/P1 연결 미확정, 실행 금지. 공통 실행기는 설치/계약 변경을 수행하지 않는다. 이번 승인 범위는 공통화뿐, 현장 실행 미승인.
+
+## D-COMMON-01 및 설치 단계 필수 조건
+포맷 협상 실제 HRESULT 보존 및 UNSUPPORTED/HOLD 구분 수정. 측정/분석 공식과 CSV 열 유지. E03 설치 시 실제 시험 패키지 해시·서비스·PnP instance 및 해당 렌더 Endpoint ID의 소속 관계를 증거로 확인한 뒤 공통 시험기에 정확한 ID 전달. 이름 일치만으로 판정하지 않음. 이 설치 검증은 미구현/미실행이며 본 지정 결함 수정 범위 밖으로 유지. 원본 EX_TIMER_HIGH_RESOLUTION 보존, Windows 타이머/HPET/전원/기타 시스템 설정 변경 금지. 독립 검증 및 현장 준비 승인 전 PCM 실측 보류.

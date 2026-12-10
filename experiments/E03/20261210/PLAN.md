@@ -14,3 +14,6 @@ English | [한국어](PLAN_KO.md)
 
 ## Approved commonization
 Based on independent review of 7d3b095c. [Common tester](../../common/SdLabTest_Common.cpp), [runner](../../common/Run_Common_Acquisition.ps1), [CSV schema](../../common/CSV_SCHEMA.md), [P1 contract](../../common/P1_BOUNDARIES.md), [E03 config](../../common/candidates/E03.json). E03 tester moved to common location; original preserved at fixed HEAD. Supply actual endpoint ID after installation and identity confirmation. E04–E07 config/P1 connections not confirmed, no execution. Common runner does not install or modify contract. Approval covers commonization only, not field execution.
+
+## D-COMMON-01 and mandatory installation gate
+Preserve actual format negotiation HRESULTs and distinguish UNSUPPORTED from HOLD. Measurement/analysis formulas and CSV columns unchanged. At E03 installation, establish actual test package hash, service, PnP instance and association of the render endpoint ID with that device, then pass the exact ID to the common tester. Friendly name alone is insufficient. Installation verification remains unimplemented/unexecuted and outside this designated defect fix. Preserve original EX_TIMER_HIGH_RESOLUTION; no Windows timer/HPET/power/other system changes. No PCM measurement before independent review and field readiness approval.

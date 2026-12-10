@@ -83,7 +83,7 @@ struct Stats{double min=0,p50=0,p95=0,p99=0,max=0;};
 static Stats stats(std::vector<double> v){if(v.empty())return {};std::sort(v.begin(),v.end());auto p=[&](double x){return v[(size_t)std::ceil(x*double(v.size()-1))];};return {v.front(),p(.5),p(.95),p(.99),v.back()};}
 static uint32_t token(UINT32 i,uint32_t seed){return ((i+1u)*0x9e3779b1u)^seed;}
 struct Result{
-    bool pass=false;uint64_t expected=0,matched=0,missing=0,bad=0,outside=0,seqgaps=0,malformed=0,lost=0,flagged=0,events=0;double initial=0,actualPeriod=0;UINT32 buffer=0;Stats block,interval,latency,jitter;double intervalMean=0,intervalSD=0;uint64_t gapOver2Periods=0; uint64_t clockFrames=0; double clockElapsed=0,clockNominal=0,clockDrift=0,clockRate=0; double latencyMean=0; uint64_t latencySamples=0,skipEvents=0,skippedFrames=0; bool analyzed=false; std::string reason;
+    bool pass=false;uint64_t expected=0,matched=0,missing=0,bad=0,outside=0,seqgaps=0,malformed=0,lost=0,flagged=0,events=0;double initial=0,actualPeriod=0;UINT32 buffer=0;Stats block,interval,latency,jitter;double intervalMean=0,intervalSD=0;uint64_t gapOver2Periods=0; uint64_t clockFrames=0; double clockElapsed=0,clockNominal=0,clockDrift=0,clockRate=0; double latencyMean=0; uint64_t latencySamples=0,skipEvents=0,skippedFrames=0; bool analyzed=false,unsupported=false; std::string reason;
 };
 static Result analyze(Capture& c,const std::vector<Submit>& subs,UINT32 count,uint32_t seed,uint64_t lost,const fs::path& csv,double nominalMs){
     Result r;r.expected=count;r.lost=lost;r.malformed=c.malformed;r.skipEvents=c.skipEvents;r.skippedFrames=c.skippedFrames;
@@ -169,18 +169,38 @@ static Result analyze(Capture& c,const std::vector<Submit>& subs,UINT32 count,ui
 static WAVEFORMATEXTENSIBLE fmt(){WAVEFORMATEXTENSIBLE w{};w.Format.wFormatTag=WAVE_FORMAT_EXTENSIBLE;w.Format.nChannels=2;w.Format.nSamplesPerSec=FS;w.Format.wBitsPerSample=16;w.Format.nBlockAlign=ALIGN;w.Format.nAvgBytesPerSec=FS*ALIGN;w.Format.cbSize=22;w.Samples.wValidBitsPerSample=16;w.dwChannelMask=3;w.SubFormat=PCM_GUID;return w;}
 static ComPtr<IAudioClient> activate(IMMDevice* dev){ComPtr<IAudioClient> c;hr(dev->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf())),"activate IAudioClient");return c;}
 struct Opened{ComPtr<IAudioClient> c;UINT32 n;double period;};
+// Only explicit negotiation rejection is UNSUPPORTED. Other HRESULTs remain HOLD.
+struct NegotiationError:std::runtime_error{
+    bool unsupported;
+    NegotiationError(const std::string& reason,bool u):std::runtime_error(reason),unsupported(u){}
+};
+static std::string hresultText(const char* op,HRESULT h){
+    char buf[160];sprintf_s(buf,"%s HRESULT=0x%08lX",op,(unsigned long)h);return buf;
+}
+static bool initializeUnsupported(HRESULT h){
+    return h==AUDCLNT_E_UNSUPPORTED_FORMAT||h==AUDCLNT_E_INVALID_DEVICE_PERIOD;
+}
 static Opened open(IMMDevice* dev,REFERENCE_TIME requested){
     auto w=fmt();WAVEFORMATEX plain=w.Format;plain.wFormatTag=WAVE_FORMAT_PCM;plain.cbSize=0;
     auto c=activate(dev);WAVEFORMATEX* use=&w.Format;HRESULT h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
-    if(h!=S_OK){use=&plain;h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);if(h!=S_OK)throw std::runtime_error("48 kHz PCM16 stereo exclusive unsupported");}
+    const std::string ext=hresultText("IsFormatSupported extensible",h);
+    std::cout<<ext<<std::endl;
+    if(h!=S_OK){
+        if(h!=AUDCLNT_E_UNSUPPORTED_FORMAT)throw NegotiationError(ext,false);
+        use=&plain;h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+        const std::string pcm=hresultText("IsFormatSupported PCM",h);
+        std::cout<<pcm<<std::endl;
+        if(h!=S_OK)throw NegotiationError(ext+"; "+pcm,h==AUDCLNT_E_UNSUPPORTED_FORMAT);
+    }
     h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);
     if(h==AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED){UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize alignment");requested=(REFERENCE_TIME)llround(10000000.0*n/FS);c=activate(dev);h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);}
-    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS)throw std::runtime_error("unexpected buffer size");return {c,n,1000.0*n/FS};
+    if(FAILED(h))throw NegotiationError(hresultText("Initialize exclusive/event",h),initializeUnsupported(h));
+    UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS)throw std::runtime_error("unexpected buffer size");return {c,n,1000.0*n/FS};
 }
 static Result run(IMMDevice* dev,const GUID& guid,REFERENCE_TIME requested,UINT32 seconds,uint32_t seed,const fs::path& path){
     Result r;r.expected=uint64_t(FS)*seconds;try{
         auto o=open(dev,requested);r.buffer=o.n;r.actualPeriod=o.period;
-        if(o.n!=UINT32(llround(double(requested)*FS/10000000.0))){r.reason="allocated frames differs from request; no PCM sent";return r;}
+        if(o.n!=UINT32(llround(double(requested)*FS/10000000.0))){r.unsupported=true;r.reason="allocated frames differs from request; no PCM sent";return r;}
         std::cout<<"  negotiated frames="<<o.n<<" nominal buffer ms="<<o.period<<std::endl;
         Handle e;e.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);if(!e.h)win(GetLastError(),"CreateEvent");
         hr(o.c->SetEventHandle(e.h),"SetEventHandle");ComPtr<IAudioRenderClient> render;hr(o.c->GetService(__uuidof(IAudioRenderClient),reinterpret_cast<void**>(render.GetAddressOf())),"GetService render");
@@ -194,7 +214,8 @@ static Result run(IMMDevice* dev,const GUID& guid,REFERENCE_TIME requested,UINT3
         if(mm)AvRevertMmThreadCharacteristics(mm);o.c->Reset();render.Reset();o.c.Reset();trace.stop();
         std::ofstream sf(fs::path(path.wstring()+L"_submissions.csv"));sf<<"seed,qpc_frequency,first_frame,frame_count,submit_qpc\n";for(const auto& sub:subs)sf<<seed<<','<<freq<<','<<sub.first<<','<<sub.count<<','<<sub.t<<'\n';sf.close();
         std::cout<<"  Submission finished; reading ETL and checking exact PCM..."<<std::endl;auto captured=readTrace(guid,etl);r=analyze(captured,subs,total,seed,trace.lost,csv,o.period);r.buffer=o.n;r.actualPeriod=o.period;
-    }catch(const std::exception& e){r.reason=e.what();}
+    }catch(const NegotiationError& e){r.unsupported=e.unsupported;r.reason=e.what();}
+    catch(const std::exception& e){r.reason=e.what();}
     return r;
 }
 static void row(std::ofstream& f,const char* id,const char* stage,int request,UINT32 seconds,const Result& r,bool skipObservable){
@@ -242,14 +263,14 @@ int wmain(int argc,wchar_t** argv){
                 std::cout<<id<<" frames="<<frames<<" trial="<<trial<<"/4 seconds="<<sec<<std::endl;
                 uint32_t seed=0xa5a5a5a5u^(uint32_t)(10000+frames*10+trial)*0x01020305u;
                 auto r=run(d.Get(),g,period(frames),sec,seed,dir/(candidate+L"_f"+std::to_wstring(frames)+L"_r"+std::to_wstring(trial)));
-                if(r.buffer!=(UINT32)frames){r.pass=false;r.reason+="; actual buffer differs from requested";}
+                if(r.buffer!=(UINT32)frames)r.pass=false;
                 row(report,id,stage,(int)period(frames),sec,r,skipObservable);
                 bool valid=r.pass&&r.clockFrames>0&&r.clockElapsed>0;
                 // Provisional screen only: no gaps >2T; absolute span drift <=2T.
                 bool screen=valid&&r.gapOver2Periods==0&&std::abs(r.clockDrift)<=2*r.actualPeriod;
                 clocks<<frames<<','<<stage<<','<<trial<<','<<(r.pass?"PASS":"HOLD_OR_FAIL")<<','<<(screen?"SCREEN_PASS":valid?"CLOCK_REVIEW":"HOLD")<<','<<r.clockFrames<<','<<r.clockElapsed<<','<<r.clockNominal<<','<<r.clockDrift<<','<<r.clockRate<<','<<(r.clockRate>0?(r.clockRate/FS-1)*1e6:0)<<','<<r.jitter.p99<<','<<r.interval.max<<','<<r.gapOver2Periods<<'\n';clocks.flush();
                 std::cout<<id<<"_CLOCK frames="<<frames<<" trial="<<trial<<" span_frames="<<r.clockFrames<<" elapsed_ms="<<r.clockElapsed<<" nominal_ms="<<r.clockNominal<<" drift_ms="<<r.clockDrift<<" effective_rate_hz="<<r.clockRate<<" clock_screen="<<(screen?"PASS":valid?"REVIEW":"HOLD")<<std::endl;
-                const bool unsupported=(r.buffer!=0&&r.buffer!=(UINT32)frames)||r.reason.find("0x88890020")!=std::string::npos||r.reason.find("exclusive unsupported")!=std::string::npos||r.reason.find("0x88890008")!=std::string::npos;
+                const bool unsupported=r.unsupported;
                 const bool invalidTrace=r.lost||r.malformed||r.seqgaps||(!skipObservable&&r.skipEvents);
                 const bool measuredFailure=!invalidTrace&&(r.skipEvents||(r.events>0&&(r.bad||r.missing||r.outside||r.flagged)));
                 const char* verdict=screen?"PASS":unsupported?"UNSUPPORTED":measuredFailure?"FAIL":(valid?"FAIL":"HOLD");
