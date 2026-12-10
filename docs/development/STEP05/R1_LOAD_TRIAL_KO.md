@@ -1,0 +1,4 @@
+# R1 부하 비교 시험
+[English](R1_LOAD_TRIAL.md)
+
+설계자 지시: 무부하 추가 시험 생략, 메인보드 내장 사운드 공유모드 YouTube·실사용 조작 중 180초×3, 첫 PCM 필수 gate 실패 시 종료. 후보 41f846ec8770d63bb033d272453bf32135c2b81b, 동결 기존 성공 제품 f766e19df9a11219de8543c4594bd9d0513e76e5, 기존 진단 및 시험기 241fe91821a18ed6faa343e1fef3d0c042f81751의 동일 시험기 실행 파일 사용. 원래 캐시 복사 후 고정 44개 blob 확인, 변경 5개(진단 PcmDelivery.cpp/h, StreamEngine.cpp/h, 기존 180초 시험기 소스) 반영; 사용자 모드 컴파일 없음, driver 증분 빌드/서명 1회. 기존 INF DriverVer 스탬프 외 차이 금지. 기존 제품 파일/endpoint 확인 및 복원. 동일 48k PCM16 stereo, 72 frames exclusive/event. Branch53 전부 기록(성공 중에도), 공급 오류 및 정확성·T01/T12/T02·지터·실효 공급 클럭·자원 분포 비교. Branch53 미발생은 해당 보정 경로 미실증. 기존 시험기는 실제 ACX presentation position 단조성 직접 측정하지 않으므로 해당 검증 HOLD. 조작/라우팅은 사용자 확인, 실제 부하 통제 없음. 후보 실제 Windows 실행 미검증, 제품 병합 없음. 기존 실험 원본/산출물 보존, 새로운 원자료 ZIP 및 해시 인덱스 등록 예정(실행 후). [실행](Run_R1_Load_180s_x3.ps1).
