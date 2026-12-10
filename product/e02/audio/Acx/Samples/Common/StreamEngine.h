@@ -5,6 +5,7 @@
 #include "WaveReader.h"
 #include "SimPeakMeter.h"
 #include "keyworddetector.h"
+#include "PcmDelivery.h"
 
 #define HNSTIME_PER_MILLISECOND 10000
 
@@ -238,6 +239,7 @@ protected:
     WDFTIMER            m_NotificationTimer;
     ACX_STREAM_STATE    m_CurrentState;
     ULONG               m_CurrentPacket;
+    ULONGLONG           m_CompletedPackets; // extended generation for scheduling across raw 32-bit wrap
     ULONGLONG           m_Position;
     ACXSTREAM           m_Stream;
     ACXDATAFORMAT       m_StreamFormat;
@@ -292,6 +294,7 @@ public:
     __drv_maxIRQL(PASSIVE_LEVEL)
     PAGED_CODE_SEG
     CRenderStreamEngine(
+        _In_    WDFDEVICE       Device,
         _In_    ACXSTREAM       Stream,
         _In_    ACXDATAFORMAT   StreamFormat,
         _In_    BOOL            Offload,
@@ -302,44 +305,45 @@ public:
     PAGED_CODE_SEG
     ~CRenderStreamEngine();
 
-    virtual
     __drv_maxIRQL(PASSIVE_LEVEL)
     PAGED_CODE_SEG
-    NTSTATUS
-    PrepareHardware();
-
-    virtual
-    __drv_maxIRQL(PASSIVE_LEVEL)
-    PAGED_CODE_SEG
-    NTSTATUS
-    ReleaseHardware();
-
-    virtual
-    __drv_maxIRQL(PASSIVE_LEVEL)
-    PAGED_CODE_SEG
-    NTSTATUS
-    AssignDrmContentId(
-        _In_ ULONG          DrmContentId,
-        _In_ PACXDRMRIGHTS  DrmRights
-        );
+    NTSTATUS AllocateRtPackets(ULONG PacketCount, ULONG PacketSize, PACX_RTPACKET* Packets) override;
 
     __drv_maxIRQL(PASSIVE_LEVEL)
     PAGED_CODE_SEG
-    NTSTATUS
-    SetRenderPacket(
-        _In_    ULONG           Packet,
-        _In_    ULONG           Flags,
-        _In_    ULONG           EosPacketLength
-        );
+    VOID FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount) override;
+
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    PAGED_CODE_SEG
+    NTSTATUS PrepareHardware() override;
+
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    PAGED_CODE_SEG
+    NTSTATUS ReleaseHardware() override;
+
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    PAGED_CODE_SEG
+    NTSTATUS Run() override;
+
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    PAGED_CODE_SEG
+    NTSTATUS Pause() override;
+
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    PAGED_CODE_SEG
+    NTSTATUS AssignDrmContentId(ULONG DrmContentId, PACXDRMRIGHTS DrmRights) override;
+
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    PAGED_CODE_SEG
+    NTSTATUS SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength);
+
+    void DetachDelivery();
 
 protected:
-    CSaveData m_SaveData;
+    PcmSource m_PcmSource;
 
-    virtual
     __drv_maxIRQL(DISPATCH_LEVEL)
-    VOID
-    ProcessPacket();
-
+    VOID ProcessPacket() override;
 };
 
 class CCaptureStreamEngine : public CStreamEngine

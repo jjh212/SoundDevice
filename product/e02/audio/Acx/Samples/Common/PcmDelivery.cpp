@@ -1,0 +1,687 @@
+// DSDPCM Sound Device: bounded inverted-call PCM delivery.
+// The normal path never waits for a consumer or allocates PCM storage.
+#include "private.h"
+#include "public.h"
+#include "PcmDelivery.h"
+
+using namespace sdpcm;
+namespace sdpcm_impl {
+constexpr ULONG PayloadCap = 16 * 1024;
+constexpr ULONG CreditCap = 8;
+constexpr ULONG OutputBytes = sizeof(Record) + PayloadCap;
+constexpr ULONG AcxEos = 0x200;
+constexpr ULONG PoolTag = 'cPdS';
+
+struct DeviceEntry {
+    LIST_ENTRY link;
+    WDFDEVICE device;
+    ULONG running;
+    BOOLEAN online;
+};
+struct RequestContext { PVOID mapped; };
+WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(RequestContext, GetPcmRequest);
+struct ControlContext {
+    WDFDEVICE device;
+    WDFQUEUE pending;
+    WDFWORKITEM drain;
+    WDFFILEOBJECT file;
+    ULONG ownerPid;
+    Caps caps;
+    Status status;
+    PcmSource* source;       // identity only, never dereferenced by control callbacks
+    PcmSource* copyingSource;
+    ULONG registrations;
+    ULONG inFlight;
+    ULONG terminalState;
+    BOOLEAN retiring;
+    BOOLEAN unknownGap;
+    BOOLEAN drainInProgress;
+    KEVENT terminalEvent;
+    KEVENT copyIdle;
+};
+WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(ControlContext, GetPcmControl);
+
+KSPIN_LOCK gLock;
+KMUTEX gLifecycle;
+LIST_ENTRY gDevices;
+ULONG gDeviceCount;
+uint64_t gSessionId;
+ControlContext* gControl;
+
+class Lock {
+    KIRQL old_;
+public:
+    Lock() { KeAcquireSpinLock(&gLock, &old_); }
+    ~Lock() { KeReleaseSpinLock(&gLock, old_); }
+    Lock(const Lock&) = delete;
+    Lock& operator=(const Lock&) = delete;
+};
+class Lifecycle {
+public:
+    Lifecycle() { KeWaitForSingleObject(&gLifecycle, Executive, KernelMode, FALSE, nullptr); }
+    ~Lifecycle() { KeReleaseMutex(&gLifecycle, FALSE); }
+};
+DeviceEntry* FindDevice(WDFDEVICE device) {
+    for (auto p = gDevices.Flink; p != &gDevices; p = p->Flink) {
+        auto entry = CONTAINING_RECORD(p, DeviceEntry, link);
+        if (entry->device == device) return entry;
+    }
+    return nullptr;
+}
+DeviceEntry* SoleDevice() {
+    return gDeviceCount == 1 ? CONTAINING_RECORD(gDevices.Flink, DeviceEntry, link) : nullptr;
+}
+bool Active(const ControlContext* c) {
+    return c && c->file && (c->status.state == StateArmed || c->status.state == StateRunning);
+}
+bool Accepts(const ControlContext* c) {
+    return c->file && !c->retiring && c->status.state <= StateRunning;
+}
+ULONG Queued(ControlContext* c) {
+    ULONG count = 0;
+    WdfIoQueueGetState(c->pending, &count, nullptr);
+    return count;
+}
+void FinishIfDrained(ControlContext* c) {
+    if (c->status.state != StateDraining || c->drainInProgress || c->inFlight || c->registrations || Queued(c))
+        return;
+    auto& s = c->status;
+    if (s.accepted_frames != s.published_frames || s.accepted_records != s.published_records) {
+        s.first_missing_frame = s.published_frames;
+        s.missing_frames = s.accepted_frames - s.published_frames;
+        if (c->terminalState != StateFault) {
+            c->terminalState = StateFault;
+            s.reason = ReasonInternal;
+        }
+    } else if (c->unknownGap) {
+        s.first_missing_frame = Unknown;
+        s.missing_frames = Unknown;
+    } else {
+        s.first_missing_frame = Unknown;
+        s.missing_frames = 0;
+    }
+    s.pending_requests = 0;
+    s.in_flight_requests = 0;
+    s.state = c->terminalState;
+    KeSetEvent(&c->terminalEvent, IO_NO_INCREMENT, FALSE);
+}
+void Terminate(ControlContext* c, State state, Reason reason,
+               uint64_t packet = Unknown, bool unknownGap = false) {
+    if (!c || !c->file || c->status.state >= StateDraining) return;
+    c->status.state = StateDraining;
+    c->status.reason = reason;
+    c->status.terminal_qpc = KeQueryPerformanceCounter(nullptr).QuadPart;
+    c->status.fault_acx_packet = state == StateFault ? packet : Unknown;
+    c->terminalState = state;
+    c->unknownGap = unknownGap ? TRUE : FALSE;
+    c->source = nullptr;
+    WdfWorkItemEnqueue(c->drain);
+    FinishIfDrained(c);
+}
+void CompleteOwned(ControlContext* c, WDFREQUEST request, NTSTATUS status,
+                   ULONG_PTR bytes, bool published, ULONG frames) {
+    // Never complete an IRP under gLock. In-flight ownership persists until completion returns.
+    WdfRequestCompleteWithInformation(request, status, bytes);
+    Lock guard;
+    if (published) {
+        ++c->status.published_records;
+        c->status.published_frames += frames;
+        c->copyingSource = nullptr;
+        KeSetEvent(&c->copyIdle, IO_NO_INCREMENT, FALSE);
+    }
+    --c->inFlight;
+    FinishIfDrained(c);
+}
+EVT_WDF_WORKITEM DrainWork;
+void DrainWork(WDFWORKITEM work) {
+    auto c = GetPcmControl((WDFDEVICE)WdfWorkItemGetParentObject(work));
+    {
+        Lock guard;
+        if (c->status.state != StateDraining || c->drainInProgress) return;
+        c->drainInProgress = TRUE;
+    }
+    // Framework owns queued cancellation, including cancellation races. A
+    // dequeued request is ours and completes outside the lock in CompleteOwned.
+    // The passive worker does not hold gLock or run on the default IOCTL queue.
+    WdfIoQueuePurgeSynchronously(c->pending);
+    WdfIoQueueStart(c->pending);
+    {
+        Lock guard;
+        c->drainInProgress = FALSE;
+        FinishIfDrained(c);
+    }
+}
+
+bool IsOwner(ControlContext* c, WDFREQUEST request, const Input& input, bool caps) {
+    return c->file && c->file == WdfRequestGetFileObject(request) &&
+           WdfRequestGetRequestorMode(request) == UserMode &&
+           c->ownerPid == WdfRequestGetRequestorProcessId(request) &&
+           input.session_id == (caps ? 0 : c->caps.session_id);
+}
+EVT_WDF_DEVICE_FILE_CREATE FileCreate;
+void FileCreate(WDFDEVICE device, WDFREQUEST request, WDFFILEOBJECT file) {
+    auto c = GetPcmControl(device);
+    NTSTATUS result = STATUS_ACCESS_DENIED;
+    // WdfFileObjectGetFileName requires PASSIVE_LEVEL, before acquiring gLock.
+    auto name = WdfFileObjectGetFileName(file);
+    {
+        Lock guard;
+        if (WdfRequestGetRequestorMode(request) == UserMode && name && !name->Length &&
+            !c->retiring && c == gControl && SoleDevice() && !c->file &&
+            gSessionId != Unknown) {
+            c->file = file;
+            c->ownerPid = WdfRequestGetRequestorProcessId(request);
+            c->caps.session_id = ++gSessionId;
+            c->status = {};
+            c->status.version = Version;
+            c->status.struct_bytes = sizeof(Status);
+            c->status.session_id = c->caps.session_id;
+            c->status.state = StateOpen;
+            c->status.first_missing_frame = Unknown;
+            c->status.fault_acx_packet = Unknown;
+            c->source = nullptr;
+            c->copyingSource = nullptr;
+            c->unknownGap = FALSE;
+            KeClearEvent(&c->terminalEvent);
+            result = STATUS_SUCCESS;
+        }
+    }
+    WdfRequestComplete(request, result);
+}
+EVT_WDF_FILE_CLEANUP FileCleanup;
+void FileCleanup(WDFFILEOBJECT file) {
+    auto c = GetPcmControl(WdfFileObjectGetDevice(file));
+    bool owner = false;
+    {
+        Lock guard;
+        owner = c->file == file;
+        if (owner) Terminate(c, StateStopped, ReasonClientStop);
+    }
+    if (!owner) return;
+    // PASSIVE, no gLock/default queue serialization; pending/active ownership drains independently.
+    KeWaitForSingleObject(&c->terminalEvent, Executive, KernelMode, FALSE, nullptr);
+    {
+        Lock guard;
+        if (c->file == file) {
+            c->file = nullptr;
+            c->ownerPid = 0;
+        }
+    }
+}
+
+void PostReceive(ControlContext* c, WDFREQUEST request, const Input& input, size_t outBytes) {
+    NTSTATUS result = STATUS_INVALID_DEVICE_STATE;
+    bool reserved = false;
+    {
+        Lock guard;
+        if (!IsOwner(c, request, input, false)) result = STATUS_ACCESS_DENIED;
+        else if (Accepts(c)) {
+            if (outBytes != OutputBytes) result = STATUS_INVALID_BUFFER_SIZE;
+            else if (Queued(c) + c->inFlight + c->registrations >= CreditCap)
+                result = STATUS_QUOTA_EXCEEDED;
+            else {
+                ++c->registrations;
+                reserved = true;
+            }
+        }
+    }
+    if (!reserved) {
+        WdfRequestComplete(request, result);
+        return;
+    }
+    PMDL mdl = nullptr;
+    PVOID mapped = nullptr;
+    result = WdfRequestRetrieveOutputWdmMdl(request, &mdl);
+    if (NT_SUCCESS(result)) {
+        if (!mdl || mdl->Next || MmGetMdlByteCount(mdl) != OutputBytes)
+            result = STATUS_INVALID_BUFFER_SIZE;
+        else {
+            mapped = MmGetSystemAddressForMdlSafe(mdl, NormalPagePriority | MdlMappingNoExecute);
+            if (!mapped) result = STATUS_INSUFFICIENT_RESOURCES;
+        }
+    }
+    bool forwarded = false;
+    {
+        Lock guard;
+        if (!Accepts(c) || !IsOwner(c, request, input, false)) result = STATUS_CANCELLED;
+        else if (NT_SUCCESS(result)) {
+            GetPcmRequest(request)->mapped = mapped;
+            result = WdfRequestForwardToIoQueue(request, c->pending);
+            forwarded = NT_SUCCESS(result);
+            if (!forwarded && result != STATUS_CANCELLED)
+                Terminate(c, StateFault, ReasonBufferOrMapping);
+        } else {
+            Terminate(c, StateFault, ReasonBufferOrMapping);
+        }
+        --c->registrations;
+        if (!forwarded) ++c->inFlight;
+        FinishIfDrained(c);
+    }
+    if (!forwarded) CompleteOwned(c, request, result, 0, false, 0);
+}
+EVT_WDF_IO_QUEUE_IO_DEVICE_CONTROL Ioctl;
+void Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes, ULONG code) {
+    auto c = GetPcmControl(WdfIoQueueGetDevice(queue));
+    Input input{};
+    PVOID buffer = nullptr;
+    NTSTATUS result = STATUS_INVALID_PARAMETER;
+    if (inBytes == sizeof(Input) &&
+        NT_SUCCESS(WdfRequestRetrieveInputBuffer(request, sizeof(Input), &buffer, nullptr))) {
+        RtlCopyMemory(&input, buffer, sizeof(input));
+        if (input.version == Version && input.struct_bytes == sizeof(Input))
+            result = STATUS_SUCCESS;
+    }
+    if (!NT_SUCCESS(result)) {
+        WdfRequestComplete(request, result);
+        return;
+    }
+    if (code == Receive) {
+        PostReceive(c, request, input, outBytes);
+        return;
+    }
+    ULONG_PTR bytes = 0;
+    bool wait = false;
+    Caps caps{};
+    Status snapshot{};
+    {
+        Lock guard;
+        if (!IsOwner(c, request, input, code == GetCaps)) result = STATUS_ACCESS_DENIED;
+        else switch (code) {
+        case GetCaps:
+            if (outBytes < sizeof(Caps)) result = STATUS_BUFFER_TOO_SMALL;
+            else { caps = c->caps; bytes = sizeof(Caps); }
+            break;
+        case GetStatus:
+            if (outBytes < sizeof(Status)) result = STATUS_BUFFER_TOO_SMALL;
+            else {
+                snapshot = c->status;
+                snapshot.pending_requests = Queued(c);
+                snapshot.in_flight_requests = c->inFlight;
+                bytes = sizeof(Status);
+            }
+            break;
+        case Arm: {
+            auto entry = SoleDevice();
+            if (c->retiring || c != gControl || !entry || !entry->online ||
+                entry->running || c->status.state != StateOpen ||
+                Queued(c) < c->caps.min_arm_credits)
+                result = STATUS_INVALID_DEVICE_STATE;
+            else c->status.state = StateArmed;
+            break;
+        }
+        case Stop:
+            Terminate(c, StateStopped, ReasonClientStop);
+            wait = true;
+            break;
+        default:
+            result = STATUS_INVALID_DEVICE_REQUEST;
+            break;
+        }
+    }
+    if (wait && NT_SUCCESS(result)) {
+        KeWaitForSingleObject(&c->terminalEvent, Executive, KernelMode, FALSE, nullptr);
+    }
+    if (bytes && NT_SUCCESS(result)) {
+        result = WdfRequestRetrieveOutputBuffer(request, bytes, &buffer, nullptr);
+        if (NT_SUCCESS(result))
+            RtlCopyMemory(buffer, code == GetCaps ? static_cast<PVOID>(&caps) : static_cast<PVOID>(&snapshot), bytes);
+        else bytes = 0;
+    }
+    WdfRequestCompleteWithInformation(request, result, NT_SUCCESS(result) ? bytes : 0);
+}
+
+NTSTATUS CreateControl(WDFDRIVER driver, ControlContext** output) {
+    DECLARE_CONST_UNICODE_STRING(sddl, L"D:P(A;;GA;;;SY)(A;;GA;;;BA)");
+    DECLARE_CONST_UNICODE_STRING(name, L"\\Device\\DSDPCM-SoundDevice-PCM-v1");
+    DECLARE_CONST_UNICODE_STRING(link, L"\\DosDevices\\Global\\DSDPCM-SoundDevice-PCM-v1");
+    auto init = WdfControlDeviceInitAllocate(driver, &sddl);
+    if (!init) return STATUS_INSUFFICIENT_RESOURCES;
+    NTSTATUS s = WdfDeviceInitAssignName(init, &name);
+    if (!NT_SUCCESS(s)) { WdfDeviceInitFree(init); return s; }
+    WdfDeviceInitSetDeviceType(init, 0x8000);
+    WdfDeviceInitSetCharacteristics(init, FILE_DEVICE_SECURE_OPEN, TRUE);
+    WdfDeviceInitSetExclusive(init, TRUE);
+    WDF_FILEOBJECT_CONFIG fileConfig;
+    WDF_FILEOBJECT_CONFIG_INIT(&fileConfig, FileCreate, WDF_NO_EVENT_CALLBACK, FileCleanup);
+    WDF_OBJECT_ATTRIBUTES attr;
+    WDF_OBJECT_ATTRIBUTES_INIT(&attr);
+    attr.ExecutionLevel = WdfExecutionLevelPassive;
+    attr.SynchronizationScope = WdfSynchronizationScopeNone;
+    WdfDeviceInitSetFileObjectConfig(init, &fileConfig, &attr);
+    WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attr, RequestContext);
+    WdfDeviceInitSetRequestAttributes(init, &attr);
+    WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attr, ControlContext);
+    attr.SynchronizationScope = WdfSynchronizationScopeNone;
+    WDFDEVICE device = nullptr;
+    s = WdfDeviceCreate(&init, &attr, &device);
+    if (!NT_SUCCESS(s)) { if (init) WdfDeviceInitFree(init); return s; }
+    auto c = GetPcmControl(device);
+    c->device = device;
+    c->caps = {};
+    c->caps.version = Version;
+    c->caps.struct_bytes = sizeof(Caps);
+    LARGE_INTEGER freq;
+    KeQueryPerformanceCounter(&freq);
+    c->caps.qpc_frequency = freq.QuadPart;
+    c->caps.max_payload_bytes = PayloadCap;
+    c->caps.max_pending_requests = CreditCap;
+    c->caps.max_retained_output_bytes = uint64_t(OutputBytes) * CreditCap;
+    c->caps.min_arm_credits = 2;
+    KeInitializeEvent(&c->terminalEvent, NotificationEvent, TRUE);
+    KeInitializeEvent(&c->copyIdle, NotificationEvent, TRUE);
+
+    WDF_IO_QUEUE_CONFIG q;
+    WDF_IO_QUEUE_CONFIG_INIT(&q, WdfIoQueueDispatchManual);
+    q.PowerManaged = WdfFalse;
+    WDF_OBJECT_ATTRIBUTES_INIT(&attr);
+    attr.ExecutionLevel = WdfExecutionLevelDispatch;
+    attr.SynchronizationScope = WdfSynchronizationScopeNone;
+    s = WdfIoQueueCreate(device, &q, &attr, &c->pending);
+    if (!NT_SUCCESS(s)) { WdfObjectDelete(device); return s; }
+    WDF_WORKITEM_CONFIG work;
+    WDF_WORKITEM_CONFIG_INIT(&work, DrainWork);
+    work.AutomaticSerialization = FALSE;
+    WDF_OBJECT_ATTRIBUTES_INIT(&attr);
+    attr.ParentObject = device;
+    s = WdfWorkItemCreate(&work, &attr, &c->drain);
+    if (!NT_SUCCESS(s)) { WdfObjectDelete(device); return s; }
+    WDF_IO_QUEUE_CONFIG_INIT_DEFAULT_QUEUE(&q, WdfIoQueueDispatchParallel);
+    q.PowerManaged = WdfFalse;
+    q.EvtIoDeviceControl = Ioctl;
+    WDF_OBJECT_ATTRIBUTES_INIT(&attr);
+    attr.ExecutionLevel = WdfExecutionLevelPassive;
+    attr.SynchronizationScope = WdfSynchronizationScopeNone;
+    s = WdfIoQueueCreate(device, &q, &attr, WDF_NO_HANDLE);
+    if (!NT_SUCCESS(s)) { WdfObjectDelete(device); return s; }
+    s = WdfDeviceCreateSymbolicLink(device, &link);
+    if (!NT_SUCCESS(s)) { WdfObjectDelete(device); return s; }
+    *output = c;
+    return STATUS_SUCCESS;
+}
+
+bool SourceValid(const PcmSource* s) {
+    return s->formatValid && s->packetCount == 2 && s->packetBytes &&
+           s->packetBytes <= PayloadCap && s->firstOffset <= s->allocationBytes &&
+           s->packetBytes <= s->allocationBytes - s->firstOffset &&
+           s->format.blockAlign && s->packetBytes % s->format.blockAlign == 0;
+}
+void SourceFault(PcmSource* s, Reason reason, ULONG packet, bool unknownGap = true) {
+    s->submissionFault = TRUE;
+    auto c = gControl;
+    if (Active(c) && c->source == s) Terminate(c, StateFault, reason, packet, unknownGap);
+}
+} // namespace sdpcm_impl
+using namespace sdpcm_impl;
+
+#if defined(SDPCM_SYNTHETIC_TRACE)
+void SdPcmTraceP1(const sdpcm::Record&, const void*);
+#endif
+
+void PcmInitialize() {
+    KeInitializeSpinLock(&gLock);
+    KeInitializeMutex(&gLifecycle, 0);
+    InitializeListHead(&gDevices);
+}
+NTSTATUS PcmAttachDevice(WDFDEVICE device) {
+    PAGED_CODE();
+    Lifecycle lifecycle;
+    auto entry = static_cast<DeviceEntry*>(ExAllocatePool2(POOL_FLAG_NON_PAGED, sizeof(DeviceEntry), PoolTag));
+    if (!entry) return STATUS_INSUFFICIENT_RESOURCES;
+    entry->device = device;
+    ControlContext* created = nullptr;
+    bool needControl;
+    { Lock guard; needControl = gControl == nullptr; }
+    if (needControl) {
+        NTSTATUS s = CreateControl(WdfDeviceGetDriver(device), &created);
+        if (!NT_SUCCESS(s)) { ExFreePoolWithTag(entry, PoolTag); return s; }
+    }
+    {
+        Lock guard;
+        InsertTailList(&gDevices, &entry->link);
+        ++gDeviceCount;
+        if (created) gControl = created;
+        if (gDeviceCount != 1) Terminate(gControl, StateFault, ReasonMultipleSources);
+    }
+    if (created) WdfControlFinishInitializing(created->device);
+    return STATUS_SUCCESS;
+}
+void PcmDevicePower(WDFDEVICE device, BOOLEAN online) {
+    Lock guard;
+    auto entry = FindDevice(device);
+    if (!entry) return;
+    entry->online = online;
+    if (!online && gDeviceCount == 1 && Active(gControl))
+        Terminate(gControl, StateFault, ReasonDeviceRemovedOrPower);
+}
+void PcmDetachDevice(WDFDEVICE device) {
+    PAGED_CODE();
+    Lifecycle lifecycle;
+    DeviceEntry* entry = nullptr;
+    ControlContext* retiring = nullptr;
+    {
+        Lock guard;
+        entry = FindDevice(device);
+        if (!entry) return;
+        RemoveEntryList(&entry->link);
+        if (--gDeviceCount == 0) {
+            retiring = gControl;
+            gControl = nullptr;
+            if (retiring) {
+                retiring->retiring = TRUE;
+                Terminate(retiring, StateFault, ReasonDeviceRemovedOrPower);
+            }
+        }
+    }
+    ExFreePoolWithTag(entry, PoolTag);
+    if (retiring) {
+        // No wait for user handle closure. Drain driver-owned requests, then delete the CDO.
+        KeWaitForSingleObject(&retiring->terminalEvent, Executive, KernelMode, FALSE, nullptr);
+        WdfWorkItemFlush(retiring->drain);
+        WdfObjectDelete(retiring->device);
+    }
+}
+void PcmConfigureSource(PcmSource* s, ULONG count, ULONG bytes, ULONG allocationBytes, ULONG firstOffset) {
+    Lock guard;
+    s->packetCount = count;
+    s->packetBytes = bytes;
+    s->allocationBytes = allocationBytes;
+    s->firstOffset = firstOffset;
+    if (!count) {
+        s->nextPacket = 0;
+        s->eosSubmitted = FALSE;
+        s->submissionFault = FALSE;
+        RtlZeroMemory(s->slots, sizeof(s->slots));
+    }
+}
+void PcmStartSource(PcmSource* s) {
+    Lock guard;
+    if (s->running) return;
+    s->running = TRUE;
+    auto entry = FindDevice(s->device);
+    if (entry) ++entry->running;
+    auto c = gControl;
+    if (!Active(c)) return;
+    if (!entry || !entry->online || gDeviceCount != 1) {
+        Terminate(c, StateFault, ReasonDeviceRemovedOrPower);
+    } else if (entry->running != 1 || c->source) {
+        Terminate(c, StateFault, ReasonMultipleSources);
+    } else if (s->protectedContent) {
+        Terminate(c, StateFault, ReasonProtection);
+    } else if (!SourceValid(s)) {
+        Terminate(c, StateFault, ReasonFormatUnsupportedOrChanged);
+    } else if (s->submissionFault) {
+        Terminate(c, StateFault, ReasonSubmissionInvalid, Unknown, true);
+    } else c->source = s;
+}
+void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
+    Lock guard;
+    if (s->running) {
+        auto entry = FindDevice(s->device);
+        if (entry && entry->running) --entry->running;
+        s->running = FALSE;
+    }
+    if (Active(gControl) && gControl->source == s)
+        Terminate(gControl, StateStopped, reason);
+    if (reset) {
+        s->nextPacket = 0;
+        s->eosSubmitted = FALSE;
+        s->submissionFault = FALSE;
+        RtlZeroMemory(s->slots, sizeof(s->slots));
+    }
+}
+void PcmSetProtection(PcmSource* s, BOOLEAN blocked) {
+    PAGED_CODE();
+    ControlContext* wait = nullptr;
+    {
+        Lock guard;
+        s->protectedContent = blocked;
+        auto c = gControl;
+        if (blocked && c) {
+            if (c->copyingSource == s) {
+                wait = c;
+                WdfObjectReference(c->device);
+            }
+            if (Active(c) && c->source == s) Terminate(c, StateFault, ReasonProtection);
+        }
+    }
+    // No new user-page writes after the gate closes. Previously authorized committed
+    // success completion must return before the protection callback returns.
+    if (wait) {
+        KeWaitForSingleObject(&wait->copyIdle, Executive, KernelMode, FALSE, nullptr);
+        WdfObjectDereference(wait->device);
+    }
+}
+NTSTATUS PcmSubmit(PcmSource* s, ULONG packet, ULONG flags, ULONG eosBytes) {
+    Lock guard;
+    if (!s->packetCount || s->packetCount > 2) return STATUS_INVALID_DEVICE_STATE;
+    if (s->eosSubmitted) return STATUS_INVALID_DEVICE_STATE;
+    ULONG delta = packet - s->nextPacket; // unsigned 32-bit generation arithmetic
+    // Pre-roll packet zero is allowed before RUN; during RUN the next event packet
+    // must be the next free slot, not the packet already being rendered.
+    if (delta >= 0x80000000u || (s->running && delta == 0)) {
+        SourceFault(s, ReasonSubmissionInvalid, packet);
+        return STATUS_DATA_LATE_ERROR;
+    }
+    if (delta > 1 || (!s->running && delta >= s->packetCount)) {
+        SourceFault(s, ReasonSubmissionInvalid, packet);
+        return STATUS_DATA_OVERRUN;
+    }
+    auto& slot = s->slots[packet % s->packetCount];
+    if (slot.valid) {
+        SourceFault(s, ReasonSubmissionInvalid, packet);
+        return STATUS_DATA_OVERRUN;
+    }
+    if (flags != 0 && flags != AcxEos) {
+        SourceFault(s, ReasonSubmissionInvalid, packet);
+        return STATUS_INVALID_PARAMETER;
+    }
+    ULONG bytes = flags == AcxEos ? eosBytes : s->packetBytes;
+    if (bytes > s->packetBytes || !s->format.blockAlign || bytes % s->format.blockAlign) {
+        SourceFault(s, flags == AcxEos ? ReasonEosInvalid : ReasonSubmissionInvalid, packet);
+        return STATUS_INVALID_PARAMETER;
+    }
+    slot.packet = packet;
+    slot.bytes = bytes;
+    slot.flags = flags;
+    slot.valid = TRUE;
+    if (flags == AcxEos) s->eosSubmitted = TRUE;
+    return STATUS_SUCCESS;
+}
+
+void PcmPublish(PcmSource* s, ULONG packet, PVOID const* buffers) {
+    WDFREQUEST request = nullptr;
+    ControlContext* c = nullptr;
+    ULONG frames = 0;
+    ULONG_PTR written = 0;
+    NTSTATUS result = STATUS_CANCELLED;
+    bool published = false;
+    {
+        Lock guard;
+        if (!s->packetCount || s->packetCount > 2) return;
+        ULONG index = packet % s->packetCount;
+        auto& slot = s->slots[index];
+        bool valid = s->nextPacket == packet && slot.valid && slot.packet == packet;
+        s->nextPacket = packet + 1; // wraps at the raw ACX generation boundary
+        PcmSubmission submission = slot;
+        if (slot.valid && slot.packet == packet) slot.valid = FALSE;
+        c = gControl;
+        if (!Active(c) || c->source != s) return;
+        if (s->protectedContent) {
+            Terminate(c, StateFault, ReasonProtection);
+            return;
+        }
+        if (!valid || s->submissionFault) {
+            SourceFault(s, ReasonSubmissionInvalid, packet);
+            return;
+        }
+        if (!SourceValid(s)) {
+            Terminate(c, StateFault, ReasonFormatUnsupportedOrChanged, packet);
+            return;
+        }
+        ULONG offset = index == 0 ? s->firstOffset : 0;
+        if (!buffers[index] || offset > s->allocationBytes ||
+            submission.bytes > s->allocationBytes - offset ||
+            submission.bytes > s->packetBytes || submission.bytes % s->format.blockAlign ||
+            (!submission.bytes && submission.flags != AcxEos)) {
+            Terminate(c, StateFault, ReasonBufferOrMapping, packet, true);
+            return;
+        }
+        auto payload = static_cast<const UCHAR*>(buffers[index]) + offset;
+        frames = submission.bytes / s->format.blockAlign;
+        if (c->status.accepted_records == Unknown ||
+            c->status.accepted_frames > Unknown - frames || c->copyingSource) {
+            Terminate(c, StateFault, ReasonInternal, packet, true);
+            return;
+        }
+        Record h{};
+        h.version = Version;
+        h.header_bytes = sizeof(Record);
+        h.session_id = c->caps.session_id;
+        h.record_seq = c->status.accepted_records++;
+        h.first_frame = c->status.accepted_frames;
+        c->status.accepted_frames += frames;
+        h.p1_qpc = KeQueryPerformanceCounter(nullptr).QuadPart;
+        h.qpc_frequency = c->caps.qpc_frequency;
+        h.acx_packet = packet;
+        h.flags = submission.flags == AcxEos ? Eos : 0;
+        h.frame_count = frames;
+        h.payload_bytes = submission.bytes;
+        h.sample_rate_hz = s->format.sampleRate;
+        h.channels = s->format.channels;
+        h.container_bits = s->format.containerBits;
+        h.valid_bits = s->format.validBits;
+        h.block_align = s->format.blockAlign;
+        h.encoding = s->format.encoding;
+        h.channel_mask = s->format.channelMask;
+        h.avg_bytes_per_sec = s->format.avgBytesPerSec;
+        c->status.state = StateRunning;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+        SdPcmTraceP1(h, payload); // test-build only; actual validated P1, before user-buffer copy
+#endif
+        NTSTATUS pop = WdfIoQueueRetrieveNextRequest(c->pending, &request);
+        if (!NT_SUCCESS(pop)) {
+            Terminate(c, StateFault, pop == STATUS_NO_MORE_ENTRIES ? ReasonNoCredit : ReasonInternal, packet);
+            return;
+        }
+        ++c->inFlight;
+        auto mapped = static_cast<UCHAR*>(GetPcmRequest(request)->mapped);
+        if (WdfRequestIsCanceled(request)) {
+            Terminate(c, StateFault, ReasonClientCancel, packet);
+        } else if (!mapped) {
+            result = STATUS_INSUFFICIENT_RESOURCES;
+            Terminate(c, StateFault, ReasonBufferOrMapping, packet);
+        } else {
+            // The authorization decision and all user-page writes share the same
+            // gate. No unapproved PCM is written even before completion.
+            c->copyingSource = s;
+            KeClearEvent(&c->copyIdle);
+            RtlCopyMemory(mapped, &h, sizeof(h));
+            if (h.payload_bytes) RtlCopyMemory(mapped + sizeof(h), payload, h.payload_bytes);
+            written = sizeof(h) + h.payload_bytes;
+            published = true;
+            result = STATUS_SUCCESS;
+            if (h.flags & Eos) Terminate(c, StateEnded, ReasonEos);
+        }
+    }
+    if (request) CompleteOwned(c, request, result, written, published, frames);
+}

@@ -46,6 +46,7 @@ CStreamEngine::CStreamEngine(
     m_NotificationTimer(NULL),
     m_CurrentState(AcxStreamStateStop),
     m_CurrentPacket(0),
+    m_CompletedPackets(0),
     m_Position(0),
     m_Stream(Stream),
     m_StreamFormat(StreamFormat),
@@ -303,6 +304,7 @@ CStreamEngine::ReleaseHardware()
     m_Position = 0;
     m_GlitchAdjust = 0;
     m_CurrentPacket = 0;
+    m_CompletedPackets = 0;
 
     m_CurrentState = AcxStreamStateStop;
 
@@ -568,6 +570,7 @@ CStreamEngine::StreamPassCallback()
 
     // We've completed a packet! Increment our currently active packet
     completedPacket = (ULONG)InterlockedIncrement((LONG*)&m_CurrentPacket) - 1;
+    ++m_CompletedPackets;
     // Save the time at which we moved to the next packet
     qpcCompleted = (ULONGLONG)KeQueryPerformanceCounter(NULL).QuadPart;
 
@@ -599,7 +602,7 @@ CStreamEngine::ScheduleNextPass()
     bytesPerSecond = GetBytesPerSecond();
 
     // Calculate the absolute position of the beginning of the next packet from the beginning of the stream
-    nextPacket = m_CurrentPacket + 1;
+    nextPacket = m_CompletedPackets + 1;
     nextPacketStartPosition = nextPacket * m_PacketSize;
 
     // Adjust next packet position to account for the last time we resumed from Pause
@@ -685,15 +688,44 @@ CStreamEngine::GetCurrentPacket(
 _Use_decl_annotations_
 PAGED_CODE_SEG
 CRenderStreamEngine::CRenderStreamEngine(
-    _In_    ACXSTREAM       Stream,
-    _In_    ACXDATAFORMAT   StreamFormat,
-    _In_    BOOL            Offload,
-    _In_    CSimPeakMeter * CircuitPeakmeter
-
+    WDFDEVICE Device,
+    ACXSTREAM Stream,
+    ACXDATAFORMAT StreamFormat,
+    BOOL Offload,
+    CSimPeakMeter* CircuitPeakmeter
 )
-    : CStreamEngine(Stream, StreamFormat, Offload, CircuitPeakmeter)
+    : CStreamEngine(Stream, StreamFormat, Offload, CircuitPeakmeter), m_PcmSource{}
 {
     PAGED_CODE();
+    m_PcmSource.device = Device;
+    // Use the negotiated ACX format, not a nominal fixed sample rate.
+    auto wf = (PWAVEFORMATEXTENSIBLE)AcxDataFormatGetWaveFormatExtensible(StreamFormat);
+    if (!wf) return;
+    const auto& f = wf->Format;
+    auto& p = m_PcmSource.format;
+    p.sampleRate = f.nSamplesPerSec;
+    p.channels = f.nChannels;
+    p.containerBits = f.wBitsPerSample;
+    p.validBits = f.wBitsPerSample;
+    p.blockAlign = f.nBlockAlign;
+    p.avgBytesPerSec = f.nAvgBytesPerSec;
+    if (f.wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
+        if (f.cbSize < 22) return;
+        p.validBits = wf->Samples.wValidBitsPerSample;
+        p.channelMask = wf->dwChannelMask;
+        if (IsEqualGUID(wf->SubFormat, KSDATAFORMAT_SUBTYPE_PCM)) p.encoding = 1;
+        else if (IsEqualGUID(wf->SubFormat, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT)) p.encoding = 3;
+        else return;
+    } else if (f.wFormatTag == WAVE_FORMAT_PCM) p.encoding = 1;
+    else if (f.wFormatTag == WAVE_FORMAT_IEEE_FLOAT) p.encoding = 3;
+    else return;
+    m_PcmSource.formatValid =
+        p.sampleRate && p.channels && p.containerBits && !(p.containerBits % 8) &&
+        p.validBits && p.validBits <= p.containerBits &&
+        (ULONG)p.channels * p.containerBits / 8 == p.blockAlign &&
+        (ULONGLONG)p.sampleRate * p.blockAlign == p.avgBytesPerSec &&
+        (p.encoding != 3 || (p.validBits == p.containerBits &&
+                            (p.containerBits == 32 || p.containerBits == 64)));
 }
 
 _Use_decl_annotations_
@@ -701,174 +733,128 @@ PAGED_CODE_SEG
 CRenderStreamEngine::~CRenderStreamEngine()
 {
     PAGED_CODE();
+    DetachDelivery();
+}
+
+void CRenderStreamEngine::DetachDelivery()
+{
+    PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, FALSE);
 }
 
 _Use_decl_annotations_
 PAGED_CODE_SEG
-NTSTATUS
-CRenderStreamEngine::PrepareHardware()
+NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketSize, PACX_RTPACKET* Packets)
 {
-    NTSTATUS status = STATUS_SUCCESS;
-
     PAGED_CODE();
-
-    status = CStreamEngine::PrepareHardware();
-    if (!NT_SUCCESS(status))
-    {
-        goto exit;
+    if (!PacketCount || !PacketSize) return STATUS_INVALID_PARAMETER;
+    NTSTATUS status = CStreamEngine::AllocateRtPackets(PacketCount, PacketSize, Packets);
+    if (NT_SUCCESS(status)) {
+        PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, TRUE);
+        // Reconcile the actual allocated ACX MDLs and their offsets before
+        // making any slot eligible for P1. An invalid bound disables supply,
+        // not the original ACX render path.
+        ULONG allocation = MAXULONG;
+        for (ULONG i = 0; i < m_PacketsCount; ++i) {
+            const auto& rt = (*Packets)[i];
+            PMDL mdl = rt.RtPacketBuffer.u.MdlType.Mdl;
+            ULONG offset = i == 0 ? m_FirstPacketOffset : 0;
+            if (!mdl || MmGetMdlVirtualAddress(mdl) != m_Packets[i] ||
+                rt.RtPacketOffset != offset || rt.RtPacketSize != m_PacketSize ||
+                offset > MmGetMdlByteCount(mdl) ||
+                m_PacketSize > MmGetMdlByteCount(mdl) - offset) {
+                allocation = 0;
+                break;
+            }
+            allocation = min(allocation, MmGetMdlByteCount(mdl));
+        }
+        PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
+                           allocation, m_FirstPacketOffset);
     }
-
-    status = m_SaveData.SetDataFormat((PKSDATAFORMAT)AcxDataFormatGetKsDataFormat(m_StreamFormat));
-    if (!NT_SUCCESS(status))
-    {
-        status = STATUS_SUCCESS;
-        goto exit;
-    }
-
-    status = m_SaveData.Initialize(m_Offload);
-    if (!NT_SUCCESS(status))
-    {
-        status = STATUS_SUCCESS;
-        goto exit;
-    }
-
-    status = m_SaveData.SetMaxWriteSize(m_PacketSize * m_PacketsCount * 16);
-    if (!NT_SUCCESS(status))
-    {
-        status = STATUS_SUCCESS;
-        goto exit;
-    }
-
-exit:
     return status;
 }
 
 _Use_decl_annotations_
 PAGED_CODE_SEG
-NTSTATUS
-CRenderStreamEngine::ReleaseHardware()
+VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount)
 {
     PAGED_CODE();
-
-    m_SaveData.WaitAllWorkItems();
-    m_SaveData.Cleanup();
-
-    return CStreamEngine::ReleaseHardware();
+    PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, TRUE);
+    PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
+    CStreamEngine::FreeRtPackets(Packets, PacketCount);
 }
 
 _Use_decl_annotations_
 PAGED_CODE_SEG
-NTSTATUS
-CRenderStreamEngine::AssignDrmContentId(
-    ULONG          DrmContentId,
-    PACXDRMRIGHTS  DrmRights
-    )
+NTSTATUS CRenderStreamEngine::PrepareHardware()
 {
     PAGED_CODE();
+    // No normal product PCM recording/file initialization.
+    return CStreamEngine::PrepareHardware();
+}
 
+_Use_decl_annotations_
+PAGED_CODE_SEG
+NTSTATUS CRenderStreamEngine::Run()
+{
+    PAGED_CODE();
+    if (m_CurrentState != AcxStreamStatePause) return CStreamEngine::Run();
+    // Register before the base timer can enter ProcessPacket.
+    PcmStartSource(&m_PcmSource);
+    NTSTATUS status = CStreamEngine::Run();
+    if (!NT_SUCCESS(status))
+        PcmStopSource(&m_PcmSource, sdpcm::ReasonSourcePauseOrStop, FALSE);
+    return status;
+}
+
+_Use_decl_annotations_
+PAGED_CODE_SEG
+NTSTATUS CRenderStreamEngine::Pause()
+{
+    PAGED_CODE();
+    NTSTATUS status = CStreamEngine::Pause(); // synchronously stops the existing timer
+    if (NT_SUCCESS(status))
+        PcmStopSource(&m_PcmSource, sdpcm::ReasonSourcePauseOrStop, FALSE);
+    return status;
+}
+
+_Use_decl_annotations_
+PAGED_CODE_SEG
+NTSTATUS CRenderStreamEngine::ReleaseHardware()
+{
+    PAGED_CODE();
+    NTSTATUS status = CStreamEngine::ReleaseHardware();
+    PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, TRUE);
+    return status;
+}
+
+_Use_decl_annotations_
+PAGED_CODE_SEG
+NTSTATUS CRenderStreamEngine::AssignDrmContentId(ULONG DrmContentId, PACXDRMRIGHTS DrmRights)
+{
+    PAGED_CODE();
     UNREFERENCED_PARAMETER(DrmContentId);
-
-    //
-    // At this point the driver should enforce the new DrmRights.
-    // The sample driver handles DrmRights per stream basis, and 
-    // stops writing the stream to disk, if CopyProtect = TRUE.
-    //
-    // HDMI render: if DigitalOutputDisable or CopyProtect is true, enable HDCP.
-    // Loopback: if CopyProtect is true, disable loopback stream.
-    //
-    
-    //
-    // Sample writes each stream seperately to disk. If the rights for this
-    // stream indicates that the stream is CopyProtected, stop writing to disk.
-    //
-    m_SaveData.Disable(DrmRights->CopyProtect);
-
-    //
-    // From MSDN:
-    //
-    // This sample doesn't forward protected content, but if your driver uses 
-    // lower layer drivers or a different stack to properly work, please see the 
-    // following info from MSDN:
-    //
-    // "Before allowing protected content to flow through a data path, the system
-    // verifies that the data path is secure. To do so, the system authenticates
-    // each module in the data path beginning at the upstream end of the data path
-    // and moving downstream. As each module is authenticated, that module gives
-    // the system information about the next module in the data path so that it
-    // can also be authenticated. To be successfully authenticated, a module's 
-    // binary file must be signed as DRM-compliant.
-    //
-    // Two adjacent modules in the data path can communicate with each other in 
-    // one of several ways. If the upstream module calls the downstream module 
-    // through IoCallDriver, the downstream module is part of a WDM driver. In 
-    // this case, the upstream module calls the AcxDrmForwardContentToDeviceObject
-    // function to provide the system with the device object representing the 
-    // downstream module. (If the two modules communicate through the downstream
-    // module's content handlers, the upstream module calls AcxDrmAddContentHandlers
-    // instead.)
-    //
-    // For more information, see MSDN's DRM Functions and Interfaces.
-    //
-
-    return STATUS_SUCCESS;
+    // Honor both copy and digital-output restrictions; malformed rights fail closed.
+    bool valid = DrmRights && !DrmRights->Reserved &&
+        (DrmRights->CopyProtect == 0 || DrmRights->CopyProtect == 1) &&
+        (DrmRights->DigitalOutputDisable == 0 || DrmRights->DigitalOutputDisable == 1);
+    PcmSetProtection(&m_PcmSource, !valid || DrmRights->CopyProtect || DrmRights->DigitalOutputDisable);
+    return valid ? STATUS_SUCCESS : STATUS_INVALID_PARAMETER;
 }
 
 _Use_decl_annotations_
 PAGED_CODE_SEG
-NTSTATUS
-CRenderStreamEngine::SetRenderPacket(
-    _In_    ULONG           Packet,
-    _In_    ULONG           Flags,
-    _In_    ULONG           EosPacketLength
-)
+NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength)
 {
-    NTSTATUS status = STATUS_SUCCESS;
-    ULONG currentPacket;
-
-    UNREFERENCED_PARAMETER(Flags);
-    UNREFERENCED_PARAMETER(EosPacketLength);
-
     PAGED_CODE();
-
-    currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);
-
-    if (Packet <= currentPacket)
-    {
-        //ASSERT(FALSE);
-        status = STATUS_DATA_LATE_ERROR;
-    }
-    else if (Packet > currentPacket + 1)
-    {
-        //ASSERT(FALSE);
-        status = STATUS_DATA_OVERRUN;
-    }
-
-    return status;
+    return PcmSubmit(&m_PcmSource, Packet, Flags, EosPacketLength);
 }
 
 _Use_decl_annotations_
-VOID
-CRenderStreamEngine::ProcessPacket()
+VOID CRenderStreamEngine::ProcessPacket()
 {
-    ULONG currentPacket;
-    ULONG packetIndex;
-    PBYTE packetBuffer;
-
-    currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);
-
-    packetIndex = currentPacket % m_PacketsCount;
-    packetBuffer = (PBYTE)m_Packets[packetIndex];
-    // Packet 0 starts at an offset if the size isn't a multiple of page_size
-    if (packetIndex == 0)
-    {
-        packetBuffer += m_FirstPacketOffset;
-    }
-
-    m_SaveData.SdLabTrace(packetBuffer, m_PacketSize, SdLabNext(),
-                         KeQueryPerformanceCounter(NULL).QuadPart, m_PacketSize, 0, 0);
-    m_SaveData.WriteData(packetBuffer, m_PacketSize);
+    const ULONG currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);
+    PcmPublish(&m_PcmSource, currentPacket, m_Packets);
 }
-
 
 _Use_decl_annotations_
 PAGED_CODE_SEG

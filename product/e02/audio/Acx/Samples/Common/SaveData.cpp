@@ -34,6 +34,7 @@ Abstract:
 #include <mmsystem.h>
 #include <ksmedia.h>
 #include "savedata.h"
+#include "PcmContract.h"
 #include <ntstrsafe.h>   // This is for using RtlStringCbPrintf
 
 // Test-only ETW event: sequence, raw QPC, native bytes, chunk offset/bytes, flags, PCM.
@@ -62,6 +63,31 @@ void CSaveData::SdLabTrace(PBYTE data, ULONG count, ULONGLONG seq, LONGLONG qpc,
         count -= n; offset += n; data += n;
     }
 }
+
+#if defined(SDPCM_SYNTHETIC_TRACE)
+// Same R20 provider and chunked ETW mechanism, a distinct event ID for the
+// complete v1 P1 record. No registration or calls in a normal product build.
+void SdPcmTraceP1(const sdpcm::Record& record, const void* pcm)
+{
+    static const EVENT_DESCRIPTOR event = {2,0,0,4,0,0,1};
+    if (!SdLabHandle || !EtwEventEnabled(SdLabHandle, &event)) return;
+    struct Chunk { sdpcm::Record record; ULONG offset; ULONG bytes; };
+    static_assert(sizeof(Chunk) == 104, "P1 trace ABI");
+    const auto data = static_cast<const UCHAR*>(pcm);
+    ULONG offset = 0;
+    do {
+        ULONG count = min(record.payload_bytes - offset, (ULONG)8192);
+        Chunk chunk{record, offset, count};
+        EVENT_DATA_DESCRIPTOR desc[2] = {};
+        desc[0].Ptr = (ULONGLONG)(ULONG_PTR)&chunk;
+        desc[0].Size = sizeof(chunk);
+        desc[1].Ptr = (ULONGLONG)(ULONG_PTR)(data + offset);
+        desc[1].Size = count;
+        (void)EtwWrite(SdLabHandle, &event, nullptr, count ? 2 : 1, desc);
+        offset += count;
+    } while (offset < record.payload_bytes);
+}
+#endif
 
 #define SAVEDATA_POOLTAG  'TDVS'
 #define SAVEDATA_POOLTAG1 '1DVS'

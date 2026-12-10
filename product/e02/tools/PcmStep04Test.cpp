@@ -1,0 +1,425 @@
+// STEP04 synthetic-only field harness. Adapted R20 stimulus, trace session and QPC
+// helpers from experiments/E01_E02/20261210/R20_originals/SdLabTest.cpp.
+// Frozen R20 source/evidence is not modified. No device installation or setting changes.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <mmdeviceapi.h>
+#include <audioclient.h>
+#include <initguid.h>
+#include <functiondiscoverykeys_devpkey.h>
+#include <wrl/client.h>
+#include <mmreg.h>
+#include <ks.h>
+#include <ksmedia.h>
+#include <evntrace.h>
+#include <evntcons.h>
+#include <avrt.h>
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+#include <stdexcept>
+#include <cmath>
+#include <cstdio>
+#include <cwctype>
+#include "../consumer/PcmClient.h"
+#include <atomic>
+#include <thread>
+#include <exception>
+using Microsoft::WRL::ComPtr;
+namespace fs = std::filesystem;
+constexpr UINT32 FS=48000, ALIGN=4;
+const GUID G1={0xd5014711,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x01}};
+const GUID G2={0xd5014712,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x02}};
+const GUID PCM_GUID={1,0,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}};
+static LONGLONG freq;
+static LONGLONG qpc(){LARGE_INTEGER q; QueryPerformanceCounter(&q); return q.QuadPart;}
+static double ms(LONGLONG t){return 1000.0*double(t)/double(freq);}
+static void hr(HRESULT r,const char* op){if(FAILED(r)){char s[128];sprintf_s(s,"%s HRESULT=0x%08lX",op,(unsigned long)r);throw std::runtime_error(s);}}
+static void win(ULONG r,const char* op){if(r!=ERROR_SUCCESS){char s[128];sprintf_s(s,"%s Win32=%lu",op,r);throw std::runtime_error(s);}}
+struct Handle{HANDLE h=nullptr;~Handle(){if(h)CloseHandle(h);}};
+struct Submit{UINT32 first,count;LONGLONG t;};
+struct Trace{
+    std::vector<BYTE> store;EVENT_TRACE_PROPERTIES* p;TRACEHANDLE h=0;std::wstring name,file;uint64_t lost=0;
+    Trace(const GUID& guid,const fs::path& path):store(sizeof(EVENT_TRACE_PROPERTIES)+2048*sizeof(wchar_t)),name(L"SoundDeviceLab_"+std::to_wstring(GetCurrentProcessId())+L"_"+std::to_wstring(qpc())),file(path.wstring()){
+        p=reinterpret_cast<EVENT_TRACE_PROPERTIES*>(store.data());
+        if(name.size()>=256||file.size()>=1792)throw std::runtime_error("trace path too long");
+        p->Wnode.BufferSize=(ULONG)store.size();p->Wnode.Flags=WNODE_FLAG_TRACED_GUID;p->Wnode.ClientContext=1;
+        p->BufferSize=256;p->MinimumBuffers=32;p->MaximumBuffers=128;p->FlushTimer=1;p->LogFileMode=EVENT_TRACE_FILE_MODE_SEQUENTIAL;
+        p->LoggerNameOffset=sizeof(EVENT_TRACE_PROPERTIES);p->LogFileNameOffset=sizeof(EVENT_TRACE_PROPERTIES)+256*sizeof(wchar_t);
+        memcpy(store.data()+p->LogFileNameOffset,file.c_str(),(file.size()+1)*sizeof(wchar_t));
+        win(StartTraceW(&h,name.c_str(),p),"StartTrace");
+        ULONG rc=EnableTraceEx2(h,&guid,EVENT_CONTROL_CODE_ENABLE_PROVIDER,TRACE_LEVEL_VERBOSE,0,0,0,nullptr);
+        if(rc){stop();win(rc,"EnableTraceEx2");}
+    }
+    void stop(){if(h){ULONG r=ControlTraceW(h,name.c_str(),p,EVENT_TRACE_CONTROL_STOP);h=0;lost=uint64_t(p->EventsLost)+p->LogBuffersLost+p->RealTimeBuffersLost;if(r!=ERROR_SUCCESS)lost+=1;}}
+    ~Trace(){stop();}
+};
+static uint32_t token(UINT32 i,uint32_t seed){return ((i+1u)*0x9e3779b1u)^seed;}
+static WAVEFORMATEXTENSIBLE fmt(){WAVEFORMATEXTENSIBLE w{};w.Format.wFormatTag=WAVE_FORMAT_EXTENSIBLE;w.Format.nChannels=2;w.Format.nSamplesPerSec=FS;w.Format.wBitsPerSample=16;w.Format.nBlockAlign=ALIGN;w.Format.nAvgBytesPerSec=FS*ALIGN;w.Format.cbSize=22;w.Samples.wValidBitsPerSample=16;w.dwChannelMask=3;w.SubFormat=PCM_GUID;return w;}
+static ComPtr<IAudioClient> activate(IMMDevice* dev){ComPtr<IAudioClient> c;hr(dev->Activate(__uuidof(IAudioClient),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf())),"activate IAudioClient");return c;}
+struct Opened{ComPtr<IAudioClient> c;UINT32 n;double period;};
+static Opened open(IMMDevice* dev,REFERENCE_TIME requested){
+    auto w=fmt();WAVEFORMATEX plain=w.Format;plain.wFormatTag=WAVE_FORMAT_PCM;plain.cbSize=0;
+    auto c=activate(dev);WAVEFORMATEX* use=&w.Format;HRESULT h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+    if(h!=S_OK){use=&plain;h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);if(h!=S_OK)throw std::runtime_error("48 kHz PCM16 stereo exclusive unsupported");}
+    h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);
+    if(h==AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED){UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize alignment");requested=(REFERENCE_TIME)llround(10000000.0*n/FS);c=activate(dev);h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);}
+    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS)throw std::runtime_error("unexpected buffer size");return {c,n,1000.0*n/FS};
+}
+
+struct TraceChunk {
+    sdpcm::Record record;
+    uint32_t offset, bytes;
+};
+static_assert(sizeof(TraceChunk) == 104, "STEP04 trace layout");
+struct NativeRecord {
+    sdpcm::Record header{};
+    std::map<uint32_t, std::vector<uint8_t>> chunks;
+    std::vector<uint8_t> payload;
+};
+struct TraceData {
+    std::map<uint64_t, NativeRecord> records;
+    uint64_t malformed = 0;
+    uint64_t session = 0;
+};
+static TraceData* reading = nullptr;
+static VOID WINAPI onP1(PEVENT_RECORD e) {
+    if (!reading || !IsEqualGUID(e->EventHeader.ProviderId, G2) ||
+        e->EventHeader.EventDescriptor.Id != 2) return;
+    try {
+        if (e->UserDataLength < sizeof(TraceChunk)) { ++reading->malformed; return; }
+        TraceChunk c{};
+        std::memcpy(&c, e->UserData, sizeof(c));
+        const auto& h = c.record;
+        if (h.version != sdpcm::Version || h.header_bytes != sizeof(h) ||
+            h.session_id != reading->session || h.qpc_frequency != uint64_t(freq) ||
+            h.payload_bytes > 16 * 1024 || !h.block_align ||
+            uint64_t(h.frame_count) * h.block_align != h.payload_bytes ||
+            c.offset > h.payload_bytes || c.bytes > h.payload_bytes - c.offset ||
+            (!c.bytes && (h.payload_bytes || c.offset || !(h.flags & sdpcm::Eos))) ||
+            e->UserDataLength != sizeof(c) + c.bytes) {
+            ++reading->malformed; return;
+        }
+        auto& r = reading->records[h.record_seq];
+        if (!r.chunks.empty() && std::memcmp(&r.header, &h, sizeof(h))) {
+            ++reading->malformed; return;
+        }
+        r.header = h;
+        auto p = static_cast<const uint8_t*>(e->UserData) + sizeof(c);
+        if (!r.chunks.emplace(c.offset, std::vector<uint8_t>(p, p+c.bytes)).second)
+            ++reading->malformed;
+    } catch (...) { ++reading->malformed; }
+}
+static TraceData loadP1(const fs::path& path, uint64_t session) {
+    TraceData data{};
+    data.session = session;
+    EVENT_TRACE_LOGFILEW log{};
+    std::wstring filename = path.wstring();
+    log.LogFileName = filename.data();
+    log.ProcessTraceMode = PROCESS_TRACE_MODE_EVENT_RECORD;
+    log.EventRecordCallback = onP1;
+    auto h = OpenTraceW(&log);
+    if (h == INVALID_PROCESSTRACE_HANDLE) win(GetLastError(), "OpenTrace P1");
+    reading = &data;
+    ULONG rc = ProcessTrace(&h, 1, nullptr, nullptr);
+    reading = nullptr;
+    CloseTrace(h);
+    win(rc, "ProcessTrace P1");
+    for (auto& kv : data.records) {
+        auto& r = kv.second;
+        uint32_t offset = 0;
+        for (auto& chunk : r.chunks) {
+            if (chunk.first != offset) { ++data.malformed; break; }
+            r.payload.insert(r.payload.end(), chunk.second.begin(), chunk.second.end());
+            offset += static_cast<uint32_t>(chunk.second.size());
+        }
+        if (offset != r.header.payload_bytes) ++data.malformed;
+    }
+    return data;
+}
+static void append(std::vector<uint8_t>& dst, const void* data, size_t bytes) {
+    auto p = static_cast<const uint8_t*>(data);
+    if (bytes) dst.insert(dst.end(), p, p + bytes);
+}
+static void save(const fs::path& name, const void* data, size_t bytes) {
+    std::ofstream out(name, std::ios::binary);
+    if (!out) throw std::runtime_error("cannot save evidence");
+    if (bytes) out.write(static_cast<const char*>(data), bytes);
+    if (!out) throw std::runtime_error("evidence write failed");
+}
+static ComPtr<IMMDevice> selectEndpoint() {
+    ComPtr<IMMDeviceEnumerator> en;
+    hr(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                         IID_PPV_ARGS(en.GetAddressOf())), "MMDeviceEnumerator");
+    ComPtr<IMMDeviceCollection> coll;
+    hr(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, coll.GetAddressOf()), "render endpoints");
+    UINT n = 0;
+    hr(coll->GetCount(&n), "GetCount");
+    ComPtr<IMMDevice> selected;
+    for (UINT i=0; i<n; ++i) {
+        ComPtr<IMMDevice> d;
+        hr(coll->Item(i, d.GetAddressOf()), "endpoint item");
+        ComPtr<IPropertyStore> props;
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        std::wstring name;
+        if (SUCCEEDED(d->OpenPropertyStore(STGM_READ, props.GetAddressOf())) &&
+            SUCCEEDED(props->GetValue(PKEY_Device_FriendlyName, &v)) &&
+            v.vt == VT_LPWSTR && v.pwszVal) name = v.pwszVal;
+        PropVariantClear(&v);
+        for (auto& ch : name) ch = wchar_t(towlower(ch));
+        if (name.find(L"audiocodec") != std::wstring::npos) {
+            if (selected) throw std::runtime_error("multiple active AudioCodec endpoints");
+            selected = d;
+        }
+    }
+    if (!selected) throw std::runtime_error("no active AudioCodec endpoint");
+    return selected;
+}
+static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
+                    const sdpcm::Status& status, uint64_t lost,
+                    UINT32 signalFrames, uint32_t seed, UINT32 periodFrames,
+                    const fs::path& directory, bool executionOk) {
+    uint64_t matched=0, modified=0, missing=0, extra=0, metadata=0;
+    uint64_t p1Frames=0, p2Frames=0, p2Records=0, sequenceErrors=0, p0Bad=0;
+    uint64_t duplicateRecords=0, outOfOrderRecords=0, gapRecords=0;
+    uint64_t p1Seq=0, p1First=0;
+    for (const auto& kv : p1.records) {
+        const auto& h = kv.second.header;
+        if (kv.first != p1Seq || h.first_frame != p1First) ++sequenceErrors;
+        ++p1Seq;
+        p1First += h.frame_count;
+        p1Frames += h.frame_count;
+    }
+    std::ofstream timing(directory / L"P2_observations.csv");
+    timing << "record_seq,first_frame,frame_count,p1_qpc,p2_qpc,qpc_frequency,acx_packet,flags\n";
+    if (!timing) throw std::runtime_error("timing output");
+    size_t offset=0;
+    std::map<uint64_t,bool> seen;
+    while (offset < p2.size()) {
+        if (p2.size()-offset < sizeof(uint64_t)+sizeof(sdpcm::Record)) {
+            ++sequenceErrors; break;
+        }
+        uint64_t observed{};
+        sdpcm::Record h{};
+        std::memcpy(&observed,p2.data()+offset,sizeof(observed)); offset+=sizeof(observed);
+        std::memcpy(&h,p2.data()+offset,sizeof(h)); offset+=sizeof(h);
+        if (h.payload_bytes > p2.size()-offset || !h.block_align ||
+            uint64_t(h.frame_count)*h.block_align!=h.payload_bytes) {
+            ++sequenceErrors; break;
+        }
+        const uint8_t* payload=p2.data()+offset;
+        if (!seen.emplace(h.record_seq,true).second) ++duplicateRecords;
+        if (h.record_seq < p2Records) ++outOfOrderRecords;
+        if (h.record_seq > p2Records) ++gapRecords;
+        if (h.record_seq!=p2Records || h.first_frame!=p2Frames) ++sequenceErrors;
+        auto it=p1.records.find(h.record_seq);
+        if (it==p1.records.end()) extra+=h.frame_count;
+        else {
+            const auto& n=it->second;
+            if (std::memcmp(&n.header,&h,sizeof(h))) ++metadata;
+            if (n.header.block_align!=h.block_align || n.payload.size()!=n.header.payload_bytes) {
+                ++metadata;
+            } else {
+                uint32_t common=std::min(n.header.frame_count,h.frame_count);
+                for (uint32_t i=0;i<common;++i) {
+                    if (std::memcmp(n.payload.data()+size_t(i)*h.block_align,
+                                    payload+size_t(i)*h.block_align,h.block_align)) ++modified;
+                    else ++matched;
+                }
+                missing+=n.header.frame_count-common;
+                extra+=h.frame_count-common;
+            }
+        }
+        if (h.sample_rate_hz!=FS || h.block_align!=ALIGN || h.channels!=2 ||
+            h.container_bits!=16 || h.valid_bits!=16 || h.encoding!=1) ++p0Bad;
+        else for (uint32_t i=0;i<h.frame_count;++i) {
+            uint32_t actual=0;
+            std::memcpy(&actual,payload+size_t(i)*ALIGN,ALIGN);
+            uint64_t index=p2Frames+i;
+            uint32_t expected=index<signalFrames?token(static_cast<UINT32>(index),seed):0;
+            if (actual!=expected) ++p0Bad;
+        }
+        timing << h.record_seq << ',' << h.first_frame << ',' << h.frame_count << ','
+               << h.p1_qpc << ',' << observed << ',' << h.qpc_frequency << ','
+               << h.acx_packet << ',' << h.flags << '\n';
+        p2Frames+=h.frame_count;
+        ++p2Records;
+        offset+=h.payload_bytes;
+    }
+    for (const auto& kv:p1.records)
+        if (!seen.count(kv.first)) missing+=kv.second.header.frame_count;
+    if (!timing) throw std::runtime_error("timing output failed");
+    // P1/P2 comparison never trims any record or frame. P0 separately checks the
+    // R20 deterministic signal and at most two explicit source-submitted zero tails.
+    bool pass=executionOk && sdclient::exactNormal(status) && p1Frames>0 &&
+        !duplicateRecords && !outOfOrderRecords && !gapRecords &&
+        !lost && !p1.malformed && !modified && !missing && !extra && !metadata &&
+        !sequenceErrors && !p0Bad && matched==p1Frames && matched==p2Frames &&
+        p1.records.size()==p2Records && p1.records.size()==status.accepted_records &&
+        p1Frames==status.accepted_frames && p2Frames>=signalFrames &&
+        p2Frames<=uint64_t(signalFrames)+2*periodFrames;
+    std::ofstream report(directory/L"Results.txt");
+    report << "P1_records=" << p1.records.size() << "\nP2_records=" << p2Records
+           << "\nP1_frames=" << p1Frames << "\nP2_frames=" << p2Frames
+           << "\nmatched_frames=" << matched << "\nmodified_frames=" << modified
+           << "\nmissing_frames=" << missing << "\nextra_frames=" << extra
+           << "\nmetadata_mismatches=" << metadata << "\nsequence_errors=" << sequenceErrors
+           << "\nduplicate_records=" << duplicateRecords << "\nout_of_order_records=" << outOfOrderRecords
+           << "\nsequence_gap_records=" << gapRecords << "\nexecution_ok=" << executionOk
+           << "\nP0_signal_or_tail_errors=" << p0Bad << "\nETW_lost=" << lost
+           << "\nmalformed_events=" << p1.malformed << "\nterminal_state=" << status.state
+           << "\nterminal_reason=" << status.reason << "\naccepted_records=" << status.accepted_records
+           << "\naccepted_frames=" << status.accepted_frames << "\npublished_records=" << status.published_records
+           << "\npublished_frames=" << status.published_frames << "\nfirst_missing_frame=" << status.first_missing_frame
+           << "\nstatus_missing_frames=" << status.missing_frames
+           << "\nP1_P2_AND_SYNTHETIC_SIGNAL=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
+    if (!report) throw std::runtime_error("result output failed");
+    std::cout << "P1_frames=" << p1Frames << " P2_frames=" << p2Frames
+              << " exact_matched=" << matched << " gate=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
+    return pass;
+}
+int wmain(int argc, wchar_t** argv) {
+    if (argc!=3 || std::wstring(argv[2])!=L"--confirm-isolated-synthetic") {
+        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic\n"
+                     "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
+                     "Close all other audio sources. No driver install or system change is performed here.\n";
+        return 2;
+    }
+    fs::path dir=argv[1];
+    HRESULT com=CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (FAILED(com)) return 2;
+    int exitCode=2;
+    bool created=false;
+    try {
+        if (fs::exists(dir) || !fs::create_directories(dir)) throw std::runtime_error("output must be a new directory");
+        created=true;
+        LARGE_INTEGER q{};
+        QueryPerformanceFrequency(&q); freq=q.QuadPart;
+        auto d=selectEndpoint();
+        auto o=open(d.Get(),15000); // R20 72 frames @ 48k; not a global product requirement
+        if (o.n!=72) throw std::runtime_error("R20-equivalent negotiated 72 frames not confirmed");
+        Handle e;
+        e.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        if (!e.h) win(GetLastError(),"CreateEvent render");
+        hr(o.c->SetEventHandle(e.h),"SetEventHandle");
+        ComPtr<IAudioRenderClient> render;
+        hr(o.c->GetService(__uuidof(IAudioRenderClient),
+                            reinterpret_cast<void**>(render.GetAddressOf())),"GetService render");
+        Trace trace(G2,dir/L"P1.etl");
+        sdclient::Client consumer;
+        consumer.prepare();
+        consumer.arm();
+        const UINT32 total=FS*3;
+        const uint32_t seed=0xa5a5a5a5u ^ 0x01020305u;
+        std::vector<Submit> subs;
+        subs.reserve(total/o.n+4);
+        std::vector<uint8_t> p2;
+        p2.reserve(size_t(total/o.n+32)*(sizeof(uint64_t)+sizeof(sdpcm::Record)+o.n*ALIGN));
+        std::atomic<bool> done{false}, abort{false};
+        std::exception_ptr producerError;
+        std::thread producer([&] {
+            HRESULT init=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+            bool started=false;
+            DWORD task=0;
+            HANDLE mm=nullptr;
+            try {
+                hr(init,"producer COM");
+                mm=AvSetMmThreadCharacteristicsW(L"Pro Audio",&task);
+                UINT32 sent=0;
+                auto packet=[&](bool tail) {
+                    BYTE* p=nullptr;
+                    hr(render->GetBuffer(o.n,&p),"GetBuffer");
+                    UINT32 n=tail?0:std::min(o.n,total-sent);
+                    for (UINT32 j=0;j<n;++j) {
+                        uint32_t v=token(sent+j,seed);
+                        std::memcpy(p+4ull*j,&v,4);
+                    }
+                    if (n<o.n) std::memset(p+4ull*n,0,4ull*(o.n-n));
+                    LONGLONG t=qpc();
+                    hr(render->ReleaseBuffer(o.n,0),"ReleaseBuffer");
+                    // Preserve all actual submissions, including explicit zero tails.
+                    subs.push_back({sent,n,t});
+                    sent+=n;
+                };
+                auto wait=[&] {
+                    DWORD w=WaitForSingleObject(e.h,3000);
+                    if (w!=WAIT_OBJECT_0 || abort.load()) throw std::runtime_error("render event timeout or abort");
+                };
+                packet(false);
+                hr(o.c->Start(),"Start"); started=true;
+                while (sent<total) { wait(); packet(false); }
+                for (int k=0;k<2;++k) { wait(); packet(true); }
+                wait();
+                hr(o.c->Stop(),"Stop"); started=false;
+            } catch (...) {
+                producerError=std::current_exception();
+                if (started) (void)o.c->Stop();
+            }
+            if (mm) AvRevertMmThreadCharacteristics(mm);
+            if (SUCCEEDED(init)) CoUninitialize();
+            done.store(true);
+        });
+        sdclient::Consumer receive=[&](const sdpcm::Record& h,uint64_t observed,const uint8_t* pcm) {
+            append(p2,&observed,sizeof(observed));
+            append(p2,&h,sizeof(h));
+            append(p2,pcm,h.payload_bytes);
+        };
+        std::exception_ptr readError;
+        try {
+            auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(20);
+            while (!done.load()) {
+                bool progress=consumer.pump(100,receive);
+                if (!progress || consumer.aborted()) {
+                    auto s=consumer.status();
+                    if (s.state==sdpcm::StateFault) { abort.store(true); break; }
+                }
+                if (std::chrono::steady_clock::now()>deadline) throw std::runtime_error("producer deadline");
+            }
+        } catch (...) { readError=std::current_exception(); abort.store(true); }
+        producer.join();
+        sdpcm::Status terminal{};
+        bool statusValid=false;
+        try { terminal=consumer.stopAndDrain(receive); statusValid=true; }
+        catch (...) { if (!readError) readError=std::current_exception(); }
+        trace.stop();
+        save(dir/L"P2.bin",p2.data(),p2.size());
+        if (statusValid) save(dir/L"TerminalStatus.bin",&terminal,sizeof(terminal));
+        std::ofstream sf(dir/L"Submissions.csv");
+        sf<<"seed,qpc_frequency,first_signal_frame,signal_frames,submit_qpc,submitted_frames\n";
+        for (const auto& sub:subs)
+            sf<<seed<<','<<freq<<','<<sub.first<<','<<sub.count<<','<<sub.t<<','<<o.n<<'\n';
+        if (!sf) throw std::runtime_error("submission output failed");
+        sf.close();
+        std::ofstream context(dir/L"Context.txt");
+        context<<"sample_rate=48000\npcm=16bit_stereo\nrequested_100ns=15000\nnegotiated_frames="<<o.n
+               <<"\nqpc_frequency="<<freq<<"\nsession_id="<<consumer.caps().session_id
+               <<"\nmax_payload="<<consumer.caps().max_payload_bytes
+               <<"\nmax_requests="<<consumer.caps().max_pending_requests
+               <<"\ntrace_lost="<<trace.lost<<"\naborted_requests="<<consumer.aborted()<<'\n';
+        context.close();
+        if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
+        auto p1=loadP1(dir/L"P1.etl",consumer.caps().session_id);
+        bool pass=compare(p1,p2,terminal,trace.lost,total,seed,o.n,dir,!producerError && !readError);
+        if (producerError) std::rethrow_exception(producerError);
+        if (readError) std::rethrow_exception(readError);
+        exitCode=pass?0:1;
+    } catch (const std::exception& e) {
+        if (created) {
+            std::ofstream error(dir/L"Failure.txt");
+            error<<"HOLD_OR_FAIL: "<<e.what()<<'\n';
+        }
+        std::cerr<<"HOLD_OR_FAIL: "<<e.what()<<'\n';
+    }
+    CoUninitialize();
+    return exitCode;
+}

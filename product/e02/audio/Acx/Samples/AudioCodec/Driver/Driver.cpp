@@ -18,16 +18,18 @@ Environment:
 
 #include "public.h"
 #include "cpp_utils.h"
+#include "PcmDelivery.h"
 
 #ifndef __INTELLISENSE__
 #include "driver.tmh"
 #endif
 
 
-// SoundDeviceLab: temporary acquisition instrumentation.
+// Explicitly separate synthetic-only trace builds from the normal product.
+#if defined(SDPCM_SYNTHETIC_TRACE)
 NTSTATUS SdLabRegister();
 void SdLabUnregister();
-ULONGLONG SdLabNext();
+#endif
 _Use_decl_annotations_
 void AudioCodecDriverUnload(
     _In_ WDFDRIVER Driver
@@ -41,7 +43,9 @@ void AudioCodecDriverUnload(
         return;
     }
 
+#if defined(SDPCM_SYNTHETIC_TRACE)
     SdLabUnregister();
+#endif
     WPP_CLEANUP(WdfDriverWdmGetDriverObject(Driver));
 
     if (g_RegistryPath.Buffer != nullptr)
@@ -111,6 +115,7 @@ Return Value:
 
     WDF_OBJECT_ATTRIBUTES_INIT(&attributes);
 
+    PcmInitialize();
     WDF_DRIVER_CONFIG_INIT(&wdfCfg, Codec_EvtBusDeviceAdd);
     wdfCfg.EvtDriverUnload = AudioCodecDriverUnload;
 
@@ -130,7 +135,10 @@ Return Value:
     // object. ACX uses this call to apply any post driver settings.
     //
     RETURN_NTSTATUS_IF_FAILED(AcxDriverInitialize(driver, &acxCfg));
-    (void)SdLabRegister();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    status = SdLabRegister();
+    if (!NT_SUCCESS(status)) return status;
+#endif
 
     return status;
 }

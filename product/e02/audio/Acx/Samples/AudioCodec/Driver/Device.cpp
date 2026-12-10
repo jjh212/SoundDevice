@@ -184,13 +184,13 @@ Return Value:
     WdfDeviceSetPnpCapabilities(device, &pnpCaps);
 
     //
-    // Create a render circuit and capture circuit and add them to the current
+    // Create the render circuit and add it to the current
     // device context. These circuits will be added to the device when the
     // prepare hardware callback is called. 
     //
     RETURN_NTSTATUS_IF_FAILED(CodecR_AddStaticRender(device, &CODEC_RENDER_COMPONENT_GUID, &renderCircuitName));
 
-    RETURN_NTSTATUS_IF_FAILED(CodecC_AddStaticCapture(device, &CODEC_CAPTURE_COMPONENT_GUID, &MIC_CUSTOM_NAME, &captureCircuitName));
+    RETURN_NTSTATUS_IF_FAILED(PcmAttachDevice(device));
 
     return status;
 }
@@ -240,16 +240,6 @@ Return Value:
     RETURN_NTSTATUS_IF_FAILED(Codec_SetPowerPolicy(Device));
 
     //
-    // Setting up the data saving (CSaveData) and wave file reader (CWaveReader)
-    // utility classes which will be used by the virtual streaming engine.
-    //
-    RETURN_NTSTATUS_IF_FAILED(CSaveData::SetDeviceObject(WdfDeviceWdmGetDeviceObject(Device)));
-
-    RETURN_NTSTATUS_IF_FAILED(CSaveData::InitializeWorkItems(WdfDeviceWdmGetDeviceObject(Device)));
-
-    RETURN_NTSTATUS_IF_FAILED(CWaveReader::InitializeWorkItems(WdfDeviceWdmGetDeviceObject(Device)));
-
-    //
     // The driver uses this DDI to associate a circuit to a device. After
     // this call the circuit is not visible until the device goes in D0.
     // For a real driver there should be a check here to make sure the
@@ -284,9 +274,6 @@ Return Value:
             }
         }
     }
-
-    ASSERT(devCtx->Capture);
-    RETURN_NTSTATUS_IF_FAILED(AcxDeviceAddCircuit(Device, devCtx->Capture));
 
     return status;
 }
@@ -328,13 +315,8 @@ Return Value:
     //
     // The driver uses this DDI to delete a circuit from the current device. 
     //
+    PcmDevicePower(Device, FALSE);
     RETURN_NTSTATUS_IF_FAILED(AcxDeviceRemoveCircuit(Device, devCtx->Render));
-    RETURN_NTSTATUS_IF_FAILED(AcxDeviceRemoveCircuit(Device, devCtx->Capture));
-
-    // NOTE: Release streaming h/w resources here.
-
-    CSaveData::DestroyWorkItems();
-    CWaveReader::DestroyWorkItems();
 
     status = STATUS_SUCCESS;
 
@@ -348,10 +330,10 @@ Codec_EvtDeviceD0Entry(
     _In_  WDF_POWER_DEVICE_STATE PreviousState
 )
 {
-    UNREFERENCED_PARAMETER(Device);
     UNREFERENCED_PARAMETER(PreviousState);
 
     PAGED_CODE();
+    PcmDevicePower(Device, TRUE);
 
     return STATUS_SUCCESS;
 }
@@ -367,6 +349,7 @@ Codec_EvtDeviceD0Exit(
 
     PAGED_CODE();
 
+    PcmDevicePower(Device, FALSE);
     powerAction = WdfDeviceGetSystemPowerAction(Device);
 
     // 
@@ -459,15 +442,7 @@ Return Value:
 
 --*/
 {
-    WDFDEVICE               device;
-    PCODEC_DEVICE_CONTEXT   devCtx;
-
-    device = (WDFDEVICE)WdfDevice;
-    devCtx = GetCodecDeviceContext(device);
-    ASSERT(devCtx != nullptr);
-
-    if (devCtx->Capture)
-    {
-        CodecC_CircuitCleanup(devCtx->Capture);
-    }
+    PAGED_CODE();
+    // CDO lifetime follows the actual ACX device, not driver unload.
+    PcmDetachDevice((WDFDEVICE)WdfDevice);
 }

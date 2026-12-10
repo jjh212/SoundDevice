@@ -171,4 +171,9 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemDefinitionGroup Condition="'$(SdpcmSyntheticTrace)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>SDPCM_SYNTHETIC_TRACE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
 </Project>

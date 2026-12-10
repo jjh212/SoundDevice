@@ -666,6 +666,14 @@ CodecR_EvtCircuitPowerDown(
     return STATUS_SUCCESS;
 }
 
+EVT_WDF_OBJECT_CONTEXT_CLEANUP SdRenderStreamCleanup;
+void SdRenderStreamCleanup(WDFOBJECT object)
+{
+    auto ctx = GetStreamEngineContext((ACXSTREAM)object);
+    if (ctx->StreamEngine)
+        static_cast<CRenderStreamEngine*>(ctx->StreamEngine)->DetachDelivery();
+}
+
 PAGED_CODE_SEG
 NTSTATUS
 CodecR_EvtCircuitCreateStream(
@@ -735,6 +743,7 @@ Return Value:
     streamCallbacks.EvtAcxStreamReleaseHardware = EvtStreamReleaseHardware;
     streamCallbacks.EvtAcxStreamRun = EvtStreamRun;
     streamCallbacks.EvtAcxStreamPause = EvtStreamPause;
+    streamCallbacks.EvtAcxStreamAssignDrmContentId = EvtStreamAssignDrmContentId;
 
     RETURN_NTSTATUS_IF_FAILED(AcxStreamInitAssignAcxStreamCallbacks(StreamInit, &streamCallbacks));
 
@@ -760,6 +769,7 @@ Return Value:
     // Create the stream.
     //
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, STREAMENGINE_CONTEXT);
+    attributes.EvtCleanupCallback = SdRenderStreamCleanup;
     attributes.EvtDestroyCallback = EvtStreamDestroy;
     RETURN_NTSTATUS_IF_FAILED(AcxRtStreamCreate(Device, Circuit, &attributes, &StreamInit, &stream));
 
@@ -767,7 +777,7 @@ Return Value:
     // Create the virtual streaming engine which will control
     // streaming logic for the render circuit.
     //
-    renderStreamEngine = new (POOL_FLAG_NON_PAGED, DeviceDriverTag) CRenderStreamEngine(stream, StreamFormat, FALSE, NULL);
+    renderStreamEngine = new (POOL_FLAG_NON_PAGED, DeviceDriverTag) CRenderStreamEngine(Device, stream, StreamFormat, FALSE, NULL);
     RETURN_NTSTATUS_IF_TRUE(renderStreamEngine == nullptr, STATUS_INSUFFICIENT_RESOURCES);
 
     streamCtx = GetStreamEngineContext(stream);

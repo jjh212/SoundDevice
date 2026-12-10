@@ -156,6 +156,8 @@
     <ClInclude Include="SaveData.h" />
     <ClInclude Include="SimPeakMeter.h" />
     <ClInclude Include="StreamEngine.h" />
+    <ClInclude Include="PcmDelivery.h" />
+    <ClInclude Include="..\Shared\PcmContract.h" />
     <ClInclude Include="ToneGenerator.h" />
     <ClInclude Include="Trace.h" />
     <ClInclude Include="Trace_macros.h" />
@@ -170,10 +172,16 @@
     <ClCompile Include="SaveData.cpp" />
     <ClCompile Include="SimPeakMeter.cpp" />
     <ClCompile Include="StreamEngine.cpp" />
+    <ClCompile Include="PcmDelivery.cpp" />
     <ClCompile Include="ToneGenerator.cpp" />
     <ClCompile Include="WaveReader.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemDefinitionGroup Condition="'$(SdpcmSyntheticTrace)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>SDPCM_SYNTHETIC_TRACE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
 </Project>
