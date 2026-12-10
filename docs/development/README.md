@@ -1,0 +1,32 @@
+# SoundDevice — Product development management
+
+English | [한국어](README_KO.md)
+
+Final objective: an installable, runnable distribution including test signing. Candidate research is closed. Product branch: `codex/e02-product-development`. [Designer-approved development schedule](../E02_DEVELOPMENT_SCHEDULE.md) · [Role constitution](../../AGENTS.md).
+
+## Development register
+| STEP | Implementation / verification objective | Implementation | Independent review | Evidence |
+|---|---|---|---|---|
+| 01 | Freeze successful E02 and take over actual development basis | HOLD | HOLD | [Directive](STEP01/DIRECTIVE.md) · [Implementer report](../E02_STEP01_INTAKE.md) · [Review](STEP01/REVIEW.md) |
+| 02 | Direct shared PCM acquisition | Not started | Unverified | — |
+| 03 | Consumer interface design | Not started | Unverified | — |
+| 04 | Lossless P1→P2 delivery | Not started | Unverified | — |
+| 05 | PCM exactness and measured latency | Not started | Unverified | — |
+| 06 | Supported PCM formats | Not started | Unverified | — |
+| 07 | Sustained stability and load | Not started | Unverified | — |
+| 08 | Actual app compatibility | Not started | Unverified | — |
+| 09 | Final build, test signing and packaging | Not started | Unverified | — |
+| 10 | Final distribution install/runtime verification and test release | Not started | Unverified | — |
+
+[Defect, failure and interruption register](ISSUES.md). The approved schedule is for designer/reviewer cost control. Do not communicate time allocations in implementation directives. Verify immediately on completion and advance. Record actual elapsed time only when established.
+
+## Per-step records
+Create records when actual work, changes or verification occur; do not pre-create empty reports for unstarted steps.
+- `STEPnn/DIRECTIVE.md` and Korean counterpart: objective, pinned identity, reuse, scope, prohibitions and completion criteria.
+- `STEPnn/RESULT.md` and Korean counterpart, or a link to an existing implementation report: implementer records actual changes/pinned SHA, implementation details, execution status, expected/observed results, self-checks and residual defects. Do not duplicate registered evidence.
+- `STEPnn/EVIDENCE.md` and Korean counterpart, or link to an existing evidence register: actual artifact paths, pinned source SHA, SHA-256, reproduction/download links, receipt/independent verification status. Small publishable originals in Git, large publishable originals in stable versioned artifacts. Raw evidence shared across languages. Distinguish transcripts, hash lists and reports from actual files.
+- `STEPnn/REVIEW.md` and Korean counterpart: independent reviewer records target SHA, directly inspected results/artifacts, unverified items, reviewer comments, PASS/FAIL/HOLD and defect IDs. Separate source, build, execution and signing where required by the step.
+- `ISSUES.md` and Korean counterpart: failures, interruptions, defects, evidence, resolution, recheck and closure history. Append follow-up records without overwriting initial findings.
+
+## Approval and preservation
+An implementer report alone is not PASS. Directly inspect actual results and artifacts required by the step. Mark missing/unverified evidence HOLD or not applicable, never success. Avoid unnecessary repeated tests, evidence reprocessing or expansion into environment audits; focus on actual results/artifact preservation and verification. Link historical research successes/failures without altering them. Do not disclose protected content, personal data or signing private keys. Final completion requires actual test-signed distribution, installation/runtime verification and downloadable distribution files.
