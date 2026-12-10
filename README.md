@@ -2,30 +2,56 @@
 
 English | [한국어](README_KO.md)
 
-An open-source Windows PCM acquisition driver project. Its goal is bit-perfect PCM acquisition and delivery with the lowest achievable latency.
+## Program purpose — designer-approved (2026-12-10 KST)
 
-## Objectives
+**Acquire PCM played on Windows as quickly and accurately as possible at the driver level, and supply it to DSDPCM Sound Engine and DSDPCM Sound Processor with lossless delivery and the lowest achievable latency.**
 
-- **Mandatory:** bit-perfect PCM at the defined acquisition and delivery boundaries, with no missing or duplicated samples.
-- **Optimize:** minimize acquisition and delivery latency among candidates that satisfy the mandatory requirements.
-- **Methods:** shared mode, exclusive mode and other lawful, supported approaches are technical means, not objectives.
+Sound Device is not a sound processing application. It is an independent Windows PCM supply driver that maximizes the time and system resources available for downstream real-time sound processing. It is developed as an open-source product that can be used and built independently of proprietary DSDPCM products.
 
-Sound Device is intended to be an independent virtual audio endpoint and PCM source for third-party processing applications. It does not implement DSP, resampling, volume processing, physical DAC output, recording-device control, or network transmission. Applications such as browsers, games and music players are intended use cases; actual compatibility remains to be tested.
+### Objectives and priorities
+
+| Aspect | Requirement |
+|---|---|
+| Acquisition coverage | Acquire PCM from browsers, games (including rhythm games and FPS), streaming and music playback |
+| Acquisition accuracy | 100% bit-perfect at the defined acquisition boundary |
+| Acquisition speed | Minimize driver-level PCM acquisition latency |
+| Delivery accuracy | Zero sample alteration, loss, duplication or reordering through delivery to the consumer |
+| Delivery speed | Minimize latency of delivering acquired PCM to the consumer |
+| Stability | Sustained lossless supply, zero unexplained discontinuities or pops caused by digital supply defects, and minimal supply jitter |
+| Independence | A public common PCM interface independent of any particular consumer |
+| Resource efficiency | Minimize compute and memory use while preserving accuracy and stability |
+
+Accuracy and stability are mandatory constraints. Minimize acquisition and delivery latency and resource cost subject to these constraints. Preserve sample values, channel order, sample rate and valid precision. Establish identity with signals before acquisition using actual evidence at the relevant boundary; do not claim bit-perfect identity to unverified original application samples.
+
+### Product responsibility boundary
+
+Windows playback PCM → **Sound Device direct driver acquisition → lossless low-latency delivery → public PCM supply interface** → Sound Engine / Sound Processor / other independent consumers.
+
+DSP, resampling, modulation, EQ, filters, sound-field processing, gain/volume processing, physical DAC output, virtual microphones, recording-device control, product UI, telemetry and network transport are outside the scope. Do not tie the product to a particular sample rate, bit depth or consumer.
+
+### Development direction
+
+- Freeze and preserve the successful E02 72-frame implementation and reuse it to the fullest extent. At 48 kHz, 1.5 ms is the nominal period, not measured end-to-end latency.
+- Shared, exclusive and other supported modes are technical means, not objectives. Do not revert to the existing high-latency Windows Mixer loopback acquisition path or impose shared mode as a mandatory development objective.
+- Reuse valid existing evidence. Do not reopen 64-frame optimization or the suspended E03–E07 research.
+- Verify actual application/format support, accuracy, stability and latency at defined boundaries. Do not guarantee unmeasured values or unverified support.
+- Complete an independently installable, runnable and distributable product. Distinguish test signing and test distribution from production distribution signing.
+
+This purpose is the governing criterion for the current development schedule and directives. Existing documents that mandate a particular acquisition method must be revised in accordance with this purpose; preserve historical successes and failures. Record specific schedule amendments and implementation directives separately.
 
 ## Status
 
-Project initialization — no driver implementation or signed release yet. Bit-perfect and latency are development goals, not measured product claims. Upstream source and its compatible OSI-approved license must be selected and recorded before importing or releasing driver source.
+The E02 72-frame research baseline has been adopted and product development is underway. Research results do not establish final product application compatibility, end-to-end delivery latency, or completion of production signing and distribution. See the [research closure](research/R003_E02_64_CLOSURE.md) and [development schedule](docs/E02_DEVELOPMENT_SCHEDULE.md).
 
 ## Project documents
 
 - [Development constitution](AGENTS.md)
-- [Development objectives and plan](docs/PROJECT_CHARTER.md)
+- [Development objectives and plan — initial charter](docs/PROJECT_CHARTER.md)
+- [Development schedule](docs/E02_DEVELOPMENT_SCHEDULE.md)
 - [Open-source and signing readiness](docs/SIGNING_READINESS.md)
 - [Security policy](SECURITY.md)
 - [Change history](CHANGELOG.md)
 
-DSDPCM Sound Device will be independently usable without proprietary DSDPCM products. The published acquisition interface and build instructions will enable other developers to integrate it.
+## License and distribution
 
-## License
-
-Pending upstream selection and license review. No third-party source has been imported. No signed binaries are available.
+Preserve upstream source, applicable licenses and attribution notices. Proceed with public distribution and production signing after actual verification and satisfaction of applicable approval requirements.
