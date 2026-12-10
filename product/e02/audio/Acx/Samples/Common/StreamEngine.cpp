@@ -629,17 +629,32 @@ CStreamEngine::ScheduleNextPass()
     // our glitch adjust to account for that lost time, and attempt to schedule again
     if (delay >= 0)
     {
-        // Glitch!!!
-        // Update the glitch adjustment and set the new delay.
-        m_GlitchAdjust += delay;
+        // An overdue virtual render completion must not immediately consume
+        // the next slot and notify ACX again before the client can refill.
+        // Preserve the existing capture path and all on-time scheduling.
+        if (m_DeferRenderCatchup)
+        {
+            const ULONGLONG packetPeriod = (ULONGLONG)m_PacketSize * HNS_PER_SEC / bytesPerSecond;
+            const ULONGLONG positivePeriod = packetPeriod ? packetPeriod : 1;
+            // Rebase the next deadline to now + one negotiated packet period.
+            // No packet number, payload, slot validity, or completion is invented.
+            m_GlitchAdjust += (ULONGLONG)delay + positivePeriod;
 #if defined(SDPCM_SYNTHETIC_TRACE)
-        const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
-        PcmDiagTimer(m_Stream,52,current,current,(ULONGLONG)delay,STATUS_SUCCESS);
+            const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+            PcmDiagTimer(m_Stream,53,current,current,(ULONGLONG)delay,STATUS_SUCCESS);
 #endif
-
-        StreamPassCallback();
-
-        return;
+            delay = -(LONGLONG)positivePeriod;
+        }
+        else
+        {
+            m_GlitchAdjust += delay;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+            PcmDiagTimer(m_Stream,52,current,current,(ULONGLONG)delay,STATUS_SUCCESS);
+#endif
+            StreamPassCallback();
+            return;
+        }
     }
 
     // Start the timer for our next pass! Note the timer isn't periodic.
@@ -663,8 +678,20 @@ CStreamEngine::UpdatePosition()
     bytesPerSecond = GetBytesPerSecond();
     currentTime = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
 
-    // Update position
-    m_Position = m_StartPosition - m_GlitchAdjust + (currentTime - m_StartTime) * bytesPerSecond / HNS_PER_SEC;
+    // The scheduling adjustment is in HNS, not bytes. For the render
+    // candidate apply it to elapsed time before conversion to byte position.
+    // Keep the established capture path untouched.
+    if (m_DeferRenderCatchup)
+    {
+        const ULONGLONG elapsed = currentTime >= m_StartTime ? currentTime - m_StartTime : 0;
+        const ULONGLONG adjustment = m_GlitchAdjust;
+        const ULONGLONG effective = elapsed >= adjustment ? elapsed - adjustment : 0;
+        m_Position = m_StartPosition + effective * bytesPerSecond / HNS_PER_SEC;
+    }
+    else
+    {
+        m_Position = m_StartPosition - m_GlitchAdjust + (currentTime - m_StartTime) * bytesPerSecond / HNS_PER_SEC;
+    }
 }
 
 _Use_decl_annotations_
@@ -707,6 +734,7 @@ CRenderStreamEngine::CRenderStreamEngine(
     : CStreamEngine(Stream, StreamFormat, Offload, CircuitPeakmeter), m_PcmSource{}
 {
     PAGED_CODE();
+    m_DeferRenderCatchup = true;
     m_PcmSource.device = Device;
 #if defined(SDPCM_SYNTHETIC_TRACE)
     m_PcmSource.diagnosticStream = Stream;

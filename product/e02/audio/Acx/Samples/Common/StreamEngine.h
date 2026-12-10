@@ -246,6 +246,7 @@ protected:
     ULONGLONG           m_StartTime;
     ULONGLONG           m_StartPosition;
     ULONGLONG           m_GlitchAdjust;
+    bool                m_DeferRenderCatchup = false; // render-only overdue recovery candidate
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;
