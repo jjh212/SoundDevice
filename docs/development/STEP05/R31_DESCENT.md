@@ -1,0 +1,6 @@
+# R3.1 resume descent after terminal-boundary fix
+[한국어](R31_DESCENT_KO.md)
+
+2026-12-11. [Candidate 057b907c4f9f431017ba1eee927199083c9dd5f2](https://github.com/jjh212/SoundDevice/blob/057b907c4f9f431017ba1eee927199083c9dd5f2/docs/development/STEP05/R3_TERMINAL_FIX.md). Clone frozen R3 tree after checking 44 blobs and unsigned SYS/INF. Only driver change: same-owner, exact-size RECEIVE cancellation consistency after terminal latch in PcmDelivery.cpp. StreamEngine.cpp/h unchanged. Tester 36ff15506bacfbf155b1283d07ad015a3e141513 preserves original exception and P1/P2 comparison on unavailable terminal without weakening gate. One driver and one user build, existing signer, restore original installed product. Preserve R3 source/package/evidence.
+
+Resume 64→60→56→52→49→48, 10/10/10/60s each, at most 24 trials/540s nominal signal. Prior R3 72/68 not repeated and not R3.1 regression approval. Acer X34 P AMD DP shared YouTube and interactive load. First negotiation/PCM/terminal/diagnostic failure stops. Clock/jitter/latency descriptive, B53/54/55 recorded. Original Win32 failure not recorded, exact cause hypothesis requires field verification. Windows build/run pending. Register results/artifacts.
