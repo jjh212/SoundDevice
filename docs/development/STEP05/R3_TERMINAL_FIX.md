@@ -1,0 +1,8 @@
+# R3.1 — consistent RECEIVE cancellation at terminal boundary
+[한국어](R3_TERMINAL_FIX_KO.md)
+
+Frozen R3 7c3dbf2a37c40a2dcf0bdb79921767a6ad54f379. Offline parsing of 64 T1 ETL: provider d5014712-83f2-4c61-92a4-2611557a1002, event2 7501 single-chunk records, event3 269 rows. P1 and P2 headers/payload exact 7501/7501 (480064 frames). Observed branch13 zero, 53 one (134 HNS + floor(T)=13333 HNS), 54=235, 55=9 (13467 HNS fully repaid). GUID/80-byte EVENT_HEADER/descriptor/record length parsing, cross-check against Windows-decoded 68 T4 counts. Original terminal status and actual failing Win32 code not recorded.
+
+Source defect: same-epoch valid RECEIVE racing source STOP/DRAINING gets STATUS_CANCELLED if latch occurs after reservation, STATUS_INVALID_DEVICE_STATE at first check. Client pump recognizes ERROR_OPERATION_ABORTED or ERROR_INVALID_STATE with confirmed draining. Historical WDK19H1 mapping STATUS_INVALID_DEVICE_STATE 0xC0000184 -> ERROR_BAD_COMMAND 22 (https://www.osr.com/wp-content/uploads/NTtoDos.pdf). Actual host error unobserved. Consistent with 64 aborted=5 vs normal 6, hypothesis not proven exact cause. Fix initial branch for valid owner, exact buffer size and DRAINING or later: reject with STATUS_CANCELLED zero bytes. No registration/copy/success after latch; wrong owner/size, actual FAULT, terminal/exactness gate preserved. RUN path, R3 clock/spacing, PCM and ABI unchanged. Tester 36ff15506bacfbf155b1283d07ad015a3e141513 preserves original STOP/drain exception and separate P1/P2 evidence without relaxing gate.
+
+Windows compile/run pending. Freeze prior R3 source/package, separate R3.1 candidate. Resume 64 then 60/56/52/49/48, 10/10/10/60, same PCM gate. Existing 72/68 are R3 evidence only, not R3.1 regression approval.

@@ -220,6 +220,11 @@ void PostReceive(ControlContext* c, WDFREQUEST request, const Input& input, size
     {
         Lock guard;
         if (!IsOwner(c, request, input, false)) result = STATUS_ACCESS_DENIED;
+        // A valid same-epoch re-post can race source STOP before registration.
+        // Match the existing cancellation path after registration: reject
+        // with zero bytes, never admit a request after the terminal latch.
+        else if (outBytes == OutputBytes && c->status.state >= StateDraining)
+            result = STATUS_CANCELLED;
         else if (Accepts(c)) {
             if (outBytes != OutputBytes) result = STATUS_INVALID_BUFFER_SIZE;
             else if (Queued(c) + c->inFlight + c->registrations >= CreditCap)
