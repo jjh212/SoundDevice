@@ -14,6 +14,9 @@ STEP 09 approved actual package, file hashes, signatures and existing installati
 ## Implementation and confirmation scope
 In authorized isolated environment verify actual installation, device load, direct PCM acquisition, lossless independent receiver delivery, normal stop and removal of the same package. Reuse valid evidence and test only changed final paths as needed. Register actual downloadable test-release files with version, source, SHA-256, results, environment limitations and installation/use/removal instructions. Retain maintainer release approval boundaries.
 
+### Apply final product naming specification
+Directly compare the FIXED product identity in the overall directive with the installed Windows device name DSDPCM (Sound-Device), driver name Sound-Device, manufacturer DSDPCM, and brand/lineup/product/full name in distribution documentation. Record OS-generated display prefixes/suffixes separately from configured names.
+
 ## Prohibitions
 No claiming distribution completion from source/reports/hashes alone, unverified product PASS, production-signing claims or unauthorized production release. Retain the common prohibitions and preservation rules of the overall directive.
 
