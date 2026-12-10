@@ -84,7 +84,10 @@ try {
     Set-Content -LiteralPath (Join-Path $work 'Failure.txt') -Value $message -Encoding UTF8
 } finally {
     @{Phase=$phase;ExitCode=$code;UpstreamSha=$sha;FrozenCommonSha=$frozen;Contract='original';DriverInstalled=$false;PcmMeasured=$false} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'PreparationStatus.json') -Encoding UTF8
-    Get-ChildItem -LiteralPath $work -Recurse -File | Sort-Object FullName | ForEach-Object {
+    # Snapshot the file list before opening the manifest; never hash the manifest itself.
+    $manifest=Join-Path $work 'FileHashes.csv'
+    $evidenceFiles=@(Get-ChildItem -LiteralPath $work -Recurse -File | Where-Object {$_.FullName -ne $manifest} | Sort-Object FullName)
+    $evidenceFiles | ForEach-Object {
         [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash}
     } | Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'FileHashes.csv')
     # Local evidence ZIP includes only this experiment directory (no private certificate keys).
