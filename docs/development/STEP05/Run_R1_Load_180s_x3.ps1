@@ -295,26 +295,7 @@ try{
  $newLines=@(Get-Content -LiteralPath (Join-Path $pack 'AudioCodec.inf'))
  $oldVer=@($oldLines|Where-Object {$_ -match '^\s*DriverVer\s*='})
  $newVer=@($newLines|Where-Object {$_ -match '^\s*DriverVer\s*='})
- if($oldVer.Count -ne 1 -or $newVer.Count -ne 1 -or $newVer[0] -notmatch '^\s*DriverVer\s*=\s*\d{2}/\d{2}/\d{4},\d+\.\d+\.\d+\.\d+\s*
- AssertSysVersion (Join-Path $pack 'AudioCodec.sys') 'DiagnosticUnsigned'
- # Verify original cache still has its exact original files before update.
- if((Hash (Join-Path $origPack 'AudioCodec.sys')) -ne $unsignedPrior){throw 'Original build cache changed; no install'}
- $phase='SIGN'
- $package=Join-Path $work 'Diagnostic'
- New-Item -ItemType Directory -Path $package|Out-Null
- foreach($ext in @('sys','inf')){Copy-Item -LiteralPath (Join-Path $pack ("AudioCodec."+$ext)) -Destination $package}
- Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,(Join-Path $package 'AudioCodec.sys')) (Join-Path $work 'SignSys.log')
- Checked $inf2cat @("/driver:$package",'/os:10_25H2_X64','/uselocaltime') (Join-Path $work 'Inf2Cat.log')
- Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,(Join-Path $package 'AudioCodec.cat')) (Join-Path $work 'SignCat.log')
- PackageVerify $package 'Diagnostic'
- AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'DiagnosticSigned'
- $newSys=Hash (Join-Path $package 'AudioCodec.sys')
- $newInfHash=Hash (Join-Path $package 'AudioCodec.inf')
- $newCatHash=Hash (Join-Path $package 'AudioCodec.cat')
- $signed=$true
- if($newSys -eq $baselineDiagnosticSys -or $newSys -eq $priorSys){throw 'Candidate signed SYS equals baseline'}
- @{DiagnosticSource=$sourceSha;PriorSource=$priorSource;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=(Hash (Join-Path $package 'AudioCodec.cat'));BuildRoot=$buildRoot;UserBuildPerformed=$false;DriverBuildPerformed=$true;DriverSigningPerformed=$true;UserBinaryReused=$true;SyntheticTrace=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
-){throw 'Invalid INF DriverVer stamp'}
+ if($oldVer.Count -ne 1 -or $newVer.Count -ne 1 -or $newVer[0] -notmatch '^\s*DriverVer\s*=\s*\d{2}/\d{2}/\d{4},\d+\.\d+\.\d+\.\d+\s*$'){throw 'Invalid INF DriverVer stamp'}
  $oldOther=@($oldLines|Where-Object {$_ -notmatch '^\s*DriverVer\s*='})
  $newOther=@($newLines|Where-Object {$_ -notmatch '^\s*DriverVer\s*='})
  if($oldOther.Count -ne $newOther.Count -or [string]::Join([Environment]::NewLine,$oldOther) -cne [string]::Join([Environment]::NewLine,$newOther)){throw 'INF differs beyond DriverVer'}
@@ -333,7 +314,10 @@ try{
  AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'DiagnosticSigned'
  $newSys=Hash (Join-Path $package 'AudioCodec.sys')
  $newInfHash=Hash (Join-Path $package 'AudioCodec.inf')
- @{DiagnosticSource=$sourceSha;PriorSource=$priorSource;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=(Hash (Join-Path $package 'AudioCodec.cat'));BuildRoot=$buildRoot;UserBuildPerformed=$false;DriverBuildPerformed=$true;SyntheticTrace=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
+ $newCatHash=Hash (Join-Path $package 'AudioCodec.cat')
+ $signed=$true
+ if($newSys -eq $baselineDiagnosticSys -or $newSys -eq $priorSys){throw 'Candidate signed SYS equals baseline'}
+ @{DiagnosticSource=$sourceSha;PriorSource=$priorSource;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=(Hash (Join-Path $package 'AudioCodec.cat'));BuildRoot=$buildRoot;UserBuildPerformed=$false;DriverBuildPerformed=$true;DriverSigningPerformed=$true;UserBinaryReused=$true;SyntheticTrace=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
  $phase='UPDATE'
  AssertIdentity $priorSys $oldInfHash 'PreUpdate'
  @{State='UPDATE_ABOUT_TO_BE_ATTEMPTED';Adapter=$instance;RollbackPackage=$rollbackCopy;PriorSys=$priorSys;PriorInf=$oldInfHash;PriorCat=$oldCatHash;OriginalEndpoint=$beforeEndpoint;Devcon=$devcon}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'RecoveryPlan.json') -Encoding UTF8
