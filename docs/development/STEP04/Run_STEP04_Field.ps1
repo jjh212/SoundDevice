@@ -1,17 +1,18 @@
-# STEP04: explicit ACX bridge pin name; both user tools reused; retain verified install on success.
+# STEP04 integrated source build / signing / installation / endpoint name / PCM verification.
 # Based on E02 Prepare_1ms.ps1 / R20 identity checks. No boot/trust/power changes.
 [CmdletBinding()]
 param(
  [ValidateSet('Build','Field')][string]$Mode='Build',
+ [switch]$FreshBuild,
  [switch]$ConfirmIsolatedTestHostAndRecovery,
  [switch]$ConfirmExistingLabSignerAndDriverUpdate,
  [switch]$ConfirmOtherAudioStopped,
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='877e50c746d7980fbbedca76720ff0367b7b620b'
+$sourceSha='f766e19df9a11219de8543c4594bd9d0513e76e5'
 $userBuiltSourceSha='0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b'
-$previousDriverSourceSha='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5'
+$previousDriverSourceSha='877e50c746d7980fbbedca76720ff0367b7b620b'
 $userTestBuiltSourceSha='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5'
 $driverBuiltSourceSha=$null
 $driverBuildPerformed=$false
@@ -40,6 +41,9 @@ Write-Host "RESULT_FOLDER=$work"
 $phase='PREFLIGHT';$code=2;$testExit=$null;$updateAttempted=$false
 $rollbackState='NOT_NEEDED';$instance=$null;$oldInfHash=$null;$newSys=$null;$newInfHash=$null
 $devcon=$null;$rollbackReady=$false;$rollbackCopy=$null;$keepInstalled=$false
+$regPath=$null;$nameBackup=$null;$nameChanged=$false
+$descKey='{a45c254e-df1c-4efd-8020-67d146a850e0},2'
+$friendlyKey='{a45c254e-df1c-4efd-8020-67d146a850e0},14'
 function Hash([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
 function Logged([string]$exe,[string[]]$argsList,[string]$log){
  $saved=$ErrorActionPreference
@@ -271,15 +275,21 @@ try{
  try{$key=([BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($cacheIdentity)))).Replace('-','').ToLowerInvariant()}
  finally{$sha256.Dispose()}
  $cache=Join-Path $root ("STEP04_SyntheticCache_"+$key.Substring(0,24))
+ if($FreshBuild){$cache=Join-Path $root ('STEP04_Fresh_'+$sourceSha.Substring(0,12)+'_'+[guid]::NewGuid().ToString('N').Substring(0,8))}
+ $freshCache=$false
  New-Item -ItemType Directory -Path $cache -Force | Out-Null
  # Exclusive local cache lease for entire invocation; no parallel cache writers.
  $cacheLock=[IO.File]::Open((Join-Path $cache 'Cache.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
  $checkout=Join-Path $cache 'Pinned'
  $srcRoot=Join-Path $cache 'Source'
  $readySource=Join-Path $cache 'SourceReady.txt'
- if(-not(Test-Path -LiteralPath $readySource -PathType Leaf)){throw 'Previous successful source cache missing; no full build'}
- $marker=(Get-Content -LiteralPath $readySource -Raw).Trim()
- if($marker -notin @($previousDriverSourceSha,$sourceSha)){throw 'Unexpected source cache revision; no reuse'}
+ if(-not(Test-Path -LiteralPath $readySource -PathType Leaf)){
+  if(-not $FreshBuild -and (Test-Path -LiteralPath $srcRoot)){throw 'Incomplete existing cache; explicit -FreshBuild required'}
+  $freshCache=$true;$marker=''
+ }else{
+  $marker=(Get-Content -LiteralPath $readySource -Raw).Trim()
+  if($marker -notin @($previousDriverSourceSha,$sourceSha)){throw 'Unexpected cache revision; explicit -FreshBuild available'}
+ }
  if($marker -eq $previousDriverSourceSha){
   $priorDriverManifest=Join-Path $cache ('DriverArtifacts_'+$previousDriverSourceSha+'.json')
   $priorPack=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec'
@@ -308,26 +318,26 @@ try{
  }
  $entries=@(& $git -C $checkout ls-tree -r $sourceSha -- product/e02)
  if($LASTEXITCODE -ne 0 -or $entries.Count -ne 44){throw 'Pinned product tree count mismatch'}
- # Compare against Field 09 built product. Only INF and render pin name code changed.
- $builtEntries=@(& $git -C $checkout ls-tree -r $previousDriverSourceSha -- product/e02)
- if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Prior built source tree unavailable'}
- $changedInputs=@(
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.inf';Old='fb0054fd680d7d35763311ed710d7ffc12d68e85';New='959a9ff1177891f3a07b1dc74a4851ed1393edcd'},
-  @{Path='product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp';Old='7a6428bd85a882d6cac7833efe06474382d7ebeb';New='d586a1ad31be0b8892df5af6ca497b9647cee79a'}
- )
- $builtOther=@($builtEntries)
- $currentOther=@($entries)
- foreach($change in $changedInputs){
-  $relative=$change.Path
-  $oldEntry="100644 blob $($change.Old)`t$relative"
-  $newEntry="100644 blob $($change.New)`t$relative"
-  if(@($builtOther | Where-Object {$_ -ceq $oldEntry}).Count -ne 1 -or
-     @($currentOther | Where-Object {$_ -ceq $newEntry}).Count -ne 1){throw "Unexpected naming input: $relative"}
-  $builtOther=@($builtOther | Where-Object {$_ -cne $oldEntry})
-  $currentOther=@($currentOther | Where-Object {$_ -cne $newEntry})
+ # Only the two driver files restoring Field 09 topology differ.
+ if(-not $freshCache){
+  $builtEntries=@(& $git -C $checkout ls-tree -r $previousDriverSourceSha -- product/e02)
+  if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Prior built source tree unavailable'}
+  $changedInputs=@(
+   @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.inf';Old='959a9ff1177891f3a07b1dc74a4851ed1393edcd';New='fb0054fd680d7d35763311ed710d7ffc12d68e85'},
+   @{Path='product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp';Old='d586a1ad31be0b8892df5af6ca497b9647cee79a';New='7a6428bd85a882d6cac7833efe06474382d7ebeb'}
+  )
+  $builtOther=@($builtEntries);$currentOther=@($entries)
+  foreach($change in $changedInputs){
+   $relative=$change.Path
+   $oldEntry="100644 blob $($change.Old)`t$relative"
+   $newEntry="100644 blob $($change.New)`t$relative"
+   if(@($builtOther | Where-Object {$_ -ceq $oldEntry}).Count -ne 1 -or
+      @($currentOther | Where-Object {$_ -ceq $newEntry}).Count -ne 1){throw "Unexpected source input: $relative"}
+   $builtOther=@($builtOther | Where-Object {$_ -cne $oldEntry});$currentOther=@($currentOther | Where-Object {$_ -cne $newEntry})
+  }
+  if($builtOther.Count -ne 42 -or $currentOther.Count -ne 42 -or
+     ($builtOther -join "`n") -cne ($currentOther -join "`n")){throw 'Unexpected changes outside restored naming inputs'}
  }
- if($builtOther.Count -ne 42 -or $currentOther.Count -ne 42 -or
-    ($builtOther -join "`n") -cne ($currentOther -join "`n")){throw 'Unexpected changes outside pin naming inputs'}
  $restored=0
  $manifest=@(foreach($entry in $entries){
   if($entry -notmatch '^100644 blob ([0-9a-f]{40})\t(product/e02/.+)$'){throw "Unexpected tree entry: $entry"}
@@ -355,6 +365,33 @@ try{
  $pack=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec'
  $driverNames=@('AudioCodec.sys','AudioCodec.inf')
  $driverManifest=Join-Path $cache ('DriverArtifacts_'+$sourceSha+'.json')
+ if($freshCache){
+  $phase='USER_BUILD'
+  $userNames=@('PcmReceiver.exe','PcmStep04Test.exe')
+  $diagnosticUser=Join-Path $cache ('UserTools_'+$sourceSha)
+  New-Item -ItemType Directory -Path $diagnosticUser -Force | Out-Null
+  $userManifest=Join-Path $cache ('UserArtifacts_'+$sourceSha+'.json')
+  $src=Join-Path $srcRoot 'product\e02'
+  $batch=@"
+@echo off
+call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
+if errorlevel 1 exit /b 1
+cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "$src\consumer\PcmReceiver.cpp" /Fe:PcmReceiver.exe
+if errorlevel 1 exit /b 1
+cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "$src\tools\PcmStep04Test.cpp" /Fe:PcmStep04Test.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib
+exit /b %errorlevel%
+"@
+  [IO.File]::WriteAllText((Join-Path $diagnosticUser 'BuildUser.cmd'),$batch,[Text.Encoding]::Default)
+  Push-Location $diagnosticUser
+  try{Checked $env:ComSpec @('/d','/c','BuildUser.cmd') (Join-Path $work 'UserBuild.log')}finally{Pop-Location}
+  $userBuildPerformed=$true;$userBuiltSourceSha=$sourceSha;$userTestBuiltSourceSha=$sourceSha
+  SaveCache $userManifest $diagnosticUser $userNames $toolIdentity
+  $user=Join-Path $work 'UserTools'
+  New-Item -ItemType Directory -Path $user | Out-Null
+  foreach($name in $userNames){Copy-Item -LiteralPath (Join-Path $diagnosticUser $name) -Destination $user}
+  if(-not(CheckCache $userManifest $user $userNames $toolIdentity)){throw 'Fresh user output mismatch'}
+  $buildDecision='USER_BUILT_FROM_PINNED_SOURCE'
+ }else{
  $phase='USER_REUSE'
  $cachedUser=Join-Path $cache ('UserTools_'+$userBuiltSourceSha)
  $userNames=@('PcmReceiver.exe','PcmStep04Test.exe')
@@ -399,12 +436,14 @@ try{
  @{SourceSha=$sourceSha;ReceiverBuiltSourceSha=$userBuiltSourceSha;TestBuiltSourceSha=$userTestBuiltSourceSha;
   OriginalManifestPath=$originalUserManifest;OriginalManifestSHA256=(Hash $originalCopy);
   PriorDiagnosticManifestPath=$diagnosticManifest;PriorDiagnosticManifestSHA256=(Hash $diagCopy);
-  ReuseBasis='42/44 inputs identical to Field 09 build; only driver pin name and INF changed';
+  ReuseBasis='Product 44/44 identical to Field 09 build of existing user EXEs; restored driver files only';
   ReceiverBuildPerformed=$false;TestBuildPerformed=$false} |
   ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'UserReuse.json') -Encoding UTF8
  $buildDecision='RECEIVER_REUSED_VERIFIED;EXISTING_TEST_NAMECHECK_REUSED'
  Write-Host "RECEIVER_REUSED_VERIFIED RECEIVER_SOURCE=$userBuiltSourceSha TEST_SOURCE=$userTestBuiltSourceSha TEST_BUILD_PERFORMED=$userBuildPerformed"
 
+
+ }
  $phase='SYNTHETIC_BUILD'
  $driverDir=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver'
  $sln=Join-Path $driverDir 'AudioCodec.sln'
