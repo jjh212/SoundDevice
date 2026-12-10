@@ -34,3 +34,6 @@ Target e9f17440b470903353c3358d7d1b35f9d2e2d28f. [Reviewer record](STEP01/REVIEW
 
 ## Verifier progression approval (2026-12-10)
 By designer delegation, [STEP01 progression approval](STEP01/PROGRESSION.md): source basis PASS, STEP02 authorized. D-STEP01-01 binary preservation/independent verification, D-STEP01-02 raw evidence and D-STEP01-05 sharing remain separately tracked OPEN. Preserve prior HOLD and initial failures. No repeat experiments.
+
+## Artifact preservation follow-up (2026-12-10)
+Retain independent review and progression authorization. D-STEP01-01: source PASS; package original hash matches (implementer), restricted access/independent check OPEN. D-STEP01-02: 23/23 originals match, three more actual files registered (7/23 plus ledger), existing timing ZIP 8/8 byte match; remaining sharing OPEN. D-STEP01-05: public ZIP upload and stable private access OPEN. Initial registration failed when reviewer advanced HEAD; re-register on latest HEAD preserving authorization (D-STEP01-04 follow-up, resolved). [Evidence](STEP01/EVIDENCE.md). No product code changes or new experiments. STEP02 authorization unaffected.
