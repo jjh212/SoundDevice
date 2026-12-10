@@ -1,0 +1,6 @@
+# STEP07 diagnostic build succeeded / INF stamp gate correction (2026-12-10)
+[한국어](BURST_RESUME_KO.md)
+
+Original STEP07_BURST_20261210-231935_de2603c8.zip SHA256 11A805414ADCB740B2D2CACAF477892C70B7D8A3336439DC29D3AF0CE50B9449; 17/17 manifest items verified. MSBuild success 8.78s, zero warnings/errors. WDK DriverVer=12/10/2026,23.19.57.826 observed. Prior compound gate rejected equal SYS or differing INF; automatic stamping likely, built SYS/INF not included in ZIP so not yet directly verified. No update, no recovery needed, no PCM run. Product/diagnostic source and original script unchanged.
+
+[Resume_Burst_Diagnostic.ps1](Resume_Burst_Diagnostic.ps1) reuses built output without compilation. Verifies exact prior manifest and 17 entries, 44 source blobs, linker/stamped output versus packaged copies, changed SYS/version resources and identical INF lines except the one exact DriverVer stamp before signing/install. Original output hashes were not captured at the prior stop and are first recorded now. Original identity and recovery procedure retained. One 60s diagnostic then restore original successful package; actual Windows resume/recovery untested. Not a defect fix or independent approval. Original ZIP not published.
