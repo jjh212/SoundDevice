@@ -1,0 +1,13 @@
+# E03 — field preparation and evidence retention directive
+[한국어](FIELD_PREPARATION_KO.md)
+
+2026-12-10 KST. Designer conveyed independent approval: D-COMMON-01 1/1 resolved, common tester frozen at 7747bda8dc5c2c42958f9a85456f3fd719532aed. Additional directive: record all experiment content with results and artifacts in Git. Follow [constitution](../../../AGENTS.md) sections 3, 6, 7 and [plan](PLAN.md).
+
+## Preparation stage 1 (before actual installation)
+[Build_E03_Preparation.ps1](scripts/Build_E03_Preparation.ps1) invokes existing environment probe, pinned source archive/instrumentation patch, and original build-driver.ps1. Build only instrumented driver with original contract (not baseline rebuild). Sign SYS/CAT using existing lab signer; generate catalog and verify signatures/membership. /pa verification is experimental package signature verification, not production kernel signing or loaded-image evidence. Read existing trust/power/boot state only. No device installation or PCM playback. One user invocation; estimated setup/build/sign/archive 30–120 seconds (unmeasured). Stop/preserve environment/build/signing failures. Output artifact ZIP and individual SHA256. Compile frozen common tester through the unchanged runner in subsequent original-contract query, avoiding duplicate builds.
+
+## Remaining field preparation
+Confirm isolated test environment and recovery before installing one E03 device and verifying exact PnP instance/service/package file hash/endpoint ownership. Query original contract only; if min>10000hns, evaluate existing approved 1ms patch feasibility. Actual 72-frame PCM test only after separate field execution confirmation. No E01/E02 device/source/contract changes. No E04–E07 work. Actual installation/cleanup procedure not finalized; this stage is build-only.
+
+## Evidence retention
+Identify every successful/failed attempt by unique directory and pinned SHA. Record plan, scripts, source SHA, modified source, build/run/install/cleanup logs, actual results, full PCM/ETL/timestamps, artifact hashes, evidence index and candidate comparison in Git. Small publishable originals go into Git; link large publishable originals via stable versioned artifacts with SHA256 and retrieval instructions. No personal data, protected media or signing private keys in public records. User-local ZIP/binaries not yet received. Distinguish console transcription, hashes, received originals and independently rehashed evidence. Register actual artifacts after receipt and publication suitability review. Maintain paired bilingual reports. No claim of execution/build/measurement/independent approval.
