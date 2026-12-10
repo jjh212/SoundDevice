@@ -10,9 +10,9 @@ param(
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='f766e19df9a11219de8543c4594bd9d0513e76e5'
+$sourceSha='aa117c9ca63fc93a33b73ee158bdbc29022a12a4'
 $userBuiltSourceSha='0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b'
-$previousDriverSourceSha='877e50c746d7980fbbedca76720ff0367b7b620b'
+$previousDriverSourceSha='f766e19df9a11219de8543c4594bd9d0513e76e5'
 $userTestBuiltSourceSha='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5'
 $driverBuiltSourceSha=$null
 $driverBuildPerformed=$false
@@ -423,25 +423,11 @@ try{
  }
  $entries=@(& $git -C $checkout ls-tree -r $sourceSha -- product/e02)
  if($LASTEXITCODE -ne 0 -or $entries.Count -ne 44){throw 'Pinned product tree count mismatch'}
- # Only the two driver files restoring Field 09 topology differ.
+ # Retry with the exact previous 44/44 product inputs. No PCM source change.
  if(-not $freshCache){
   $builtEntries=@(& $git -C $checkout ls-tree -r $previousDriverSourceSha -- product/e02)
-  if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Prior built source tree unavailable'}
-  $changedInputs=@(
-   @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.inf';Old='959a9ff1177891f3a07b1dc74a4851ed1393edcd';New='fb0054fd680d7d35763311ed710d7ffc12d68e85'},
-   @{Path='product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp';Old='d586a1ad31be0b8892df5af6ca497b9647cee79a';New='7a6428bd85a882d6cac7833efe06474382d7ebeb'}
-  )
-  $builtOther=@($builtEntries);$currentOther=@($entries)
-  foreach($change in $changedInputs){
-   $relative=$change.Path
-   $oldEntry="100644 blob $($change.Old)`t$relative"
-   $newEntry="100644 blob $($change.New)`t$relative"
-   if(@($builtOther | Where-Object {$_ -ceq $oldEntry}).Count -ne 1 -or
-      @($currentOther | Where-Object {$_ -ceq $newEntry}).Count -ne 1){throw "Unexpected source input: $relative"}
-   $builtOther=@($builtOther | Where-Object {$_ -cne $oldEntry});$currentOther=@($currentOther | Where-Object {$_ -cne $newEntry})
-  }
-  if($builtOther.Count -ne 42 -or $currentOther.Count -ne 42 -or
-     ($builtOther -join "`n") -cne ($currentOther -join "`n")){throw 'Unexpected changes outside restored naming inputs'}
+  if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44 -or
+     ($builtEntries -join "`n") -cne ($entries -join "`n")){throw 'Retry requires all 44 product inputs unchanged'}
  }
  $restored=0
  $manifest=@(foreach($entry in $entries){
@@ -541,7 +527,7 @@ exit /b %errorlevel%
  @{SourceSha=$sourceSha;ReceiverBuiltSourceSha=$userBuiltSourceSha;TestBuiltSourceSha=$userTestBuiltSourceSha;
   OriginalManifestPath=$originalUserManifest;OriginalManifestSHA256=(Hash $originalCopy);
   PriorDiagnosticManifestPath=$diagnosticManifest;PriorDiagnosticManifestSHA256=(Hash $diagCopy);
-  ReuseBasis='Product 44/44 identical to Field 09 build of existing user EXEs; restored driver files only';
+  ReuseBasis='Product 44/44 identical to prior integrated build and Field 09; unchanged user EXEs';
   ReceiverBuildPerformed=$false;TestBuildPerformed=$false} |
   ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $work 'UserReuse.json') -Encoding UTF8
  $buildDecision='RECEIVER_REUSED_VERIFIED;EXISTING_TEST_NAMECHECK_REUSED'
