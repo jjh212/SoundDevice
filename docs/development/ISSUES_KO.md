@@ -81,3 +81,6 @@
 
 ## STEP04 현장 실행 03
 [사용자 모드 수정 지시](STEP04/USER_BUILD_FIX_KO.md). D-STEP04-04/05/06 현장 PASS: 소스 44/44, 드라이버 오류/경고 0/0, 8.70초. D-STEP04-07 OPEN: PcmClient.h C2872 3건. 설치 미진입, STEP04 HOLD.
+
+## STEP04 사용자 모드 컴파일 수정 후보 (2026-12-10)
+[수정 결과 및 독립 검증 요청](STEP04/USER_BUILD_FIX_RESULT_KO.md). 제품 `0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b`, 스크립트 `68505bc6c483400f80f53bbcd42a8e34d1c210d2`. D-STEP04-04/05/06 실제 PASS 유지. D-STEP04-07 Unknown 3곳 한정 수정, 사용자 컴파일 확인 전 OPEN. 성공 드라이버 `73266da35bff3eb7caa43dc8e16f58c2a69b961a`의 원본 manifest 및 실제 SYS/INF 신원 일치 시에만 재사용, 드라이버 재빌드 경로 제거. 실제 빌드/설치/시험 미수행, STEP04 HOLD 및 STEP05 불승인 유지.
