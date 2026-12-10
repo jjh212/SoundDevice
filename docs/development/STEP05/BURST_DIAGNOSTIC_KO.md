@@ -1,0 +1,10 @@
+# STEP07 Branch 13 — 단일 원인 판별 진단 준비
+[English](BURST_DIAGNOSTIC.md) | 한국어
+
+2026-12-10. [분석](BURST_COMPLETION_ANALYSIS_KO.md), A FAIL 유지. 기존 성공 제품 f766e19df9a11219de8543c4594bd9d0513e76e5 및 통합 개발 브랜치 제품 동결. 별도 진단 브랜치 codex/e02-step07-burst-diagnostic, 소스 [9fd10704f749fee5e14b91232870f0480dc52b11](https://github.com/jjh212/SoundDevice/commit/9fd10704f749fee5e14b91232870f0480dc52b11). 44개 중 3개(PcmDelivery.h/.cpp, StreamEngine.cpp) 합성 진단 전용 변경. 기존 PcmSubmit/PcmPublish/타이머/ACX 반환/보호/PCM copy 및 공개 ABI의 정상 동작 로직 미변경. 정상 제품에 병합 금지.
+
+## 원인 판별
+기존 ETW id3/26 words 및 기존 시험기 그대로. 최초 24 rows 출력 후 고정 32 rows(3,328 bytes) 최신 이력만 보존, 실패 시 flush 및 실패 row. 정상 중 추가 ETW 출력 없음. branch 1/2/3/13/30은 기존 의미. 신규 branch40/41: packet=각 현재/다음 예상 세대, slot_index=실제 물리 슬롯, flags=기대 합성 토큰과 일치한 frame 수, eos_bytes=표본 72, slot_valid/packet=기존 등록 상태. 48k PCM16 stereo/288 bytes/실제 승인 source/보호 해제 상태의 합성 시험만 비교. 원시 PCM/커널 포인터 추가 출력 없음. branch50: packet=완료 번호, ntstatus=실제 NotifyPacketComplete 반환, flags/eos_bytes=완료 QPC low/high. branch52: 기한 경과 후 즉시 처리 분기, flags/eos_bytes=delay 100ns low/high. row QPC는 lock 안 관측 시각. 상세값은 64bit 결합. 링 읽기는 OS 쓰기와 동시일 수 있으며 관측을 정규 admission 근거로 사용하지 않는다. 계측 자체가 타이밍을 바꿀 수 있음. 정상 60초에서 재현 안 되면 원인 미확정, 성공으로 간주하지 않는다. 기존 실패/보호/누락 gate 유지.
+
+## 현장 실행
+[Run_Burst_Diagnostic.ps1](Run_Burst_Diagnostic.ps1). 기존 A의 실제 시험기 SHA256 B4827531696DFDFB87CC1A2110B39CEE11077991B768EDF92A9A3154ACA3C008 재사용(사용자 도구 빌드 없음), 성공 22:17 설치 SYS/INF/CAT와 복구 package/기존 toolchain/endpoint/서명 검증 선행. 기존 캐시의 증분 트리를 별도 작업경로에 복사하고 44개 baseline 및 diagnostic blob 대조; /t:Build 1회, 경로 변경으로 추가 컴파일 가능. 기존 캐시와 성공 스크립트 미변경. 합성 trace diagnostic 서명·설치 후 48k/16/72 60초 단독 1회; exact name gate에서만 해당 원래 topology에 기존 2개 속성 복원 후 측정 시작 허용. 실제 PCM 실패 후 재시험 금지. 성공/실패와 관계없이 원래 STEP04 성공 package 복원, 원래 동일 endpoint 존재 및 저장 속성 readback 확인(복원 후 실제 live MMDevice 이름 재조회는 미확인), 실패 시 HOLD. 기존 격리 시험 호스트, 기존 signer/권한만, boot/trust/ACL/power 변경 및 강제 재부팅 금지. 진단 빌드/설치/복구는 실제 Windows 미실행, 시스템 장애 시 자동 복구 보장 불가. 원자료 ZIP, 결과와 복구 판정 분리. STEP05 A/B/C 완료 또는 독립 승인 아님. STEP08 선행 금지.
