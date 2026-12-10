@@ -108,3 +108,6 @@
 
 ## STEP04 빌드 및 PCM 취득·공급 성공 검수요청 (2026-12-10)
 [최종 검수요청](STEP04/FINAL_REVIEW_REQUEST_KO.md). 설계자 확정 성공 제품 f766e19df9a11219de8543c4594bd9d0513e76e5, 스크립트 7c12773492f1134dc1513c4cf8bb24ee42c50520. D-STEP04-01 정상 사례 실제 성공, D-STEP04-09 동일 제품 중도 실패 이력 OPEN, 이전 전원/경쟁 결함 유지. 일반 앱 취득 미승인. [YouTube 및 게임 동시 재생 고도화](STEP08/YOUTUBE_CONCURRENT_ACQUISITION_KO.md)는 설계자 지시로 STEP08에서 수행, 현재 수정 금지. 독립 검증 및 진행 승인 대기.
+
+## STEP04 추가 현장 보고 및 STEP08 이관 (2026-12-10)
+D-STEP08-01 OPEN(설계자 보고): 독점 PCM 취득 중 타 DAC가 Windows 기본 출력장치이고 실제 음원 재생 중이면 취득 PCM 노이즈 발생. [독립 장치 동시 구동 고도화](STEP08/EXCLUSIVE_OTHER_DAC_KO.md). 원자료·원인 미확인, YouTube 공유 취득 실패와 별도. STEP04 실제 소요 약 4시간(설계자 보고). 성공 제품 및 스크립트 동결, 현재 수정 없음, 독립 검수·진행 승인 대기.

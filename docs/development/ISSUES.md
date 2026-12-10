@@ -108,3 +108,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 build and PCM acquisition/delivery success review request (2026-12-10)
 [Final review request](STEP04/FINAL_REVIEW_REQUEST.md). Frozen product f766e19df9a11219de8543c4594bd9d0513e76e5, script 7c12773492f1134dc1513c4cf8bb24ee42c50520. Normal-case actual success evidence for D-STEP04-01; intermittent failure remains open for D-STEP04-09, prior power/race items retained. [YouTube/concurrent game acquisition](STEP08/YOUTUBE_CONCURRENT_ACQUISITION.md) deferred to STEP08 by designer; no current changes. Independent verification and progression approval pending.
+
+## STEP04 additional field report deferred to STEP08 (2026-12-10)
+D-STEP08-01 OPEN (designer report): noise in exclusive acquired PCM while another DAC is default Windows output and actively playing. [Concurrent-device task](STEP08/EXCLUSIVE_OTHER_DAC.md). Raw data and cause unverified; separate from YouTube shared acquisition failure. STEP04 elapsed about four hours per designer. Successful product/script frozen, no current change, independent review/progression pending.
