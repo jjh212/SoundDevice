@@ -47,6 +47,7 @@ E02 72 frames 연구 기준을 채택하고 제품 개발을 진행 중이다. �
 
 - [역할별 개발 헌법](AGENTS_KO.md)
 - [개발 목적함수 및 계획 — 초기 정본](docs/PROJECT_CHARTER_KO.md)
+- [전체 구현지시서](docs/IMPLEMENTATION_DIRECTIVE_KO.md)
 - [개발 일정표](docs/E02_DEVELOPMENT_SCHEDULE_KO.md)
 - [오픈소스 및 인증·서명 준비](docs/SIGNING_READINESS_KO.md)
 - [보안 정책](SECURITY_KO.md)
