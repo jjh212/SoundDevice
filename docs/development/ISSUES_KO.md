@@ -60,3 +60,6 @@
 
 ## STEP04 독립 소스 검증 (2026-12-10)
 [독립 검증](STEP04/REVIEW_KO.md) · [계속 구현지시서](STEP04/CONTINUE_KO.md). 종합 HOLD, STEP05 불승인. D-STEP04-01 실제 빌드/실행 HOLD 유지. D-STEP04-02 OPEN: OPEN 세션 D0 손실 종료 누락(소스 계약 불일치). D-STEP04-03 HOLD: terminal 공개와 drain/취소 완료 경쟁 확인 필요. 기존 STEP01 및 STEP02 OPEN 유지. 신규 실측 없음.
+
+## STEP04 지정 결함 수정 후보 및 실행 준비 (2026-12-10)
+[수정 결과](STEP04/CONTINUE_RESULT_KO.md) · [증거](STEP04/CONTINUE_EVIDENCE_KO.md) · [실행 준비](STEP04/FIELD_RUN_KO.md) · [재검증 요청](STEP04/RECHECK_REQUEST_KO.md). 제품 `05867ec1651afa35396be3f29621fb06ccf02fd5`, 스크립트 `784b4f8541a449aeff8dd31f02d643cd18468e1d`. D-STEP04-02 OPEN 유지: D0 손실 OPEN 포함 종료 소스 후보. D-STEP04-03 HOLD 유지: drain 예약 latch·STOP epoch 보호 소스 후보, 실제 경쟁 미검증. D-STEP04-01 HOLD: 통합 빌드/현장 실행 준비 등록, 실제 실행 없음. 기존 검증자 HOLD/STEP05 불승인·STEP01/02 OPEN 이력 유지.
