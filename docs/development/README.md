@@ -2,21 +2,21 @@
 
 English | [한국어](README_KO.md)
 
-Final objective: an installable, runnable distribution including test signing. Candidate research is closed. Product branch: `codex/e02-product-development`. [Designer-approved development schedule](../E02_DEVELOPMENT_SCHEDULE.md) · [Role constitution](../../AGENTS.md).
+Final objective: an installable, runnable distribution including test signing. Candidate research is closed. Product branch: `codex/e02-product-development`. [Overall implementation directive](../IMPLEMENTATION_DIRECTIVE.md) · [Designer-approved development schedule](../E02_DEVELOPMENT_SCHEDULE.md) · [Role constitution](../../AGENTS.md).
 
 ## Development register
 | STEP | Implementation / verification objective | Implementation | Independent review | Evidence |
 |---|---|---|---|---|
-| 01 | Freeze successful E02 and take over actual development basis | Original/source intake complete / sharing HOLD in part | Source intake PASS / preservation HOLD (progression approved) | [Directive](STEP01/DIRECTIVE.md) · [Result](STEP01/RESULT.md) · [Evidence](STEP01/EVIDENCE.md) · [Initial review](STEP01/REVIEW.md) · [Independent recheck 02](STEP01/REVIEW_02.md) · [Progression approval](STEP01/PROGRESSION.md) |
-| 02 | Direct shared PCM acquisition | Authorized to start | Unverified | [Directive](STEP02/DIRECTIVE.md) |
-| 03 | Consumer interface design | Not started | Unverified | — |
-| 04 | Lossless P1→P2 delivery | Not started | Unverified | — |
-| 05 | PCM exactness and measured latency | Not started | Unverified | — |
-| 06 | Supported PCM formats | Not started | Unverified | — |
-| 07 | Sustained stability and load | Not started | Unverified | — |
-| 08 | Actual app compatibility | Not started | Unverified | — |
-| 09 | Final build, test signing and packaging | Not started | Unverified | — |
-| 10 | Final distribution install/runtime verification and test release | Not started | Unverified | — |
+| 01 | Freeze existing successful E02 72-frame implementation and secure the actual product development basis. | Original/source intake complete / sharing HOLD in part | Source intake PASS / preservation HOLD (progression approved) | [Directive](STEP01/DIRECTIVE.md) · [Result](STEP01/RESULT.md) · [Evidence](STEP01/EVIDENCE.md) · [Initial review](STEP01/REVIEW.md) · [Independent recheck 02](STEP01/REVIEW_02.md) · [Progression approval](STEP01/PROGRESSION.md) |
+| 02 | Apply existing E02 direct driver-level PCM acquisition to the product and complete working acquisition. | Amended directive applies / authorized to start | Unverified | [Directive](STEP02/DIRECTIVE.md) |
+| 03 | Establish a public consumer contract for accurate, fast delivery of acquired PCM to independent programs. | Not started | Unverified | [Directive](STEP03/DIRECTIVE.md) |
+| 04 | Complete lossless, lowest-latency delivery of acquired PCM from P1 to independent consumer P2. | Not started | Unverified | [Directive](STEP04/DIRECTIVE.md) |
+| 05 | Establish PCM accuracy, actual latency, supply characteristics and resource cost of integrated acquisition/delivery. | Not started | Unverified | [Directive](STEP05/DIRECTIVE.md) |
+| 06 | Complete acquisition and lossless delivery compatibility for PCM formats needed in actual use. | Not started | Unverified | [Directive](STEP06/DIRECTIVE.md) |
+| 07 | Secure stable lossless supply under sustained playback, load and stream transitions. | Not started | Unverified | [Directive](STEP07/DIRECTIVE.md) |
+| 08 | Establish actual acquisition and independent consumption compatibility for browsers, games, streaming and music playback. | Not started | Unverified | [Directive](STEP08/DIRECTIVE.md) |
+| 09 | Complete an actual independently installable Release x64 test-signed distribution package. | Not started | Unverified | [Directive](STEP09/DIRECTIVE.md) |
+| 10 | Complete actual installation, execution, removal and downloadable test distribution of the final package. | Not started | Unverified | [Directive](STEP10/DIRECTIVE.md) |
 
 [Defect, failure and interruption register](ISSUES.md). The approved schedule is for designer/reviewer cost control. Do not communicate time allocations in implementation directives. Verify immediately on completion and advance. Record actual elapsed time only when established.
 
