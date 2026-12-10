@@ -14,6 +14,9 @@ STEP 03 approved public contract, STEP 02 working acquisition, existing full PCM
 ## Implementation and confirmation scope
 Connect acquired PCM and metadata to an independent receiver according to the public contract. Implement buffer lifetime, synchronization, sequence, start/stop/error/release. Reduce unnecessary copies, waits and allocations. Verify actual reads and full P1/P2 comparison.
 
+### Early application of fixed product naming
+Under additional designer authorization, apply FIXED names before the STEP 04 minimum test build. Follow the [naming directive](NAMING.md) and [minimum test scope](FIELD_SCOPE.md) together. Preserve internal identifiers, PCM contract, test safety boundaries and functional completion criteria.
+
 ## Prohibitions
 No hidden loss, silence insertion/overwrite/deletion/conversion, DSP or physical output development, or premature later comprehensive verification. Retain the common prohibitions and preservation rules of the overall directive.
 

@@ -17,6 +17,8 @@ Perform final-source Release x64 build under existing approval boundaries. Packa
 ### Apply final product naming specification
 Apply the FIXED product identity in the overall directive to actual package metadata and installation/removal documents: brand DSDPCM, lineup Sound, product Device, full name DSDPCM Sound Device, Windows device name DSDPCM (Sound-Device), driver name Sound-Device, manufacturer DSDPCM. Internal filenames, service names and hardware IDs are not separately fixed.
 
+Reuse names applied early in STEP 04. Do not build separately or change internal identifiers for naming alone. Final package/document consistency verification remains in this step.
+
 ## Prohibitions
 No unnecessary full rebuild, private-key disclosure, labeling test signing as production signing or substituting build for STEP 10 distribution verification. Retain the common prohibitions and preservation rules of the overall directive.
 
