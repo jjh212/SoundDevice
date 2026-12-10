@@ -84,3 +84,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 user-mode compilation remediation candidate (2026-12-10)
 [Result and independent recheck request](STEP04/USER_BUILD_FIX_RESULT.md). Product `0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b`, script `68505bc6c483400f80f53bbcd42a8e34d1c210d2`. Retain actual PASS D-STEP04-04/05/06. D-STEP04-07 qualify three Unknown references, OPEN pending user compilation. Reuse successful driver `73266da35bff3eb7caa43dc8e16f58c2a69b961a` only after original manifest and actual SYS/INF identity match, remove driver rebuild path. No actual build/install/test; retain STEP04 HOLD and STEP05 nonapproval.
+
+## STEP04 field attempt 04
+[SYS resource linkage correction](STEP04/RESOURCE_BUILD_FIX.md). D-STEP04-07 PASS: both user tools compiled, verified driver reuse/sign/install successful. D-STEP04-08 OPEN: missing Resources.rc project linkage and SYS version resource. PnP/service names correct, PCM test not run, prior driver restored PASS. STEP04 HOLD.
