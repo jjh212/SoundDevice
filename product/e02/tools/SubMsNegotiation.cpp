@@ -442,15 +442,20 @@ int wmain(int argc, wchar_t** argv) {
                 query.Reset();
                 hr(hp,"GetDevicePeriod");
                 std::ofstream out(dir/L"Contract.csv");
-                out<<"requested_frames,requested_hns,extensible_hr,pcm_hr,initial_hr,alignment_frames,retry_hns,retry_hr,buffer_hr,negotiated_frames,result\n";
+                out<<"requested_frames,requested_hns,rounding,extensible_hr,pcm_hr,initial_hr,alignment_frames,retry_hns,retry_hr,buffer_hr,event_hr,negotiated_frames,result\n";
                 const auto hex=[](HRESULT h) {char b[16];sprintf_s(b,"0x%08lX",static_cast<unsigned long>(h));return std::string(b);};
-                for(UINT32 f: {52u,49u,48u,40u,36u,32u,24u,16u,12u}) {
-                    const REFERENCE_TIME requested=static_cast<REFERENCE_TIME>(llround(10000000.0*f/48000.0));
+                for(UINT32 f: {48u,44u,40u,36u,32u,28u,24u,20u,16u,12u}) {
+                  const uint64_t numerator=10000000ull*f;
+                  const REFERENCE_TIME floorHns=static_cast<REFERENCE_TIME>(numerator/48000);
+                  const REFERENCE_TIME ceilHns=static_cast<REFERENCE_TIME>((numerator+47999)/48000);
+                  for(REFERENCE_TIME requested=floorHns; requested<=ceilHns; ++requested) {
+                    const char* rounding=floorHns==ceilHns?"EXACT_HNS":(requested==floorHns?"FLOOR":"CEIL");
+                    Handle event; // lifetime exceeds audio client's lifetime
                     auto c=activate(dev.Get());
                     auto w=fmt(); WAVEFORMATEX plain=w.Format;plain.wFormatTag=WAVE_FORMAT_PCM;plain.cbSize=0;
                     WAVEFORMATEX* use=&w.Format;
                     HRESULT ext=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
-                    HRESULT pcm=E_PENDING,initial=E_PENDING,retry=E_PENDING,buffer=E_PENDING;
+                    HRESULT pcm=E_PENDING,initial=E_PENDING,retry=E_PENDING,buffer=E_PENDING,eventHr=E_PENDING;
                     UINT32 aligned=0,n=0; REFERENCE_TIME retryHns=0;
                     if(ext!=S_OK) {
                         use=&plain;pcm=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
@@ -472,12 +477,19 @@ int wmain(int argc, wchar_t** argv) {
                         if(SUCCEEDED(finalHr)) {
                             buffer=c->GetBufferSize(&n);
                             result=FAILED(buffer)||!n?"BUFFER_QUERY_FAILED":(n==f?"EXACT":"ALIGNED_OR_CHANGED");
+                            if(SUCCEEDED(buffer)&&n) {
+                                event.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+                                if(!event.h) win(GetLastError(),"CreateEvent negotiation");
+                                eventHr=c->SetEventHandle(event.h);
+                                if(FAILED(eventHr)) result="EVENT_HANDLE_FAILED";
+                            }
                         }
                     }
-                    out<<f<<','<<requested<<','<<hex(ext)<<','<<hex(pcm)<<','<<hex(initial)<<','<<aligned<<','<<retryHns<<','<<hex(retry)<<','<<hex(buffer)<<','<<n<<','<<result<<'\n';
+                    out<<f<<','<<requested<<','<<rounding<<','<<hex(ext)<<','<<hex(pcm)<<','<<hex(initial)<<','<<aligned<<','<<retryHns<<','<<hex(retry)<<','<<hex(buffer)<<','<<hex(eventHr)<<','<<n<<','<<result<<'\n';
                     out.flush();if(!out)throw std::runtime_error("contract evidence write failed");
-                    std::cout<<"REQUESTED="<<f<<" HNS="<<requested<<" NEGOTIATED="<<n<<" RESULT="<<result<<" INITIAL_HR="<<hex(initial)<<" RETRY_HR="<<hex(retry)<<'\n';
+                    std::cout<<"REQUESTED="<<f<<" HNS="<<requested<<" NEGOTIATED="<<n<<" ROUNDING="<<rounding<<" RESULT="<<result<<" INITIAL_HR="<<hex(initial)<<" RETRY_HR="<<hex(retry)<<" EVENT_HR="<<hex(eventHr)<<'\n';
                     c.Reset(); // release initialized but never started stream
+                  }
                 }
                 std::cout<<"NEGOTIATION_ONLY_COMPLETE=1 MINIMUM_HNS="<<min<<" DEFAULT_HNS="<<def<<'\n';
             }
