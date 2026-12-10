@@ -662,22 +662,27 @@ CStreamEngine::ScheduleNextPass()
         }
     }
 
-    // R2: only for a still-future render deadline, limit phase catch-up
-    // relative to the previous actual completion notification return.
-    // R1 overdue recovery is unchanged. Keep the absolute phase for this
-    // limited normal reservation; do not accumulate a new clock offset.
+    // R3: preserve R1 overdue recovery, but recover accumulated virtual
+    // clock debt on future reservations when actual notification spacing
+    // permits it. Do not accelerate below the experimental spacing floor.
     if (m_DeferRenderCatchup && nextPacketTime > currentTime &&
         m_LastRenderNotifyHns && m_LastRenderNotifyHns >= m_StartTime &&
         m_LastRenderNotifyHns <= currentTime)
     {
-        const ULONGLONG periodNumerator = (ULONGLONG)m_PacketSize * HNS_PER_SEC;
+        const ULONGLONG numerator = (ULONGLONG)m_PacketSize * HNS_PER_SEC;
         const ULONGLONG denominator = 2ull * bytesPerSecond;
-        const ULONGLONG halfPeriod = (periodNumerator + denominator - 1) / denominator;
-        const ULONGLONG earliest = m_LastRenderNotifyHns + halfPeriod;
-        if (earliest > nextPacketTime)
+        const ULONGLONG halfPeriod = (numerator + denominator - 1) / denominator;
+        // Apply the 650us research floor only for packet periods >= 1ms.
+        // Preserve R2 half-period rule for shorter periods outside this study.
+        const ULONGLONG period = numerator / bytesPerSecond;
+        const ULONGLONG floorHns = (period >= 10000 && halfPeriod < 6500) ? 6500 : halfPeriod;
+        const ULONGLONG earliest = m_LastRenderNotifyHns + floorHns;
+        const ULONGLONG future = currentTime + 1;
+        const ULONGLONG safeDeadline = earliest > future ? earliest : future;
+        if (safeDeadline > nextPacketTime)
         {
-            const ULONGLONG extension = earliest - nextPacketTime;
-            delay = -(LONGLONG)(earliest - currentTime);
+            const ULONGLONG extension = safeDeadline - nextPacketTime;
+            nextPacketTime = safeDeadline;
 #if defined(SDPCM_SYNTHETIC_TRACE)
             const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
             PcmDiagTimer(m_Stream,54,current,current,extension,STATUS_SUCCESS);
@@ -685,6 +690,25 @@ CStreamEngine::ScheduleNextPass()
             UNREFERENCED_PARAMETER(extension);
 #endif
         }
+        else if (m_GlitchAdjust && nextPacketTime > safeDeadline)
+        {
+            // Repay at most 1/8T per packet, never more than existing debt
+            // or the available time before the minimum safe deadline.
+            ULONGLONG repayment = period / 8;
+            const ULONGLONG slack = nextPacketTime - safeDeadline;
+            if (repayment > slack) repayment = slack;
+            if (repayment > m_GlitchAdjust) repayment = m_GlitchAdjust;
+            if (repayment)
+            {
+                m_GlitchAdjust -= repayment;
+                nextPacketTime -= repayment;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+                const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+                PcmDiagTimer(m_Stream,55,current,current,repayment,STATUS_SUCCESS);
+#endif
+            }
+        }
+        delay = -(LONGLONG)(nextPacketTime - currentTime);
     }
 
     // Start the timer for our next pass! Note the timer isn't periodic.
