@@ -57,3 +57,6 @@
 
 ## STEP04 구현 후보 및 실제 확인 보류 (2026-12-10)
 [결과](STEP04/RESULT_KO.md) · [증거](STEP04/EVIDENCE_KO.md) · [검증요청](STEP04/REVIEW_REQUEST_KO.md). 소스 `8be6e8fa9f1d207958ee165fccac5e8acff19c70`. D-STEP02-01/02/03: 구현자 소스 조치 후보 등록, 실제 빌드·동작 및 독립 검증 전 OPEN 유지. D-STEP04-01: WDK/ACX 실행환경 없음으로 Windows 빌드, 실제 P1/P2 전수 비교 및 정상 스트림 제어 미확인 — HOLD. 신규 실측 FAIL/PASS 아님. STEP01 잔여 및 기존 승인 이력 유지. STEP05 진행 미요청.
+
+## STEP04 독립 소스 검증 (2026-12-10)
+[독립 검증](STEP04/REVIEW_KO.md) · [계속 구현지시서](STEP04/CONTINUE_KO.md). 종합 HOLD, STEP05 불승인. D-STEP04-01 실제 빌드/실행 HOLD 유지. D-STEP04-02 OPEN: OPEN 세션 D0 손실 종료 누락(소스 계약 불일치). D-STEP04-03 HOLD: terminal 공개와 drain/취소 완료 경쟁 확인 필요. 기존 STEP01 및 STEP02 OPEN 유지. 신규 실측 없음.

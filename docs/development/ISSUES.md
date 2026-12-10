@@ -57,3 +57,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 implementation candidate and actual verification HOLD (2026-12-10)
 [Result](STEP04/RESULT.md) · [Evidence](STEP04/EVIDENCE.md) · [Review request](STEP04/REVIEW_REQUEST.md). Source `8be6e8fa9f1d207958ee165fccac5e8acff19c70`. D-STEP02-01/02/03: implementer source remediation candidates registered; remain OPEN until actual build/runtime and independent review. D-STEP04-01: Windows build, full actual P1/P2 comparison and normal stream control unverified because WDK/ACX runtime unavailable — HOLD. Not a new measured FAIL/PASS. Preserve STEP01 residuals and prior approval history. STEP05 progression not requested.
+
+## STEP04 independent source review (2026-12-10)
+[Independent review](STEP04/REVIEW.md) · [Continuation directive](STEP04/CONTINUE.md). Overall HOLD, STEP05 not authorized. D-STEP04-01 build/runtime HOLD retained. D-STEP04-02 OPEN: OPEN session D0 loss termination omitted (source contract mismatch). D-STEP04-03 HOLD: verify terminal publication vs drain/cancellation completion race. Prior STEP01 and STEP02 OPEN retained. No new measurements.
