@@ -1,0 +1,3 @@
+frames,seconds,pcm_gate,aggregate_gate,received,token_errors,rate_hz,drift_ms,jitter_p99_ms,jitter_max_ms,phase_p2p_ms,gaps_over_2T,T12_p50_ms,T12_p99_ms,T12_max_ms,b13,b40,b41,b50,b54,b55,repaid_ms,b56,added_ms,b58,process_cpu_one_core_pct
+48,10,PASS,PASS,480048,0,45980.5167581,439.1602,.5044,.862,439.1602,0,.111,.5236,.708,0,4,3,3,9296,190,10.7476,512,449.6718,3835,5.773254912375562
+44,10,PASS,HOLD,480084,0,42191.517166,1376.5568,.580633333333,.792733333333,1376.5568,0,.0749,.4623,.7244,0,0,0,4,9187,97,3.5841,1626,1380.7718,4180,7.748650036172112

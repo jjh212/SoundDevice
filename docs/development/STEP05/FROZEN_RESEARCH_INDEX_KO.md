@@ -11,3 +11,12 @@
 | R5.1 | 9aeb1137adb39a4ef359967b0476783a2ff64ee5 | [결과](R51_CLOCK_RESULT_KO.md) | 52 jitter P99 .4494667ms, 49/52 8/8 |
 | R5.2 | 7b933bdb447f37055ef82d9d49b01ed0c0976ecb | [결과](R52_CLOCK_RESULT_KO.md) | 52 drift −.3846ms, phase4.9397ms, 49/52 8/8 |
 R5.1/R5.2 tester c7957b34036a04395123fe29b1f2ed7ff64913f0. 각 보고서의 원자료 신원 유지. [누적 비교](evidence/FRAME_AXIS_60S.csv). 원자료 ZIP/바이너리 자체는 현장 보존 및 해시 등록, 공개 GitHub 업로드 아님. 제품 승인 아님. 이후 별도 실험 브랜치로만 진행.
+
+## Sub-ms 연구 보존 (제품 승인 아님)
+| 후보 | SHA | 기록 | 판정 |
+|---|---|---|---|
+| SUB01 | cd823a6ab37c3ca60fba4e5f122e4b097e2a93ac | [결과](SUB01_NEGOTIATION_RESULT_KO.md) | 36 exact 협상 |
+| SUB02 | 동일 SUB01 driver | [결과](SUB02_NEGOTIATION_RESULT_KO.md) | 48/44/40/36 협상 재현 |
+| SUB03 | 동일 SUB01 driver | [결과](SUB04_R52_REUSE_KO.md) | 48 PCM PASS, 44 중도 FAIL |
+| SUB04 | 0455e173f7c88cb4b8063bb0a06977bf24ef57e1 | [결과](SUB04_PCM_RESULT_KO.md) | 48 PASS, 44 PCM PASS/진단 HOLD |
+[2026-12-11 후임자 인수인계](HANDOVER_20261211_KO.md). 오늘 구현 종료.
