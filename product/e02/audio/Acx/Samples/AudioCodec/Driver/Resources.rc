@@ -4,7 +4,11 @@
 
 #define VER_FILETYPE                VFT_DRV
 #define VER_FILESUBTYPE             VFT2_DRV_SYSTEM
-#define VER_FILEDESCRIPTION_STR     "Audio Codec Acx Sample Driver"
+#define VER_FILEDESCRIPTION_STR     "Sound-Device"
+#undef VER_COMPANYNAME_STR
+#define VER_COMPANYNAME_STR          "DSDPCM"
+#undef VER_PRODUCTNAME_STR
+#define VER_PRODUCTNAME_STR          "DSDPCM Sound Device"
 #define VER_INTERNALNAME_STR        "AudioCodec.sys"
 #define VER_ORIGINALFILENAME_STR    "AudioCodec.sys"
 

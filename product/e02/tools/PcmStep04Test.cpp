@@ -160,7 +160,8 @@ static void save(const fs::path& name, const void* data, size_t bytes) {
 // Reuse the connected-filter identity approach from the existing E03 field
 // resolver. Friendly name alone is not proof of the target adapter.
 static bool belongsToAdapter(IMMDeviceEnumerator* en, IMMDevice* endpoint,
-                             const wchar_t* expected, std::ofstream& evidence) {
+                             const wchar_t* expected, const std::wstring& friendlyName,
+                             std::ofstream& evidence) {
     ComPtr<IDeviceTopology> top;
     ComPtr<IConnector> connector;
     ComPtr<IMMDevice> filter;
@@ -194,7 +195,8 @@ static bool belongsToAdapter(IMMDeviceEnumerator* en, IMMDevice* endpoint,
     };
     evidence << utf8(id) << '|' << utf8(link) << '|'
              << (SUCCEEDED(h) ? utf8(v.pwszVal) : "") << '|'
-             << std::hex << static_cast<unsigned long>(h) << std::dec << '|' << match << '\n';
+             << std::hex << static_cast<unsigned long>(h) << std::dec << '|' << match
+             << '|' << utf8(friendlyName.c_str()) << '\n';
     PropVariantClear(&v);
     CoTaskMemFree(link);
     CoTaskMemFree(id);
@@ -211,7 +213,7 @@ static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& 
     hr(coll->GetCount(&n), "GetCount");
     ComPtr<IMMDevice> selected;
     std::ofstream identity(directory / L"EndpointIdentity.txt");
-    identity << "EndpointId|FilterId|AdapterInstance|HRESULT|Match\n";
+    identity << "EndpointId|FilterId|AdapterInstance|HRESULT|Match|FriendlyName\n";
     if (!identity) throw std::runtime_error("endpoint identity output failed");
     for (UINT i=0; i<n; ++i) {
         ComPtr<IMMDevice> d;
@@ -224,15 +226,18 @@ static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& 
             SUCCEEDED(props->GetValue(PKEY_Device_FriendlyName, &v)) &&
             v.vt == VT_LPWSTR && v.pwszVal) name = v.pwszVal;
         PropVariantClear(&v);
-        for (auto& ch : name) ch = wchar_t(towlower(ch));
-        if (name.find(L"audiocodec") != std::wstring::npos) {
-            if (!belongsToAdapter(en.Get(), d.Get(), adapter, identity))
-                throw std::runtime_error("AudioCodec endpoint adapter identity mismatch");
-            if (selected) throw std::runtime_error("multiple active AudioCodec endpoints");
+        // Select by connected adapter identity first; preserve the literal
+        // Windows display name before testing the approved name substring.
+        if (belongsToAdapter(en.Get(), d.Get(), adapter, name, identity)) {
+            if (selected) throw std::runtime_error("multiple active Sound Device endpoints");
+            std::wstring folded = name;
+            for (auto& ch : folded) ch = wchar_t(towlower(ch));
+            if (folded.find(L"dsdpcm (sound-device)") == std::wstring::npos)
+                throw std::runtime_error("Sound Device endpoint display name mismatch");
             selected = d;
         }
     }
-    if (!selected) throw std::runtime_error("no active AudioCodec endpoint");
+    if (!selected) throw std::runtime_error("no active endpoint bound to the Sound Device adapter");
     return selected;
 }
 static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,

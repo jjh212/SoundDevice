@@ -47,7 +47,7 @@ AudioCodec.sys
 AddService = AudioCodec, %SPSVCINST_ASSOCSERVICE%, Audio_Service_Inst
 
 [Audio_Service_Inst]
-DisplayName    = %AudioCodec.DeviceDesc%
+DisplayName    = %DriverDisplayName%
 ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
 StartType      = 3               ; SERVICE_DEMAND_START
 ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
@@ -93,7 +93,7 @@ AddInterface=%KSCATEGORY_REALTIME%, %KSNAME_Speaker%,  Audio_Device.I.Speaker
 KSNAME_Speaker="Speaker0"
 
 SPSVCINST_ASSOCSERVICE = 0x00000002
-ProviderName = "VS_Microsoft"
+ProviderName = "DSDPCM"
 
 Proxy.CLSID         = "{17CCA71B-ECD7-11D0-B908-00A0C9223196}"
 KSCATEGORY_AUDIO    = "{6994AD04-93EF-11D0-A3CC-00A0C9223196}"
@@ -110,10 +110,11 @@ PKEY_AudioEndpoint_Default_VolumeInDb        = "{1DA5D803-D492-4EDD-8C23-E0C0FFE
 ;
 ;Localizable
 ;
-StdMfg = "AudioCodec Device"
-DiskId1 = "AudioCodec Installation Disk"
-AudioCodec.DeviceDesc = "AudioCodec Device"
+StdMfg = "DSDPCM"
+DiskId1 = "DSDPCM Sound Device Installation Disk"
+AudioCodec.DeviceDesc = "DSDPCM (Sound-Device)"
+DriverDisplayName = "Sound-Device"
 
 ;; Friendly names
-Audio_Device.Speaker.szPname="AudioCodec Speaker"
+Audio_Device.Speaker.szPname="DSDPCM (Sound-Device)"
 
