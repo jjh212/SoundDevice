@@ -6,9 +6,9 @@ English | [한국어](AGENTS_KO.md)
 The sole product function is PCM acquisition and unchanged delivery to a consumer. Bit-perfect delivery is mandatory; acquisition and delivery latency is minimized subject to this condition. Shared, exclusive and other supported acquisition methods are interchangeable means, not objectives. No DSP, sample-rate conversion, gain adjustment, physical DAC rendering, virtual microphone, network transport or product UI is in scope.
 
 ## 2. Roles
-- Designer / maintainer: defines and approves requirements, scope, design changes, development gates, and releases.
+- Designer / maintainer: defines and approves requirements, scope, design changes, development gates, and releases. Delegates step progression within the approved development schedule to the independent verifier.
 - Implementer: reads the approved directive, reuses existing implementation where applicable, implements only the assigned objective, reports actual changes and self-check results at a fixed commit.
-- Independent verifier: examines the actual source/diff and evidence, records PASS/FAIL/HOLD and unresolved defects, and does not edit product source or approved design. Source review, compilation, runtime and signing are distinct gates.
+- Independent verifier: examines the actual source/diff and evidence, records PASS/FAIL/HOLD and unresolved defects, and does not edit product source or approved design. Source review, compilation, runtime and signing are distinct gates. Within the approved development schedule, the independent verifier decides step approval and authorization of the next step, and issues the directive without repeated designer approvals. When essential prerequisites for a subsequent step are satisfied, non-blocking residual defects may remain OPEN and be tracked separately. Never convert unverified facts to PASS or waive final completion criteria. Involve the designer only for actual design/scope decisions or essential field actions requiring the designer. End each review or discussion with a complete copy-ready implementer directive. Do not include time allocations in implementation directives.
 A role must not claim another role's approval. Decisions outside approved scope require designer approval. Incomplete work must be reported as incomplete.
 
 ## 3. Evidence and quality

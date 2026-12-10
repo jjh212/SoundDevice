@@ -31,3 +31,6 @@ Link subsequent defects and remediation to actual observations, artifacts, revie
 
 ## Independent recheck 02
 Target e9f17440b470903353c3358d7d1b35f9d2e2d28f. [Reviewer record](STEP01/REVIEW_02.md). D-STEP01-01 source 36/36 PASS, package independent verification/sharing OPEN. D-STEP01-02 registered files 5/5 rehashed PASS (4 of 23 listed plus ledger itself); remaining 19 and overall raw evidence independent verification/sharing OPEN. D-STEP01-05 large original access/sharing OPEN. Preserve implementer 03/04 remediation records. Overall HOLD; designer decides separate tracking and STEP02 progression. No new experiment needed.
+
+## Verifier progression approval (2026-12-10)
+By designer delegation, [STEP01 progression approval](STEP01/PROGRESSION.md): source basis PASS, STEP02 authorized. D-STEP01-01 binary preservation/independent verification, D-STEP01-02 raw evidence and D-STEP01-05 sharing remain separately tracked OPEN. Preserve prior HOLD and initial failures. No repeat experiments.
