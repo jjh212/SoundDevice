@@ -16,3 +16,6 @@ SignTool의 서명 검증 digest와 Get-FileHash 전체 파일 해시를 혼동�
 원래 finally의 Get-ChildItem → Get-FileHash → Export-Csv 파이프라인에서 새로 생성 중인 FileHashes.csv 자신이 열거되어 파일 공유 오류 발생. 빌드/서명 PASS 관측, 증거 패키징 FAIL, 최종 PREP_EXIT 및 ZIP 미출력. 원래 스크립트 고정 커밋 보존. 수정은 해시 대상의 스냅샷과 manifest 자체 제외만 적용. 별도 [복구기](scripts/Recover_E03_Evidence.ps1)는 기존 PreparationStatus.json과 SYS/CAT 전체 파일 해시 일치 확인, 실패 당시 부분 CSV 이름 변경 보존, 모든 기존 파일 해시 산출 후 새 ZIP 생성. 재빌드/재서명/설치/PCM/시스템 변경 없음. 복구기 현장 미실행. 동결 공통 시험기 변경 없음.
 
 증거 복구 결과 및 ZIP 수령 후 공개 적합성 확인 및 Git 등록, 독립 검증 요청. 설치 및 실측은 HOLD. 기존 E01/E02와 E04~07 변경 없음.
+
+## 증거 복구 실행 결과 (2026-12-10 14:52:10 KST, 파일명 기준)
+설계자 제공 콘솔에서 복구기 342fa0a19a867d2179770b1186e54cdd8170ca90 실행 성공 관측. SYS/CAT 기존 전체 파일 SHA256 일치, manifest 65개, RECOVERY_EXIT=0, NO_REBUILD NO_RESIGN NO_DEVICE_INSTALL NO_PCM_PLAYBACK. 원래 빌드/서명 결과를 보존하고 증거 패키징 실패 이후 복구 PASS로 기록한다. [복구 콘솔 전사](EVIDENCE_RECOVERY_CONSOLE.txt), [증거 보존대장](EVIDENCE_INDEX_KO.md). 실제 ZIP 및 65개 개별 해시 원본은 아직 미수령이며 독립 재해시·원자료 등록 미완료. 설치/실측 HOLD 유지. 동결 공통 시험기 및 기존 E01/E02 보존.
