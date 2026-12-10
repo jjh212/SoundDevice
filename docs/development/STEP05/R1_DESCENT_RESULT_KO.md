@@ -1,0 +1,14 @@
+# R1 프레임 하향 시험 결과 및 64 frames 실패 분석
+[English](R1_DESCENT_RESULT.md)
+
+2026-12-11. 실행 4a0a577afad3f20ed061947da20de45b2b8b408b, 기존 R1 driver 41f846ec8770d63bb033d272453bf32135c2b81b, tester dd5c1df9a24d427e3138ea185a0810b438fcc1a0. 실제 조건 48k PCM16 stereo exclusive/event, Acer X34 P AMD DP 공유 YouTube 및 사용자 실사용 조작. 부하는 사용자 보고, 통제되지 않음. 72→68→64→60→56→52→49→48, 10/10/10/60, PCM gate만 하향 결정; 시계/지터 성능은 별도. Windows 시험기 빌드 성공, driver 빌드/서명 없음, 동일 R1 signed SYS B405298CF06B9672941EECED1958E39480E91EA2F8F883C941ED42CCE6EA6A22, INF 756A85D126A2A4EE58A8F0B814C58E44130632EEBFEDB41A0C57A66F5F25F9A1, CAT 66B9C7D2A923BEF0EE876A5054B000FC83CEBB6B9754EF0431C3B2E63DC02A10. tester SHA256 6042D3899AAD627ED49EF193CAE1742413F0E7660CF55F32BAD7A8F0755F0392.
+원본 STEP07_R1_Descent_20261211-005714_1dfc7142.zip, 93182006 bytes SHA256 62C2578D74FB17E8A1619A0A17C27AA5808381C64A7A94F081FECB0810658A82, FileHashes.csv SHA256 C2BD4322E9AD55210C52A4A3C871F816FDBDAB67EB08A32DD031AC19BCFC330B, 211/211 크기·SHA 일치. 전체 11회 P2.bin 토큰 독립 검증 9976800/9976800 일치(명시 zero-tail 포함), P1/P2 비교는 현장 시험기 결과, ETL 독립 디코드 미수행. 원본 개인정보 가능성으로 공개 업로드 안 함. 원래 SYS/INF 파일 및 실제 endpoint DSDPCM(Sound-Device) 복구 성공. 로드 이미지 증명 아님.
+
+## 결과
+72 4/4, 68 4/4, 64 2/3 (세 번째 10초에서 FAIL), 64 60초 및 하위 미실행. 10/32 통과, 정상 신호 200초 완료. 최소 PCM 스크린 후보 68 frames, 제품 승인/최종 안정 하한 아님. [모든 회차 수치](evidence/R1_005714_metrics.csv). T01/T02 P0 실제 신호 제출순서, T12 전 레코드 관측, QPC 10MHz, percentile higher (ceil((N-1)p)), ms. 시계 및 지터는 원본 Clock.csv 신호 온전 블록 구간. 72/68 60초 T01 P50 3.0064/2.7318ms (약 9.13% 감소), T02 P50 3.0439/2.8075ms, P1 jitter P99 .5892/.591833ms. 68 branch53 3회, 8403/2446/1560 HNS 초과; 누적 보정 약 5.4907ms, 실측 drift 5.5521ms, 47995.5585274Hz. 최대 T01 4.8073ms, T02 4.8723ms. 72/68 60초 tester CPU one-core 5.4065/3.7425%, system 5.6746/6.1305%, peak WS 26.2656/26.5234MiB, private 17.5195/17.78125MiB. 시험기 포함 비용, driver 단독 아님. 클럭·지연·지터 별도 평가 남음.
+
+## 64 frames 비재귀 단간격 경계
+64 T3 5875 records 376000 frames(약 7.833초) 정확한 prefix, P0 5877 submissions 376128 frames, 마지막 128 제출 프레임 미공급, 전체 목표 480000 미달. terminal 6/6, STATUS_DATA_OVERRUN 0xC000003C, branch13=1 branch53=0, render event timeout or abort, ETW loss/PCM 비교 오류 0 in prefix. [실패 경계](evidence/R1_005714_F64_T3_boundary.csv). 기준 P1 packet5873 QPC; P1 5874 +.5489ms(직전 간격 1.9210ms), completion50 5874 +.5611ms; P0 gen5875/5876 +.7690/.7798ms (간격 .0108ms), 첫 callback raw5876 등록 +.7763ms, 다음 동일 raw5876 branch13 +.7824ms. current=next=5875, slot0 valid raw5876. 이 회차 R1 branch53 미발생, 재귀 초과 보정만 차단한 R1으로도 일반 짧은 완료 간격에서 충돌 가능함을 관측. R08-A 49 frames의 비재귀 .4427ms 선행 이상과 유사. OS 내부 callback 번호 산정 및 링 데이터의 실제 두 슬롯 토큰은 미관측(기존 진단 40/41은 72에만 활성), 정확한 내부 원인 확정 금지. 64 실패를 클럭 수치 기준으로 판단하지 않음.
+
+## 다음 연구 방향 (미구현)
+R1과 68 성공 데이터 동결. 실제 직전 완료 통지부터 다음 정상 예약 간격/클라이언트 refill 경계와 패킷 번호의 연관성 분석. 단순 duplicate 무시, stale 승인, 강제 샘플 합성 금지. 과거 R09/R10 상시 최소 대기 방식의 큰 실효 샘플레이트 저하를 반복하지 않도록, 정상 공급 경로·평균 시계와 실제 소유권을 함께 고려. R2 변경·재시험·제품 승인은 아직 수행 안 함. 이전 중지 실행은 별도 원자료 미수령.
