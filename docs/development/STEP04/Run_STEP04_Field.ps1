@@ -1,4 +1,4 @@
-# STEP04: PCM admission correction; incremental driver build, verified user EXE reuse.
+# STEP04: source/delivery separation; incremental driver and existing diagnostic test only.
 # Based on E02 Prepare_1ms.ps1 / R20 identity checks. No boot/trust/power changes.
 [CmdletBinding()]
 param(
@@ -9,7 +9,7 @@ param(
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='e86cbc28756d908a8f877e89ea025222f3654d47'
+$sourceSha='c2bf59690ca9f57a3abbeb0d292d126b73c0c5fc'
 $userBuiltSourceSha='0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b'
 $previousDriverSourceSha='ec2de8585764fe0dda6428db65776081ca561548'
 $driverBuiltSourceSha=$null
@@ -312,10 +312,10 @@ try{
  if($LASTEXITCODE -ne 0 -or $builtEntries.Count -ne 44){throw 'Successful user source tree unavailable; no reuse'}
  $changedInputs=@(
   @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.vcxproj';Old='6121501b5ba734ef7842c4a0d395d3da55fb5b12';New='e7717306aff68f7deee398502cf089de9569b58a'},
-  @{Path='product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp';Old='f115184081027026c4aaabf586ed11a5b08df07c';New='628824f5779e5e3967ca0ae1033d77a0239e97f6'},
-  @{Path='product/e02/audio/Acx/Samples/Common/PcmDelivery.h';Old='64d1869c965b6c28057b7d03dfee36e3a2373118';New='8e0efc00f54b8c238b0ac250d26d85c32b32b0b4'},
+  @{Path='product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp';Old='f115184081027026c4aaabf586ed11a5b08df07c';New='4d10792be930c43c629b22ddc7e4c94172dfb15a'},
+  @{Path='product/e02/audio/Acx/Samples/Common/PcmDelivery.h';Old='64d1869c965b6c28057b7d03dfee36e3a2373118';New='5e418fe034612a99a80e3ae35fdec2830e5205de'},
   @{Path='product/e02/audio/Acx/Samples/Common/SaveData.cpp';Old='6a96c4dfc6ed3c9241079b281584513efe0c3a70';New='b874d6fc2c4c432deb4015d15f2d79d9e6b9dc93'},
-  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.cpp';Old='7e694ac6b8298743a28ed82e613e24ba7bddd0f9';New='b68bb96aead297f594cd01e9d55b204175784303'},
+  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.cpp';Old='7e694ac6b8298743a28ed82e613e24ba7bddd0f9';New='aa3440521d8c8c2d58c144cf98aaff948092d038'},
   @{Path='product/e02/tools/PcmStep04Test.cpp';Old='5829a15282fb17873c91762c59dc1334788993d7';New='7276fcc5b13f96982a26a3f6b84cbfeafc3a8aac'}
  )
  $builtOther=@($builtEntries)
