@@ -90,3 +90,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 SYS version resource connection candidate (2026-12-10)
 [Result and independent recheck request](STEP04/RESOURCE_BUILD_FIX_RESULT.md). Product `021614ae722d5e23dad35bc5f86e7248296d4587`, script `9ea0b400a6d5b1eb9d3479df32af9171dead56f0`. Retain prior PASS D-STEP04-04/05/06/07. D-STEP04-08 ResourceCompile connection, unsigned/signed actual PE/five version checks, incremental driver build and verified successful user EXE reuse prepared. OPEN pending actual RC/LINK, resources, install/test. Retain STEP04 HOLD and STEP05 nonapproval.
+
+## STEP04 field attempt 05 and verifier replacement
+[Handover](STEP04/HANDOVER.md). D-STEP04-08 actual resource/naming PASS; build/sign/install/recovery PASS. New actual PCM regression: 144 submitted, P1/P2 0/0, terminal 6/6, fault packet 1. Exact failing predicate in new submission gate unconfirmed. D-STEP04-01 delivery unmet, STEP04 HOLD. Stop new tests/correction directives; successor judgment. Preserve prior defects and first failure.
