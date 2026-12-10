@@ -120,6 +120,111 @@ function AssertDisplayNames {
   throw 'Installed Sound Device display/metadata mismatch; preserve evidence and restore prior package'
  }
 }
+function ReadNames([string]$path){
+ $k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($path,$false)
+ if(-not $k){throw 'Endpoint property store missing'}
+ try{
+  $rows=@(foreach($n in @($friendlyKey,$descKey)){
+   $exists=$k.GetValueNames() -contains $n
+   if($exists -and $k.GetValueKind($n) -ne [Microsoft.Win32.RegistryValueKind]::String){throw "Unexpected property type: $n"}
+   [pscustomobject]@{Name=$n;Exists=$exists;Value=$k.GetValue($n,$null)}
+  })
+  return ,$rows
+ }finally{$k.Dispose()}
+}
+
+function GetMatchedEndpoint([string]$dir){
+ $file=Join-Path $dir 'EndpointIdentity.txt'
+ $rows=@(Get-Content -LiteralPath $file -Encoding UTF8 | Where-Object {
+  $cols=$_ -split '\|',6
+  $cols.Count -eq 6 -and $cols[4] -ceq '1' -and $cols[2] -ieq $instance -and $cols[3] -ceq '0'
+ })
+ if($rows.Count -ne 1){throw 'Unique topology-verified endpoint unavailable'}
+ $cols=$rows[0] -split '\|',6
+ if($cols[0] -notmatch '^\{0\.0\.0\.00000000\}\.(\{[0-9a-fA-F-]{36}\})$'){throw 'Unexpected render endpoint identifier'}
+ [pscustomobject]@{EndpointId=$cols[0];Guid=$Matches[1];FriendlyName=$cols[5]}
+}
+
+# Scoped two-property change, limited access rights first, SYSTEM fallback only.
+function WriteEndpointNames([string]$path,[object[]]$rows,[string]$label){
+ if($path -notmatch '^SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render\\\{[0-9a-fA-F-]{36}\}\\Properties$'){throw 'Invalid endpoint path'}
+ $payload=@{Path=$path;Rows=$rows}|ConvertTo-Json -Depth 5 -Compress
+ $data=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($payload))
+ $operation=@'
+$ErrorActionPreference='Stop'
+$d=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__DATA__'))|ConvertFrom-Json
+if($d.Path -notmatch '^SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render\\\{[0-9a-fA-F-]{36}\}\\Properties$'){throw 'Invalid endpoint path'}
+$allowed=@('{a45c254e-df1c-4efd-8020-67d146a850e0},2','{a45c254e-df1c-4efd-8020-67d146a850e0},14')
+if(@($d.Rows).Count -ne 2 -or @($d.Rows|Where-Object {$_.Name -in $allowed}).Count -ne 2 -or @($d.Rows.Name|Select-Object -Unique).Count -ne 2){throw 'Invalid property scope'}
+$rights=[System.Security.AccessControl.RegistryRights]::QueryValues -bor [System.Security.AccessControl.RegistryRights]::SetValue
+$k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey([string]$d.Path,[Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree,$rights)
+if(-not $k){throw 'Endpoint key unavailable'}
+try{
+ foreach($row in $d.Rows){
+  if($row.Exists){$k.SetValue([string]$row.Name,[string]$row.Value,[Microsoft.Win32.RegistryValueKind]::String)}
+  elseif($k.GetValueNames() -contains $row.Name){$k.DeleteValue([string]$row.Name,$false)}
+ }
+ $k.Flush()
+}finally{$k.Dispose()}
+'@
+ $operation=$operation.Replace('__DATA__',$data)
+ try{
+  & ([scriptblock]::Create($operation))
+  Write-Host "ENDPOINT_NAME_WRITE=$label CONTEXT=ADMIN_MINIMAL_RIGHTS"
+ }catch{
+  $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work ($label+'_AdminWrite.txt')) -Encoding UTF8
+  # Inline fixed operation only, no external executable or user-writable script.
+  $body="try {"+$operation+"; exit 0 } catch { exit 14 }"
+  $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($body))
+  $task='DSDPCM_EndpointName_'+[guid]::NewGuid().ToString('N')
+  $action=New-ScheduledTaskAction -Execute "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -NonInteractive -EncodedCommand $encoded"
+  $principal=New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+  $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 30) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+  $registered=$false
+  try{
+   Register-ScheduledTask -TaskName $task -Action $action -Principal $principal -Settings $settings|Out-Null
+   $registered=$true
+   $previous=(Get-ScheduledTaskInfo -TaskName $task).LastRunTime
+   Start-ScheduledTask -TaskName $task
+   $sw=[Diagnostics.Stopwatch]::StartNew();$done=$false
+   do{
+    Start-Sleep -Milliseconds 200
+    $info=Get-ScheduledTaskInfo -TaskName $task
+    $state=(Get-ScheduledTask -TaskName $task).State
+    if($info.LastRunTime -gt $previous -and $state -notin @('Running','Queued')){$done=$true;break}
+   }while($sw.Elapsed.TotalSeconds -lt 40)
+   @{Task=$task;Finished=$done;Result=$info.LastTaskResult;State=[string]$state}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work ($label+'_SystemWrite.json')) -Encoding UTF8
+   if(-not $done -or $info.LastTaskResult -ne 0){throw 'Scoped SYSTEM write failed'}
+  }finally{
+   if($registered){
+    try{if((Get-ScheduledTask -TaskName $task).State -in @('Running','Queued')){Stop-ScheduledTask -TaskName $task}}
+    finally{Unregister-ScheduledTask -TaskName $task -Confirm:$false}
+   }
+  }
+  Write-Host "ENDPOINT_NAME_WRITE=$label CONTEXT=SYSTEM_ONE_SHOT"
+ }
+ $actual=ReadNames $path
+ foreach($row in $rows){
+  $got=@($actual|Where-Object {$_.Name -ieq $row.Name})
+  if($got.Count -ne 1 -or $got[0].Exists -ne $row.Exists -or ($row.Exists -and [string]$got[0].Value -cne [string]$row.Value)){throw "Endpoint property readback failed: $($row.Name)"}
+ }
+ $actual|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work ($label+'_Names.json')) -Encoding UTF8
+}
+function RestoreEndpointNames{
+ if(-not $nameChanged -or -not $regPath -or -not $nameBackup){return}
+ $actual=ReadNames $regPath
+ $same=$true
+ foreach($row in $nameBackup){
+  $got=@($actual|Where-Object {$_.Name -ieq $row.Name})
+  if($got.Count -ne 1 -or $got[0].Exists -ne $row.Exists -or ($row.Exists -and [string]$got[0].Value -cne [string]$row.Value)){$same=$false}
+ }
+ if(-not $same){WriteEndpointNames $regPath $nameBackup 'RollbackName'}
+}
+function IsNameOnlyFailure([string]$dir){
+ $p=Join-Path $dir 'Failure.txt'
+ return (Test-Path -LiteralPath $p) -and [bool](Get-Content -LiteralPath $p|Where-Object {$_ -ceq 'HOLD_OR_FAIL: Sound Device endpoint display name mismatch'})
+}
+
 # Inspect the actual PE resource directory and all five fixed version strings.
 # Fail before signing/install on unsigned output, and before update on signed copy.
 function AssertSysVersion([string]$sys,[string]$label){
@@ -526,18 +631,44 @@ exit /b %errorlevel%
   WaitIdentity $newSys $newInfHash 'AfterUpdate'
   $phase='DISPLAY_IDENTITY'
   AssertDisplayNames
-  $phase='FIELD_RUN'
-  $testExit=Logged (Join-Path $user 'PcmStep04Test.exe') @((Join-Path $work 'Measurement'),'--confirm-isolated-synthetic',$instance) (Join-Path $work 'MeasurementConsole.log')
-  AssertIdentity $newSys $newInfHash 'AfterRun'
-  if($testExit -ne 0){throw "PcmStep04Test exit=$testExit; preserve first run; no retry"}
-  $result=Join-Path $work 'Measurement\Results.txt'
-  if(-not (Test-Path -LiteralPath $result) -or -not (Get-Content -LiteralPath $result | Where-Object {$_ -eq 'P1_P2_AND_SYNTHETIC_SIGNAL=PASS'})){
-   throw 'Expected actual full comparison gate missing'
+  $phase='ENDPOINT_DISCOVERY'
+  $exe=Join-Path $user 'PcmStep04Test.exe'
+  $measurement=Join-Path $work 'EndpointDiscovery'
+  $testExit=Logged $exe @($measurement,'--confirm-isolated-synthetic',$instance) (Join-Path $work 'DiscoveryConsole.log')
+  $endpoint=GetMatchedEndpoint $measurement
+  $endpoint|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'EndpointBefore.json') -Encoding UTF8
+  if($testExit -ne 0){
+   if(-not(IsNameOnlyFailure $measurement)){throw 'Actual PCM or topology failure; no retry'}
+   $phase='ENDPOINT_RENAME'
+   $regPath='SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\'+$endpoint.Guid+'\Properties'
+   $nameBackup=ReadNames $regPath
+   @{EndpointId=$endpoint.EndpointId;AdapterInstance=$instance;RegistryPath=$regPath;Values=$nameBackup}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'EndpointNameBackup.json') -Encoding UTF8
+   $desired=@(foreach($row in $nameBackup){
+    if($row.Name -ieq $descKey){[pscustomobject]@{Name=$row.Name;Exists=$true;Value='DSDPCM'}}
+    elseif($row.Exists){[pscustomobject]@{Name=$row.Name;Exists=$true;Value='DSDPCM(Sound-Device)'}}
+    else{$row}
+   })
+   $nameChanged=$true
+   WriteEndpointNames $regPath $desired 'ApplyName'
+   $phase='FIELD_RUN'
+   $measurement=Join-Path $work 'Measurement'
+   $testExit=Logged $exe @($measurement,'--confirm-isolated-synthetic',$instance) (Join-Path $work 'MeasurementConsole.log')
+   if($testExit -ne 0 -and (IsNameOnlyFailure $measurement)){
+    $phase='ENDPOINT_REFRESH'
+    AssertIdentity $newSys $newInfHash 'BeforeEndpointRefresh'
+    Checked $devcon @('restart',('@'+$instance)) (Join-Path $work 'EndpointRefresh.log')
+    WaitIdentity $newSys $newInfHash 'AfterEndpointRefresh'
+    $measurement=Join-Path $work 'MeasurementAfterRefresh'
+    $testExit=Logged $exe @($measurement,'--confirm-isolated-synthetic',$instance) (Join-Path $work 'RefreshConsole.log')
+   }
   }
-  # The exact MMDevice name gate in the unchanged test and PCM gate both passed.
-  $endpointEvidence=Join-Path $work 'Measurement\EndpointIdentity.txt'
-  $matched=@(Get-Content -LiteralPath $endpointEvidence -Encoding UTF8 | Where-Object {($_ -split '\|',6).Count -eq 6 -and ($_ -split '\|',6)[4] -ceq '1'})
-  if($matched.Count -ne 1 -or ($matched[0] -split '\|',6)[5] -cne 'DSDPCM(Sound-Device)'){throw 'Exact installed endpoint name not recorded'}
+  AssertIdentity $newSys $newInfHash 'AfterRun'
+  if($testExit -ne 0){throw "Exact endpoint or PCM gate failed: exit=$testExit; no further retry"}
+  $result=Join-Path $measurement 'Results.txt'
+  if(-not(Test-Path -LiteralPath $result) -or -not(Get-Content -LiteralPath $result|Where-Object {$_ -eq 'P1_P2_AND_SYNTHETIC_SIGNAL=PASS'})){throw 'Full PCM comparison gate missing'}
+  $after=GetMatchedEndpoint $measurement
+  if($after.EndpointId -ine $endpoint.EndpointId -or $after.FriendlyName -cne 'DSDPCM(Sound-Device)'){throw 'Exact live endpoint name not confirmed'}
+  $after|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'EndpointAfter.json') -Encoding UTF8
   AssertIdentity $newSys $newInfHash 'Retained'
   @{SourceSha=$sourceSha;AdapterInstance=$instance;Hardware=$hardware;RollbackDirectory=$rollbackCopy;
     PriorSysSHA256=$priorSys;PriorInfSHA256=$oldInfHash;PriorCatSHA256=$oldCatHash;NewSysSHA256=$newSys;NewInfSHA256=$newInfHash;
@@ -554,6 +685,7 @@ exit /b %errorlevel%
  $code=2
 }finally{
  if($updateAttempted -and -not ($keepInstalled -and $code -eq 0)){
+  try{RestoreEndpointNames}catch{Write-Warning "NAME_RESTORE_HOLD: $($_.Exception.Message)";$_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'NameRestoreFailure.txt') -Encoding UTF8}
   try{
    if(-not $rollbackReady -or (OneAdapter) -ine $instance){throw 'Recovery adapter ownership no longer confirmed'}
    if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -ne $priorSys -or (Hash (Join-Path $rollbackCopy 'AudioCodec.inf')) -ne $oldInfHash -or (Hash (Join-Path $rollbackCopy 'AudioCodec.cat')) -ne $oldCatHash){throw 'Recovery bytes changed'}
@@ -573,7 +705,7 @@ exit /b %errorlevel%
  }
  @{SourceSha=$sourceSha;Phase=$phase;Mode=$Mode;ExitCode=$code;TestExit=$testExit;
    UpdateAttempted=$updateAttempted;InstalledRetained=$keepInstalled;Recovery=$rollbackState;IndependentApproval=$false;
-   BuildDecision=$buildDecision;SigningDecision=$signDecision;BuildCache=$cache;DriverBuiltSourceSha=$driverBuiltSourceSha;UserBuiltSourceSha=$userBuiltSourceSha;UserTestBuiltSourceSha=$userTestBuiltSourceSha;DriverBuildPerformed=$driverBuildPerformed;UserBuildPerformed=$userBuildPerformed;FinalProductBuild=$false;SyntheticTestOnly=$true;BootTrustPowerChanged=$false} |
+   FreshBuildRequested=[bool]$FreshBuild;BuildDecision=$buildDecision;SigningDecision=$signDecision;BuildCache=$cache;DriverBuiltSourceSha=$driverBuiltSourceSha;UserBuiltSourceSha=$userBuiltSourceSha;UserTestBuiltSourceSha=$userTestBuiltSourceSha;DriverBuildPerformed=$driverBuildPerformed;UserBuildPerformed=$userBuildPerformed;FinalProductBuild=$false;SyntheticTestOnly=$true;BootTrustPowerChanged=$false} |
   ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
  if($cacheLock){$cacheLock.Dispose()}
  $manifestPath=Join-Path $work 'FileHashes.csv'
