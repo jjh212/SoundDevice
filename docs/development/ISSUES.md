@@ -96,3 +96,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 successor independent decision (2026-12-10)
 [Correction directive](STEP04/PCM_REGRESSION_FIX.md). D-STEP04-09 OPEN / actual normal PCM supply failure: 144 submitted, P1/P2 0/0, StateFault / ReasonSubmissionInvalid, fault packet 1; exact predicate unconfirmed. Preserve D-STEP04-08 PASS and prior PASS; D-STEP04-01 delivery unmet. Minimal correction authorized, field rerun not approved. STEP04 HOLD, STEP05 not approved.
+
+## STEP04 replacement implementer independent review
+[Review and continuation directive](STEP04/IMPLEMENTER_FIX_REVIEW.md). Candidate eb24ab55a5c490761c9f7465c6cac94c87b08d0a. D-STEP04-09 OPEN: first-packet registration/consumption mismatch not resolved; Field script still pinned to old product. Exact field predicate unknown. HOLD, field rerun/STEP05 not approved. Preserve prior PASS.

@@ -96,3 +96,6 @@
 
 ## STEP04 후임 검증자 독립 판정 (2026-12-10)
 [수정 구현지시서](STEP04/PCM_REGRESSION_FIX_KO.md). D-STEP04-09 OPEN / 실제 정상 PCM 공급 실패: 제출 144, P1/P2 0/0, StateFault / ReasonSubmissionInvalid, fault packet 1; 정확한 실패 조건 미확정. D-STEP04-08 및 기존 PASS 보존, D-STEP04-01 전달 미달. 최소 수정 승인, 현장 재실행 미승인. STEP04 HOLD, STEP05 불승인.
+
+## STEP04 신규 구현자 독립 검증
+[검증 및 계속 구현지시서](STEP04/IMPLEMENTER_FIX_REVIEW_KO.md). 후보 eb24ab55a5c490761c9f7465c6cac94c87b08d0a. D-STEP04-09 OPEN: 첫 패킷 등록/소비 불일치 미해소, Field 스크립트 이전 제품 고정. 실제 최초 실패 조건 미확정. HOLD, 현장 재실행/STEP05 불승인. 기존 PASS 보존.
