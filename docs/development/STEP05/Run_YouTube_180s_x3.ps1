@@ -1,0 +1,248 @@
+# Three 180-second trials. Reuse signed diagnostic package; restore original.
+[CmdletBinding()]
+param([switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate,[switch]$ConfirmYouTubeOnSeparateOutput)
+$ErrorActionPreference='Stop'
+if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate -and $ConfirmYouTubeOnSeparateOutput)){throw 'All confirmations required'}
+$principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
+$root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
+$sourceSha='9fd10704f749fee5e14b91232870f0480dc52b11'
+$priorSource='f766e19df9a11219de8543c4594bd9d0513e76e5'
+$testerSource='241fe91821a18ed6faa343e1fef3d0c042f81751'
+$priorSys='3D48A394E38B0C8BE21B6C2D16150AEAEE047936B5BA306F8441B4B826BD991E'
+$oldInfHash='1B791ACFB85D86ABD8B3918E2379F0B8EFDAD522F71FB76FB64BF935123EA3D0'
+$oldCatHash='9441B52FB2036F9918FEF9E7A5EF211E3B5B17ACBFFE15CC3DA953DBE8C95325'
+$newSys='F615680C1E3A11D7F37EF44840EE4B2C6F296CD8C865EE8081D7C59869B28936'
+$newInfHash='E075F24033783A75AB1A76E05D994D4D76634071CA6F3D3E8E8481B6E9DAFE70'
+$newCatHash='22D3DB26F12CE3E1F0D2248A85B9D3A68683051C5B884B1AAECC39EC2982786A'
+$thumb='4FBA74B65B856551C8AB7639AA7AD75AADAE7360'
+$ver='10.0.28000.0'
+$hardware='ROOT\AudioCodec'
+$stamp=(Get-Date -Format yyyyMMdd-HHmmss)+'_'+[guid]::NewGuid().ToString('N').Substring(0,8)
+$work=Join-Path $root ('STEP07_YouTube_180s_x3_'+$stamp)
+New-Item -ItemType Directory -Path $work|Out-Null
+Write-Host "RESULT_FOLDER=$work"
+$phase='PREFLIGHT';$code=2;$updateAttempted=$false;$recovery='NOT_NEEDED'
+$instance=$null;$rollbackReady=$false;$built=$false;$completed=0;$attempted=0
+$trials=New-Object 'System.Collections.Generic.List[object]'
+function Hash([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
+function Logged([string]$exe,[string[]]$argsList,[string]$log){
+ $saved=$ErrorActionPreference
+ try{
+  $ErrorActionPreference='Continue'
+  & $exe @argsList 2>&1 | Tee-Object -FilePath $log | Out-Host
+  $rc=$LASTEXITCODE
+ }finally{$ErrorActionPreference=$saved}
+ return [int]$rc
+}
+function Checked([string]$exe,[string[]]$argsList,[string]$log){
+ $rc=Logged $exe $argsList $log
+ if($rc -ne 0){throw "$exe exit=$rc; see $log"}
+}
+function Prop([string]$id,[string]$key){(Get-PnpDeviceProperty -InstanceId $id -KeyName $key -ErrorAction Stop).Data}
+function OneAdapter {
+ $devices=@(Get-PnpDevice -PresentOnly -Class MEDIA -ErrorAction Stop | Where-Object {
+  $ids=@((Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_HardwareIds -ErrorAction SilentlyContinue).Data)
+  $ids -icontains $hardware
+ })
+ if($devices.Count -ne 1){throw "Expected exactly one existing AudioCodec hardware instance; actual=$($devices.Count). No new device installation."}
+ return $devices[0].InstanceId
+}
+function ServicePath([string]$p){
+ $p=$p.Trim('"')
+ if($p.StartsWith('\SystemRoot\',[StringComparison]::OrdinalIgnoreCase)){$p=Join-Path $env:windir $p.Substring(12)}
+ elseif($p.StartsWith('\??\')){$p=$p.Substring(4)}
+ elseif($p.StartsWith('System32\',[StringComparison]::OrdinalIgnoreCase)){$p=Join-Path $env:windir $p}
+ return $p
+}
+function AssertIdentity([string]$expectedSys,[string]$expectedInf,[string]$label){
+ $actual=OneAdapter
+ if($actual -ine $instance){throw 'AudioCodec instance changed'}
+ $d=Get-PnpDevice -PresentOnly -InstanceId $instance -ErrorAction Stop
+ $svc=@(Get-CimInstance Win32_SystemDriver -Filter "Name='AudioCodec'")
+ $infName=[string](Prop $instance 'DEVPKEY_Device_DriverInfPath')
+ if($d.Status -ne 'OK' -or $svc.Count -ne 1 -or $svc[0].State -ne 'Running' -or
+    (Prop $instance 'DEVPKEY_Device_Service') -ine 'AudioCodec' -or $infName -notmatch '^oem[0-9]+\.inf$'){
+  throw 'AudioCodec PnP binding/service not ready'
+ }
+ $binary=ServicePath ([string]$svc[0].PathName)
+ $sysHash=Hash $binary
+ $infHash=Hash (Join-Path "$env:windir\INF" $infName)
+ @{Label=$label;AdapterInstance=$instance;Hardware=$hardware;Service='AudioCodec';ServiceState=$svc[0].State;
+   PublishedInf=$infName;PnpFriendlyName=[string]$d.FriendlyName;ServiceDisplayName=[string]$svc[0].DisplayName;
+   InstalledSysSHA256=$sysHash;InstalledInfSHA256=$infHash;
+   ExpectedSysSHA256=$expectedSys;ExpectedInfSHA256=$expectedInf;Evidence='Installed file identity, not loaded-memory attestation'} |
+  ConvertTo-Json | Set-Content -LiteralPath (Join-Path $work ($label+'_Identity.json')) -Encoding UTF8
+ if($sysHash -ne $expectedSys -or $infHash -ne $expectedInf){throw 'Installed file identity mismatch'}
+}
+function GetMatchedEndpoint([string]$dir){
+ $file=Join-Path $dir 'EndpointIdentity.txt'
+ $rows=@(Get-Content -LiteralPath $file -Encoding UTF8 | Where-Object {
+  $cols=$_ -split '\|',6
+  $cols.Count -eq 6 -and $cols[4] -ceq '1' -and $cols[2] -ieq $instance -and $cols[3] -ceq '0'
+ })
+ if($rows.Count -ne 1){throw 'Unique topology-verified endpoint unavailable'}
+ $cols=$rows[0] -split '\|',6
+ if($cols[0] -notmatch '^\{0\.0\.0\.00000000\}\.(\{[0-9a-fA-F-]{36}\})$'){throw 'Unexpected render endpoint identifier'}
+ [pscustomobject]@{EndpointId=$cols[0];Guid=$Matches[1];FriendlyName=$cols[5]}
+}
+
+function WaitIdentity([string]$sysHash,[string]$infHash,[string]$label){
+ $last=''
+ for($i=0;$i -lt 15;$i++){
+  try{AssertIdentity $sysHash $infHash $label;return}catch{$last=$_.Exception.Message;Start-Sleep -Seconds 1}
+ }
+ throw "Identity not confirmed: $last"
+}
+function PackageVerify([string]$package,[string]$label){
+ foreach($ext in @('sys','inf','cat')){
+  if(-not (Test-Path -LiteralPath (Join-Path $package ("AudioCodec."+$ext)) -PathType Leaf)){throw "Missing $label $ext"}
+ }
+ Checked $sign @('verify','/pa','/v',(Join-Path $package 'AudioCodec.sys')) (Join-Path $work ($label+'_VerifySys.log'))
+ Checked $sign @('verify','/pa','/v',(Join-Path $package 'AudioCodec.cat')) (Join-Path $work ($label+'_VerifyCat.log'))
+ foreach($ext in @('sys','inf')){
+  Checked $sign @('verify','/pa','/v','/c',(Join-Path $package 'AudioCodec.cat'),(Join-Path $package ("AudioCodec."+$ext))) (Join-Path $work ($label+"_Catalog_$ext.log"))
+ }
+}
+
+
+function Probe([string]$label){
+ $dir=Join-Path $work $label
+ Checked $exe @($dir,'--identify-only',$instance) (Join-Path $work ($label+'.log'))
+ $ep=GetMatchedEndpoint $dir
+ if($ep.FriendlyName -cne 'DSDPCM(Sound-Device)'){throw 'Live endpoint name mismatch'}
+ $ep|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work ($label+'.json')) -Encoding UTF8
+ return $ep
+}
+function CopyExactPackage([string]$src,[string]$dst,[string[]]$expected){
+ New-Item -ItemType Directory -Path $dst|Out-Null
+ $i=0
+ foreach($ext in @('sys','inf','cat')){
+  $name='AudioCodec.'+$ext
+  Copy-Item -LiteralPath (Join-Path $src $name) -Destination $dst
+  if((Hash (Join-Path $dst $name)) -ne $expected[$i]){throw "Package identity mismatch: $name"}
+  ++$i
+ }
+}
+try{
+ Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $work 'Run_YouTube_180s_x3.ps1')
+ $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($work))
+ if($drive.AvailableFreeSpace -lt 4GB){throw 'At least 4 GiB free required for raw trace evidence'}
+ $kits=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10'
+ $sign=Join-Path $kits "bin\$ver\x64\signtool.exe"
+ $devcon=Join-Path $kits "Tools\$ver\x64\devcon.exe"
+ foreach($p in @($sign,$devcon)){if(-not(Test-Path -LiteralPath $p -PathType Leaf)){throw 'Existing WDK tools unavailable'}}
+ $cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$thumb"
+ if((Get-Date).AddMinutes(30) -ge $cert.NotAfter -or -not(Test-Path -LiteralPath "Cert:\LocalMachine\TrustedPublisher\$thumb")){throw 'Existing lab signer/trust insufficient; no trust change'}
+ $boot=& bcdedit.exe /enum '{current}'
+ if($LASTEXITCODE -ne 0 -or -not($boot|Select-String 'testsigning\s+Yes')){throw 'Existing test-signing not confirmed'}
+ $instance=OneAdapter
+ AssertIdentity $priorSys $oldInfHash 'Before'
+ $priorRun=Join-Path $root 'STEP07_BURST_RESUME_20261210-232303_7a2ee106'
+ $buildIdentity=Join-Path $priorRun 'BuildIdentity.json'
+ if((Hash $buildIdentity) -ne 'FA550EEAA6AE57B40B6C00B610B8336FDD85053A2BB4F27B93CEAA4C6E748AF3'){throw 'Prior build identity changed'}
+ Copy-Item -LiteralPath $buildIdentity -Destination (Join-Path $work 'PriorBuildIdentity.json')
+ $rollbackCopy=Join-Path $work 'Rollback'
+ $package=Join-Path $work 'Diagnostic'
+ CopyExactPackage (Join-Path $priorRun 'Rollback') $rollbackCopy @($priorSys,$oldInfHash,$oldCatHash)
+ CopyExactPackage (Join-Path $priorRun 'Diagnostic') $package @($newSys,$newInfHash,$newCatHash)
+ PackageVerify $rollbackCopy 'Rollback'
+ PackageVerify $package 'Diagnostic'
+ $phase='USER_REUSE'
+ $previousRun=Join-Path $root 'STEP07_180s_x3_20261210-233515_af57a17a'
+ $previousIdentity=Join-Path $previousRun 'BuildIdentity.json'
+ if((Hash $previousIdentity) -ne 'CCC8F10551C4118E71FE31A469AAFE6D874134C286AD9CD938D74BEF0437D359'){throw 'Previous tester identity mismatch'}
+ $previousStatus=Join-Path $previousRun 'RunStatus.json'
+ if((Hash $previousStatus) -ne 'CD3E731A4EAA9B8C19CA76B8BFB563D90DF8D23E46C500FD91E9FB452011AE29'){throw 'Previous 3/3 result identity mismatch'}
+ $exe=Join-Path $work 'PcmStep04Test.exe'
+ $testerHash='7D34AF2BC2E7AAF99307AD5648944DB92A85CFFFAEFEAE6977F0B0A1F813D9CA'
+ Copy-Item -LiteralPath (Join-Path $previousRun 'PcmStep04Test.exe') -Destination $exe
+ if((Hash $exe) -ne $testerHash){throw 'Previous tester binary mismatch'}
+ Copy-Item -LiteralPath $previousIdentity -Destination (Join-Path $work 'PreviousTesterIdentity.json')
+ Copy-Item -LiteralPath $previousStatus -Destination (Join-Path $work 'PreviousTrialStatus.json')
+ @{DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;DriverBuildPerformed=$false;DriverSigningPerformed=$false;UserBuildPerformed=$false;UserBinaryReused=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
+ Write-Host 'EXACT_TESTER_REUSED=True NO_BUILD=True'
+ $phase='BEFORE_ENDPOINT'
+ $beforeEndpoint=Probe 'BeforeEndpoint'
+ $rollbackReady=$true
+ $os=Get-CimInstance Win32_OperatingSystem
+ $cpu=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
+ $plan=(& powercfg.exe /getactivescheme|Out-String).Trim()
+ @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Format='48000/16/16/PCM/stereo';FramesPerPacket=72;Mode='exclusive/event';SecondsPerTrial=180;PlannedTrials=3;OtherAudioStoppedConfirmed=$false;YouTubeSeparateOutputConfirmed=$true;YouTubeOutput='Acer X34 P (AMD High Definition Audio Device)';Load='Interactive playback, seeking, video/tab switching; operator-reported routing';SyntheticDiagnostic=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
+ $phase='UPDATE'
+ AssertIdentity $priorSys $oldInfHash 'PreUpdate'
+ @{State='UPDATE_ABOUT_TO_BE_ATTEMPTED';Adapter=$instance;RollbackPackage=$rollbackCopy;PriorSys=$priorSys;PriorInf=$oldInfHash;PriorCat=$oldCatHash;OriginalEndpoint=$beforeEndpoint;Devcon=$devcon}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'RecoveryPlan.json') -Encoding UTF8
+ $updateAttempted=$true;$recovery='REQUIRED'
+ Checked $devcon @('update',(Join-Path $package 'AudioCodec.inf'),$hardware) (Join-Path $work 'Update.log')
+ WaitIdentity $newSys $newInfHash 'DiagnosticInstalled'
+ $null=Probe 'DiagnosticEndpoint'
+ for($i=1;$i -le 3;$i++){
+  $phase="TRIAL_$i";$attempted=$i
+  if((Hash $exe) -ne $testerHash){throw 'Tester bytes changed'}
+  $dir=Join-Path $work ("Trial_"+$i)
+  Write-Host "TRIAL=$i/3 SECONDS=180 YOUTUBE_INTERACTIVE_LOAD=True"
+  $rc=Logged $exe @($dir,'--confirm-isolated-synthetic',$instance,'48000','16','16','1','180','0') (Join-Path $work ("Trial_"+$i+'_Console.log'))
+  $result=Join-Path $dir 'Results.txt'
+  $pass=$false
+  if(Test-Path -LiteralPath $result -PathType Leaf){
+   $lines=Get-Content -LiteralPath $result
+   $pass=($rc -eq 0 -and $lines -ccontains 'P1_P2_AND_SYNTHETIC_SIGNAL=PASS')
+  }
+  $boundary=Join-Path $dir 'Boundary.csv'
+  $rows=@()
+  if(Test-Path -LiteralPath $boundary -PathType Leaf){$rows=@(Import-Csv -LiteralPath $boundary)}
+  $faults=@($rows|Where-Object {$_.branch -eq '13'}).Count
+  $diagnosticSeen=(@($rows|Where-Object {$_.branch -eq '40' -or $_.branch -eq '41'}).Count -gt 0 -and @($rows|Where-Object {$_.branch -eq '50'}).Count -gt 0)
+  $pass=($pass -and $diagnosticSeen -and $faults -eq 0)
+  $trials.Add([pscustomobject]@{Trial=$i;SecondsTarget=180;TestExit=$rc;PcmGate=$pass;Branch13=$faults;DiagnosticEventsPresent=$diagnosticSeen})
+  $trials|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'Trials.csv')
+  AssertIdentity $newSys $newInfHash ("AfterTrial_"+$i)
+  if(-not $pass){throw "Trial $i failed; evidence retained; stop without further replay"}
+  ++$completed
+  Write-Host ("TRIAL_"+$i+"_PCM_GATE=PASS")
+ }
+ $phase='THREE_TRIALS_RECORDED';$code=0
+ Write-Host 'THREE_TRIALS_PCM_GATE=PASS (diagnostic only; no product approval)'
+}catch{
+ $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'Failure.txt') -Encoding UTF8
+ Write-Warning "$phase : $($_.Exception.Message)"
+ $code=2
+}finally{
+ if($updateAttempted){
+  try{
+   if(-not $rollbackReady -or (OneAdapter) -ine $instance){throw 'Recovery adapter ownership unconfirmed'}
+   if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -ne $priorSys -or (Hash (Join-Path $rollbackCopy 'AudioCodec.inf')) -ne $oldInfHash -or (Hash (Join-Path $rollbackCopy 'AudioCodec.cat')) -ne $oldCatHash){throw 'Recovery package changed'}
+   $already=$false
+   try{AssertIdentity $priorSys $oldInfHash 'AlreadyOriginal';$already=$true}catch{}
+   if(-not $already){
+    Checked $devcon @('update',(Join-Path $rollbackCopy 'AudioCodec.inf'),$hardware) (Join-Path $work 'Restore.log')
+    WaitIdentity $priorSys $oldInfHash 'Restored'
+   }
+   AssertIdentity $priorSys $oldInfHash 'FinalOriginal'
+   $recovery='DRIVER_FILE_RESTORED_ENDPOINT_HOLD'
+   if((Hash $exe) -ne $testerHash){throw 'Endpoint probe binary changed'}
+   $null=Probe 'RestoredEndpoint'
+   $recovery='ORIGINAL_DRIVER_FILE_AND_LIVE_ENDPOINT_CONFIRMED'
+  }catch{
+   if($recovery -ne 'DRIVER_FILE_RESTORED_ENDPOINT_HOLD'){$recovery='HOLD'}
+   $code=2
+   $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'RecoveryFailure.txt') -Encoding UTF8
+   Write-Warning "RECOVERY_HOLD: $($_.Exception.Message); no forced reboot/removal or registry change"
+  }
+ }
+ @{Phase=$phase;ExitCode=$code;PlannedTrials=3;AttemptedTrials=$attempted;PassedTrials=$completed;TargetSecondsPerTrial=180;PassedSignalSeconds=(180*$completed);DiagnosticSource=$sourceSha;TesterSource=$testerSource;PriorSource=$priorSource;UserBuildPerformed=$built;DriverBuildPerformed=$false;DriverSigningPerformed=$false;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;YouTubeTestPerformed=($attempted -gt 0);YouTubeSeparateOutputConfirmed=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+ $manifest=Join-Path $work 'FileHashes.csv'
+ Get-ChildItem -LiteralPath $work -Recurse -File|Where-Object {$_.FullName -ne $manifest}|Sort-Object FullName|ForEach-Object {
+  [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
+ }|Export-Csv -NoTypeInformation -LiteralPath $manifest
+ try{
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $zip=$work+'.zip'
+  [IO.Compression.ZipFile]::CreateFromDirectory($work,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
+  Write-Host "EVIDENCE_ZIP=$zip"
+  Write-Host "EVIDENCE_ZIP_SHA256=$(Hash $zip)"
+ }catch{$code=2;Write-Warning "ZIP_FAILED_RAW_RETAINED=$work : $($_.Exception.Message)"}
+ Write-Host "STEP07_YOUTUBE_180S_X3_EXIT=$code PASSED=$completed/3 RECOVERY=$recovery"
+ Write-Host "RESULT_FOLDER=$work"
+}
+exit $code
