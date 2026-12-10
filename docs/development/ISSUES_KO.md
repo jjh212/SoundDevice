@@ -78,3 +78,6 @@
 
 ## STEP04 컴파일 수정 후보 (2026-12-10)
 [수정 결과 및 독립 검증 요청](STEP04/BUILD_FIX_RESULT_KO.md). 제품 `73266da35bff3eb7caa43dc8e16f58c2a69b961a`, 스크립트 `c0efee4aa18f1ab649909d186e6a221f8e39efea`. D-STEP04-05/06 소스 조치 등록, 실제 8 오류/30 경고 해소 여부 OPEN. D-STEP04-04 raw blob 복원 절차 반영, 실증 OPEN. 실제 빌드/설치/실행 없음. 기존 HOLD 및 STEP05 불승인 유지.
+
+## STEP04 현장 실행 03
+[사용자 모드 수정 지시](STEP04/USER_BUILD_FIX_KO.md). D-STEP04-04/05/06 현장 PASS: 소스 44/44, 드라이버 오류/경고 0/0, 8.70초. D-STEP04-07 OPEN: PcmClient.h C2872 3건. 설치 미진입, STEP04 HOLD.

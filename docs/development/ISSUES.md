@@ -78,3 +78,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 compilation remediation candidate (2026-12-10)
 [Result and independent recheck request](STEP04/BUILD_FIX_RESULT.md). Product `73266da35bff3eb7caa43dc8e16f58c2a69b961a`, script `c0efee4aa18f1ab649909d186e6a221f8e39efea`. D-STEP04-05/06 source remediation registered, actual resolution of eight errors/30 warnings OPEN. D-STEP04-04 raw blob restoration included, actual validation OPEN. No build/install/run. Retain prior HOLD and STEP05 nonapproval.
+
+## STEP04 field attempt 03
+[Consumer compilation correction](STEP04/USER_BUILD_FIX.md). D-STEP04-04/05/06 field PASS: source 44/44, driver errors/warnings 0/0, 8.70s. D-STEP04-07 OPEN: PcmClient.h C2872 x3. No installation, STEP04 HOLD.
