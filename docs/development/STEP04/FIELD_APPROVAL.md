@@ -1,0 +1,8 @@
+# STEP04 — Independent naming/minimum preparation review and conditional field authorization
+English | [한국어](FIELD_APPROVAL_KO.md)
+
+2026-12-10 KST. Product 519c78c05c3fd7150df8f7b303c9487e4e9e4275, script commit 8efcf18130942add0a6cbbc9665539b5ea0d88fd, blob fde5628c1e50bd0513f9b4f42191de6f4b7bbef1, reviewed HEAD f8e3786845f26848ff36811c68ff6ca842b88652. [Preparation](FIELD_MINIMUM.md).
+
+Independent checks: against intake 0754e875c447d1fe475633b65c690dd4c87846f4, three product files changed (INF, RC, PcmStep04Test.cpp), 371 unchanged, zero added/deleted; product identical at current HEAD. Fixed names and internal identifiers confirmed in INF/RC. Test selects by adapter InstanceId before checking name; compare function through execution end unchanged. Pinned script directly reviewed: single synthetic test build, matching cache reuse, identity-gated installation, existing signer, actual display checks, one P1/P2 test, finally recovery and evidence ZIP. No dual build. Script execution and actual build/install/recovery unverified.
+
+**Conditional field authorization:** at designer request implementer stands by; designer and verifier conduct field work directly. Requires existing approved isolated host, other audio stopped, approved signer and matching actual installed/recovery package identity. Stop without device changes if prerequisites fail. Use pinned Field script once after download blob and PowerShell syntax checks. No arbitrary follow-up actions after recovery failure, reboot requirement or test failure. No separate normal product build. Provide actual evidence ZIP and console to verifier. Overall HOLD; STEP05 not authorized. No reviewer product modifications.
