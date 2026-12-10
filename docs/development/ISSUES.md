@@ -37,3 +37,11 @@ By designer delegation, [STEP01 progression approval](STEP01/PROGRESSION.md): so
 
 ## Artifact preservation follow-up (2026-12-10)
 Retain independent review and progression authorization. D-STEP01-01: source PASS; package original hash matches (implementer), restricted access/independent check OPEN. D-STEP01-02: 23/23 originals match, three more actual files registered (7/23 plus ledger), existing timing ZIP 8/8 byte match; remaining sharing OPEN. D-STEP01-05: public ZIP upload and stable private access OPEN. Initial registration failed when reviewer advanced HEAD; re-register on latest HEAD preserving authorization (D-STEP01-04 follow-up, resolved). [Evidence](STEP01/EVIDENCE.md). No product code changes or new experiments. STEP02 authorization unaffected.
+
+## STEP02 self-check residual items (2026-12-10)
+Product `5cc243f9772d5d39210c4c414c0f359550d76cf8`. [Actual result and source evidence](STEP02/RESULT.md). Not an observed failure of normal R20 full-packet acquisition. No new trial.
+| ID | Source observation and unverified risk | Status / follow-up |
+|---|---|---|
+| D-STEP02-01 | SetRenderPacket ignores Flags/EosPacketLength; ProcessPacket acquires entire packet, no separate submission status. Missing/late submission, partial EOS/transition accuracy unverified | OPEN / STEP03 contract, STEP04 connection, STEP07 verification; independent reviewer decides stage allocation |
+| D-STEP02-02 | ETW result ignored, sample file-save initialization failure and buffer-exhaustion loss risk. Not a P2 guarantee | OPEN / STEP03/04 actual delivery/error contract and review removal/isolation of unnecessary file I/O; retain protection restriction |
+Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark as new measured FAIL or independent PASS.
