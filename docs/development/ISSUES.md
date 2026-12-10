@@ -66,3 +66,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 remediation recheck and build scope correction (2026-12-10)
 [Recheck](STEP04/RECHECK.md) · [Minimum build directive](STEP04/FIELD_SCOPE.md). D-STEP04-02/03 source remediation acceptable, runtime race/power OPEN/HOLD. D-STEP04-01 runtime HOLD. Existing dual-build Field execution not authorized; reduce to one test build. Final product build at STEP09. STEP05 not authorized. Preserve prior records.
+
+## STEP04 naming and minimum test preparation (2026-12-10)
+[Result/self-check/single field procedure](STEP04/FIELD_MINIMUM.md) · [Independent recheck request](STEP04/FIELD_RECHECK_REQUEST.md). Product `519c78c05c3fd7150df8f7b303c9487e4e9e4275`, script `8efcf18130942add0a6cbbc9665539b5ea0d88fd`. Apply designer-approved names in source, preserve internal identifiers/PCM/ABI. Prior dual build remains disapproved; prepare one synthetic incremental test build and identity-matched artifact reuse. D-STEP04-01 actual Windows build/runtime/displays HOLD, retain D-STEP04-02/03 actual power/race and prior STEP01/02 OPEN/HOLD. No field execution approval. STEP09 final build and STEP10 actual release display verification retained.

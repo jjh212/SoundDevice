@@ -1,7 +1,11 @@
 # STEP04 — Integrated build and field execution preparation for reviewer
 English | [한국어](FIELD_RUN_KO.md)
 
-2026-12-10 KST. **Not yet executed. No Field mode before reviewer authorization.**
+2026-12-10 KST.
+
+**The reviewer disapproved this dual-build command. Do not execute. Retained as history. See [revised minimum test procedure](FIELD_MINIMUM.md). The revised command also requires reviewer approval before execution.**
+
+ **Not yet executed. No Field mode before reviewer authorization.**
 
 - Fixed product `05867ec1651afa35396be3f29621fb06ccf02fd5` · [Execution script](https://github.com/jjh212/SoundDevice/blob/784b4f8541a449aeff8dd31f02d643cd18468e1d/docs/development/STEP04/Run_STEP04_Field.ps1) · script blob `6938c87b1a47eeb08ff131e97fa7ed33d1a3aaf3`.
 - Reuse existing [E02 build/install](../../../experiments/E01_E02/20261210/scripts/Prepare_1ms.ps1), [R20 identity/test](../../../experiments/E01_E02/20261210/scripts/Run_E02_R20_72.ps1), and existing E03 connected-adapter identity approach. No new candidate or long-duration test.

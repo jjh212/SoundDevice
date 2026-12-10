@@ -1,7 +1,11 @@
 # STEP04 — 검증자용 통합 빌드·현장 실행 준비
 [English](FIELD_RUN.md) | 한국어
 
-2026-12-10 KST. **아직 실행하지 않음. 검증자 승인 전 Field 모드 실행 금지.**
+2026-12-10 KST.
+
+**이 문서의 이중 빌드 명령은 독립 검증자가 불승인했다. 실행 금지. 기존 기록 보존용이다. [개정 최소 시험 절차](FIELD_MINIMUM_KO.md)를 참조한다. 개정 명령도 검증자 승인 전 실행 금지.**
+
+ **아직 실행하지 않음. 검증자 승인 전 Field 모드 실행 금지.**
 
 - 고정 제품 `05867ec1651afa35396be3f29621fb06ccf02fd5` · [실행 스크립트](https://github.com/jjh212/SoundDevice/blob/784b4f8541a449aeff8dd31f02d643cd18468e1d/docs/development/STEP04/Run_STEP04_Field.ps1) · script blob `6938c87b1a47eeb08ff131e97fa7ed33d1a3aaf3`.
 - 기존 [E02 빌드/설치](../../../experiments/E01_E02/20261210/scripts/Prepare_1ms.ps1), [R20 신원/시험](../../../experiments/E01_E02/20261210/scripts/Run_E02_R20_72.ps1), 기존 E03 연결 어댑터 식별 방식 재사용. 새로운 후보/장기 시험 없음.
