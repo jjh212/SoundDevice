@@ -48,3 +48,6 @@
 
 ## STEP02 독립 검증 및 진행 승인 (2026-12-10)
 [독립 검증](STEP02/REVIEW_KO.md): 기존 정상 R20 full-packet 직접 취득 범위 PASS, STEP03 착수 승인. D-STEP02-01/02 OPEN 귀속 확정(STEP03 계약, STEP04 실제 연결/오류 처리, 01은 STEP07 실증). 신규 D-STEP02-03 OPEN: 기존 upstream 가상 마이크 회로 및 INF 등록 잔존 확인, STEP03 소비 계약에서 제외, STEP04 불필요한 노출 제거, STEP09/10 패키지·설치 확인. 기존 정상 취득 및 동결 원본 보존. 신규 실험 없음.
+
+## STEP03 계약 반영 (2026-12-10)
+[공개 PCM 소비 계약 v1](STEP03/CONTRACT_KO.md) · [선례·선정 근거](STEP03/RESULT_KO.md). D-STEP02-01: 제출 유효성/길이/EOS/순번/실패 계약 반영; 실제 STEP04 조치 및 STEP07 검증 OPEN. D-STEP02-02: 비동기 Direct I/O, 명시 오류·credit·보호 제한 및 ETW/파일 제외 계약 반영; STEP04 실제 구현 OPEN. D-STEP02-03: 가상 마이크 제외, STEP04 노출 제거 및 STEP09/10 확인 OPEN. 기존 독립 승인 및 결함 이력 보존. 단일 세션/소스, no-credit terminal, cap 산정 및 실제 성능·보호·복구는 계약 제한과 후속 검증으로 기록; 새 성능 FAIL/PASS 아님. STEP04 미착수.
