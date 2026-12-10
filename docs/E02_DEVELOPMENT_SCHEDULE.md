@@ -1,8 +1,10 @@
-# SoundDevice — E02 product development research schedule
+# SoundDevice — E02 development schedule
 
 English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
 2026-12-10 KST. Designer approval: adopt E02 72 frames, close 64-frame refinement, hold E03–E07. Maximum total technical work budget: 18 hours. This is a ceiling, not a duration target; finish early whenever possible. Intake SHA `a6c391a79f03cecc4b8793834d9e3b9bdb5deb2d`. [Research closure](../research/R003_E02_64_CLOSURE.md) · [Development handover](E02_SHARED_PCM_HANDOVER.md) · [Constitution](../AGENTS.md).
+
+Candidate exploration research is closed. This is a product development schedule, not a research schedule.
 
 ## 1. Objective
 Direct Windows Mixer shared PCM acquisition → E02 P1 → lossless low-latency delivery to independent consumer P2. Mandatory 100% bit-perfect at agreed post-mixer boundaries, zero alteration, loss, duplication, reordering or unexplained discontinuity. Measure T01, T12, T02 and supply characteristics. 72 frames/1.5 ms is the frozen exclusive-mode baseline, not an assumption of shared-mode support or total latency.

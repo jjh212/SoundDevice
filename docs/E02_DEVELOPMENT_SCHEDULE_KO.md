@@ -1,8 +1,10 @@
-# SoundDevice — E02 제품화 연구 일정표
+# SoundDevice — E02 개발 일정표
 
 [English](E02_DEVELOPMENT_SCHEDULE.md) | 한국어
 
 2026-12-10 KST. 설계자 승인: E02 72 frames 채택, 64 frames 고도화 종료, E03~E07 보류. 전체 기술 개발 작업 예산 최대 18시간. 18시간은 목표 소요시간이 아니며 조기 완결을 우선한다. 인수 SHA `a6c391a79f03cecc4b8793834d9e3b9bdb5deb2d`. [연구 종료](../research/R003_E02_64_CLOSURE_KO.md) · [개발 인수인계](E02_SHARED_PCM_HANDOVER_KO.md) · [헌법](../AGENTS_KO.md).
+
+후보 탐색 연구는 종료되었다. 본 일정은 연구 일정이 아닌 제품 개발 일정이다.
 
 ## 1. 목적함수
 Windows Mixer 공유 PCM 직접 취득 → E02 P1 → 독립 소비 프로그램 P2의 무손실 저지연 전달. 합의된 믹서 이후 경계에서 Bit-perfect 100%, 변형·누락·중복·역순 및 설명되지 않은 불연속 0. T01, T12, T02 및 공급 특성을 실제 측정한다. 72 frames/1.5ms는 동결된 독점 모드 기준이며 공유 모드 지원이나 전체 지연을 가정하지 않는다.
