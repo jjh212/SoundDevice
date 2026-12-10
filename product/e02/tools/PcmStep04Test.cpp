@@ -301,7 +301,7 @@ static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& 
 }
 static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
                     const sdpcm::Status& status, uint64_t lost,
-                    UINT32 signalFrames, uint32_t seed, UINT32 periodFrames,
+                    UINT32 signalFrames, uint32_t seed, uint64_t submittedFrames,
                     const fs::path& directory, bool executionOk) {
     uint64_t matched=0, modified=0, missing=0, extra=0, metadata=0;
     uint64_t p1Frames=0, p2Frames=0, p2Records=0, sequenceErrors=0, p0Bad=0;
@@ -381,7 +381,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
         !sequenceErrors && !p0Bad && matched==p1Frames && matched==p2Frames &&
         p1.records.size()==p2Records && p1.records.size()==status.accepted_records &&
         p1Frames==status.accepted_frames && p2Frames>=signalFrames &&
-        p2Frames<=uint64_t(signalFrames)+2*periodFrames;
+        p2Frames<=submittedFrames;
     std::ofstream report(directory/L"Results.txt");
     report << "P1_records=" << p1.records.size() << "\nP2_records=" << p2Records
            << "\nP1_frames=" << p1Frames << "\nP2_frames=" << p2Frames
@@ -396,6 +396,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
            << "\naccepted_frames=" << status.accepted_frames << "\npublished_records=" << status.published_records
            << "\npublished_frames=" << status.published_frames << "\nfirst_missing_frame=" << status.first_missing_frame
            << "\nstatus_missing_frames=" << status.missing_frames
+           << "\npending_requests=" << status.pending_requests << "\nin_flight_requests=" << status.in_flight_requests
            << "\nP1_P2_AND_SYNTHETIC_SIGNAL=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
     if (!report) throw std::runtime_error("result output failed");
     std::cout << "P1_frames=" << p1Frames << " P2_frames=" << p2Frames
@@ -444,13 +445,14 @@ int wmain(int argc, wchar_t** argv) {
         // and machine-wide CPU separately. This is NOT driver-only accounting.
         struct ResourceSample { uint64_t qpc,process100ns,idle100ns,kernel100ns,user100ns,ws,privateBytes,peakWs; };
         auto ft=[](FILETIME t)->uint64_t{return uint64_t(t.dwLowDateTime)|(uint64_t(t.dwHighDateTime)<<32);};
+        bool resourceValid=true;
         auto snapshot=[&](){
             FILETIME a{},b{},k{},u{},idle{},sk{},su{};
             PROCESS_MEMORY_COUNTERS_EX mem{};mem.cb=sizeof(mem);
             if(!GetProcessTimes(GetCurrentProcess(),&a,&b,&k,&u)||
                !GetSystemTimes(&idle,&sk,&su)||
                !GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem),sizeof(mem)))
-                throw std::runtime_error("resource counters unavailable");
+                resourceValid=false;
             return ResourceSample{uint64_t(qpc()),ft(k)+ft(u),ft(idle),ft(sk),ft(su),
                 mem.WorkingSetSize,mem.PrivateUsage,mem.PeakWorkingSetSize};
         };
@@ -542,7 +544,7 @@ int wmain(int argc, wchar_t** argv) {
             out<<"qpc,process_cpu_100ns,system_idle_100ns,system_kernel_100ns,system_user_100ns,working_set_bytes,private_bytes,peak_working_set_bytes\n";
             for(const auto& x:resource)
                 out<<x.qpc<<','<<x.process100ns<<','<<x.idle100ns<<','<<x.kernel100ns<<','<<x.user100ns<<','<<x.ws<<','<<x.privateBytes<<','<<x.peakWs<<'\n';
-            if(!out)throw std::runtime_error("resource evidence write failed");
+            if(!out) resourceValid=false;
         }
         save(dir/L"P2.bin",p2.data(),p2.size());
         if (statusValid) save(dir/L"TerminalStatus.bin",&terminal,sizeof(terminal));
@@ -557,7 +559,7 @@ int wmain(int argc, wchar_t** argv) {
                <<"\nqpc_frequency="<<freq<<"\nsession_id="<<consumer.caps().session_id
                <<"\nmax_payload="<<consumer.caps().max_payload_bytes
                <<"\nmax_requests="<<consumer.caps().max_pending_requests
-               <<"\ntrace_lost="<<trace.lost<<"\naborted_requests="<<consumer.aborted()<<'\n';
+               <<"\ntrace_lost="<<trace.lost<<"\nresource_counters_valid="<<resourceValid<<"\naborted_requests="<<consumer.aborted()<<'\n';
         context.close();
         if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
         auto p1=loadP1(dir/L"P1.etl",consumer.caps().session_id);
@@ -572,9 +574,10 @@ int wmain(int argc, wchar_t** argv) {
             std::ofstream summary(dir/L"BoundaryStatus.txt");
             summary<<"events="<<p1.boundary.size()<<"\nmalformed="<<p1.boundaryMalformed<<"\ntrace_lost="<<trace.lost<<'\n';
         }
-        bool pass=compare(p1,p2,terminal,trace.lost,total,seed,o.n,dir,!producerError && !readError);
+        bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError);
         if (producerError) std::rethrow_exception(producerError);
         if (readError) std::rethrow_exception(readError);
+        if(!resourceValid)throw std::runtime_error("resource counters incomplete; PCM raw evidence retained");
         exitCode=pass?0:1;
     } catch (const std::exception& e) {
         if (created) {
