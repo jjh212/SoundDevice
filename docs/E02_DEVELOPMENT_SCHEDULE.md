@@ -1,48 +1,36 @@
-# SoundDevice — E02 development schedule
-
+# Sound Device — Product development schedule
 English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
-2026-12-10 KST. Designer approval: adopt E02 72 frames, close 64-frame refinement, hold E03–E07. Maximum total technical work budget: 18 hours. This is a ceiling, not a duration target; finish early whenever possible. Intake SHA `a6c391a79f03cecc4b8793834d9e3b9bdb5deb2d`. [Research closure](../research/R003_E02_64_CLOSURE.md) · [Development handover](E02_SHARED_PCM_HANDOVER.md) · [Constitution](../AGENTS.md).
+2026-12-10 KST, amended purpose reflected. [Approved purpose](../README.md) → [Overall implementation directive](IMPLEMENTATION_DIRECTIVE.md) → this schedule → per-step directives. Retain the existing 10 steps and maximum 18-hour work budget. Preserve the [original schedule](https://github.com/jjh212/SoundDevice/blob/a43591c6f8e9b29d1228fc215ac8ef0a6980bd88/docs/E02_DEVELOPMENT_SCHEDULE.md) and [research closure](../research/R003_E02_64_CLOSURE.md) as history. This is product development, not candidate exploration research.
 
-Candidate exploration research is closed. This is a product development schedule, not a research schedule.
+## 1. Overall objective
+Complete an independent Windows PCM supply driver that acquires PCM played on Windows as quickly and accurately as possible at driver level and supplies it to DSDPCM Sound Engine and DSDPCM Sound Processor with lossless delivery and the lowest achievable latency. Accuracy and stability are mandatory; minimize acquisition/delivery latency and compute/memory cost. Final completion is independent verification of an actual test-signed installable/runnable distribution and GitHub test release.
 
-## 1. Objective
-**Final objective: completion of an installable, runnable SoundDevice distribution package including test signing.** Research closure, source implementation, successful compilation or release preparation alone do not complete development.
+## 2. Per-step objectives and schedule
+| STEP | Objective | Completion criteria | Work budget | Cumulative budget | Status |
+|---|---|---|---:|---:|---|
+| 01 | Freeze existing successful E02 72-frame implementation and secure the actual product development basis. | Confirm successful source/patch identity and intake suitability; track residual original preservation separately | 0.5h | 0.5h | Source intake PASS / progression approved; preservation OPEN |
+| 02 | Apply existing E02 direct driver-level PCM acquisition to the product and complete working acquisition. | Confirm actual P1 boundary, accuracy, continuity, format and valid evidence of preserved performance; only address missing connections; no mandatory shared mode | 2h | 2.5h | Preserve start-approval history; apply amended directive |
+| 03 | Establish a public consumer contract for accurate, fast delivery of acquired PCM to independent programs. | Use relevant prior art; define format, frames, buffer lifetime, synchronization, timing, error/termination and implementation approach | 1h | 3.5h | Pending |
+| 04 | Complete lossless, lowest-latency delivery of acquired PCM from P1 to independent consumer P2. | Actual receiver reads PCM, full P1→P2 sequence 100% exact, zero alteration/loss/duplication/reordering, normal stream control | 3h | 6.5h | Pending |
+| 05 | Establish PCM accuracy, actual latency, supply characteristics and resource cost of integrated acquisition/delivery. | 100% accuracy at defined boundaries; measured T01/T12/T02 and distributions where evidence exists, supply jitter and compute/memory recorded; preserve valid performance | 2h | 8.5h | Pending |
+| 06 | Complete acquisition and lossless delivery compatibility for PCM formats needed in actual use. | Verify accuracy and continuity per actual supported format; disclose unsupported formats; no unnecessary format hardcoding or conversion | 2h | 10.5h | Pending |
+| 07 | Secure stable lossless supply under sustained playback, load and stream transitions. | Zero unexplained normal-supply discontinuities and pops caused by digital supply defects; jitter/resources recorded; verify start/stop/resume/error/release | 1.5h | 12h | Pending |
+| 08 | Establish actual acquisition and independent consumption compatibility for browsers, games, streaming and music playback. | Sustained acquisition/delivery in supported ordinary real apps; verify endpoint routing and conditions preventing duplicate playback/feedback; disclose failures, unknowns and limits | 2h | 14h | Pending |
+| 09 | Complete an actual independently installable Release x64 test-signed distribution package. | Final-source build, SYS/INF/CAT, independent receiver, public contract, necessary dependencies and install/removal instructions; verify signature/catalog | 1.5h | 15.5h | Pending |
+| 10 | Complete actual installation, execution, removal and downloadable test distribution of the final package. | Same package loads device, acquires PCM, delivers losslessly, stops/removes normally; actual GitHub test-release files, hashes, results and independent approval | 1h | 16.5h | Pending |
+| Reserve | Address technical defects necessary to complete the objective | Use only for actual necessary defects | 1.5h | 18h | Unused |
 
-Direct Windows Mixer shared PCM acquisition → E02 P1 → lossless low-latency delivery to independent consumer P2. Mandatory 100% bit-perfect at agreed post-mixer boundaries, zero alteration, loss, duplication, reordering or unexplained discontinuity. Measure T01, T12, T02 and supply characteristics. 72 frames/1.5 ms is the frozen exclusive-mode baseline, not an assumption of shared-mode support or total latency.
+Keep each step's objective identical to its directive. Reuse valid existing evidence meeting completion criteria; no unnecessary reimplementation or retesting. If existing E02 working acquisition already meets STEP 02 requirements, progress to STEP 03 with verifier approval without additional implementation.
 
-## 2. Approved schedule
-| STEP | Objective | Work budget | Cumulative budget | Status |
-|---|---|---:|---:|---|
-| 01 | Research closure and E02 freeze/intake confirmation | 0.5h | 0.5h | Started — records registered; original intake confirmation pending |
-| 02 | Direct Windows Mixer shared PCM acquisition | 2h | 2.5h | Pending |
-| 03 | Delivery prior art and public consumer contract design | 1h | 3.5h | Pending |
-| 04 | P1→P2 lossless delivery implementation | 3h | 6.5h | Pending |
-| 05 | PCM exactness and T01/T12/T02 end-to-end latency verification | 2h | 8.5h | Pending |
-| 06 | Supported PCM format expansion and verification | 2h | 10.5h | Pending |
-| 07 | Sustained stability and load verification | 1.5h | 12h | Pending |
-| 08 | Actual application compatibility | 2h | 14h | Pending |
-| 09 | Final product build, test signing and distribution packaging | 1.5h | 15.5h | Pending |
-| 10 | Final distribution installation/runtime verification, artifact registration and public test-release completion | 1h | 16.5h | Pending |
-| Reserve | Necessary technical defect resolution | 1.5h | 18h | Unused |
+## 3. Cost and progression
+18 hours is a ceiling, not a target duration or completion guarantee. Designer field participation/testing is included; prior estimate of about 2–4 hours is not measured. Record actual elapsed time only when established. Prefer early completion; reserve only as needed.
+At step start, verifier manages objective, estimated actual work, designer invocation count and stop conditions. Do not put budget allocations in implementer directives. No step fragmentation, unnecessary separate approvals, repeated executions or evidence reprocessing. On completion, verifier decides next step immediately and tracks non-blocking OPEN separately. Involve designer only for actual design/scope changes or essential field actions.
 
-Work budgets are not measured elapsed time or completion guarantees. Designer field participation and testing are included in total work; prior planning estimate about 2–4 hours, not measured. Proceed immediately upon completing a step. Prefer early completion and unused budget. Use reserve only when needed.
+## 4. Mandatory preservation and verification
+Follow the [overall directive](IMPLEMENTATION_DIRECTIVE.md) and [constitution](../AGENTS.md). Preserve E02 72-frame success; no E01 retest, 64-frame search, E03–E07 restart, return to high-latency loopback or mandatory shared mode. Distinguish verifying actual support from mandating a means.
+Preserve actual PCM, ETL, QPC, CSV, logs, SHA-256, failures and interruptions. Link large publishable evidence as stable versioned artifacts; do not disclose personal data, protected material or signing private keys. Maintain isolated test, recovery and build approval boundaries; no unauthorized system changes. Real app tests are limited to supported ordinary apps and unprotected content; no anti-cheat game tests in test-signing state or protected-content bypass.
+Do not mark unmeasured performance/support PASS. Actual final verification and test signing/test distribution are within this schedule; external production signing/review/release remain separately approved work.
 
-## 3. Cost control and verification principles
-- Maximize reuse of working implementations, evidence and experiment tools; no redundant research, verification or experiments. Review relevant internet prior art before choosing new technology.
-- Make only changes necessary for the objective; do not consume time merely to fill the schedule. Avoid unnecessary repeated invocations, approval fragmentation and evidence reprocessing.
-- At each step state objective, estimated actual work and number of user invocations, and stop conditions. Report blockers or possible budget overruns promptly; designer decides continuation. Scope/design changes require designer approval.
-- Separate implementer and independent reviewer roles. Do not omit mandatory verification. Preserve actual experiment results and measurement artifacts (PCM, ETL, QPC, CSV, logs, SHA-256) on GitHub, including failures and interruptions; distinguish transcripts from originals. Link publishable large data using stable versioned artifacts with hashes and retrieval instructions.
-- Preserve E02 successful baseline; product changes in a separate development branch. No 64-frame search, E01 retest, E03–E07 work or unauthorized Windows system setting changes. Existing isolated-host and recovery rules remain.
-- Actual application tests limited to supported ordinary apps and unprotected content; no anti-cheat games in test-signing state or protected content bypass. Test signing and completion of the test distribution are within the 18-hour development scope. External production signing/review and production distribution approval for ordinary Windows environments remain separate.
-- Completion requires actual functionality and valid measurement evidence. Do not mark unverified items successful.
-
-## 4. Final development completion criteria (STEP 09–10)
-- Build Release x64 from final product source and create the actual distribution package. Include the driver (SYS/INF/CAT), consumer interface and receiver, required installation/removal procedures and dependencies for independent use. Follow the existing development design for the specific package format.
-- Complete test signing and catalog verification of the actual distributed driver. Document certificate validity, public certificate and necessary trust setup; never distribute private keys. Do not conflate test signing with production Microsoft distribution signing.
-- Install the same final distribution in an approved test environment and verify actual device loading, Windows Mixer shared PCM acquisition, lossless delivery to an independent consumer, normal stop and removal. Reuse valid prior results and perform only verification necessary for changed final paths.
-- Register the actual downloadable distribution files as GitHub test-release artifacts. Record version, source commit, file SHA-256, actual verification results, installation/run/removal instructions and test-signing environment restrictions. Source, hashes and reports alone are not distribution completion.
-- Development is complete only when final distribution artifacts and actual installation/runtime evidence are secured and independently verified. If mandatory criteria are unmet, record incomplete/HOLD or FAIL and remaining defects. Keep existing work budgets unchanged; use reserve only as necessary.
-
-## 5. STEP 01 start and intake criteria
-Research closure and freeze baseline documents are already registered at the intake commit. Do not rewrite them or retest. Use R20 72 frames (48 kHz PCM16 stereo exclusive event-driven, 10s×3 + 60s, 4,320,000/4,320,000 exact frames reported) as baseline; confirm intake and preservation feasibility of successful source, patches, package and actual measurement artifacts. Actual original availability, backups, rehashing and reproducible source intake are still unverified. Explicitly record gaps and do not regenerate existing artifacts. Proceed to STEP 02 when essential development-basis intake is confirmed. No shared acquisition/delivery implementation, build or measurement performed by this schedule registration.
+## 5. Intake status
+Preserve STEP 01 existing 36/36 source PASS and progression approval. Track residual D-STEP01-01, 02 and 05 in product-branch defect register. Preserve STEP 02 prior start-approval history but do not use superseded mandatory shared acquisition instructions under amended purpose. Do not start new implementation before the amended per-step directive applies. Schedule registration is not a new test, build, product-source change or performance approval.
