@@ -7,7 +7,7 @@ Final objective: an installable, runnable distribution including test signing. C
 ## Development register
 | STEP | Implementation / verification objective | Implementation | Independent review | Evidence |
 |---|---|---|---|---|
-| 01 | Freeze successful E02 and take over actual development basis | HOLD | HOLD | [Directive](STEP01/DIRECTIVE.md) · [Implementer report](../E02_STEP01_INTAKE.md) · [Review](STEP01/REVIEW.md) |
+| 01 | Freeze successful E02 and take over actual development basis | Original/source intake complete / sharing HOLD in part | HOLD / re-review requested | [Directive](STEP01/DIRECTIVE.md) · [Result](STEP01/RESULT.md) · [Evidence](STEP01/EVIDENCE.md) · [Initial review](STEP01/REVIEW.md) |
 | 02 | Direct shared PCM acquisition | Not started | Unverified | — |
 | 03 | Consumer interface design | Not started | Unverified | — |
 | 04 | Lossless P1→P2 delivery | Not started | Unverified | — |
@@ -30,3 +30,5 @@ Create records when actual work, changes or verification occur; do not pre-creat
 
 ## Approval and preservation
 An implementer report alone is not PASS. Directly inspect actual results and artifacts required by the step. Mark missing/unverified evidence HOLD or not applicable, never success. Avoid unnecessary repeated tests, evidence reprocessing or expansion into environment audits; focus on actual results/artifact preservation and verification. Link historical research successes/failures without altering them. Do not disclose protected content, personal data or signing private keys. Final completion requires actual test-signed distribution, installation/runtime verification and downloadable distribution files.
+
+Shared record area: implementer registers RESULT/EVIDENCE, actual artifacts and remediation; independent reviewer registers REVIEW and re-review verdicts. README/ISSUES are shared; never overwrite the other role's records. Check latest HEAD before each registration.

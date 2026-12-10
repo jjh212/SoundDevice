@@ -17,3 +17,14 @@ Evidence: [STEP 01 independent review 01](STEP01/REVIEW.md) · [Implementer inta
 - [Research closure](../../research/R003_E02_64_CLOSURE.md) — E03–E07 on hold, do not resume old research.
 
 Link subsequent defects and remediation to actual observations, artifacts, reviewer verdicts and pinned commits. Never conceal failures or overwrite initial failures with later retest success.
+
+## Implementer follow-up after original receipt (2026-12-10)
+| ID | Observation and remediation | Status |
+|---|---|---|
+| D-STEP01-01 | Actual ZIP received, SYS hash matches, E02 patch 5/5 and upstream 31/31 match. Register product source | Implementer remediation complete / independent re-review pending |
+| D-STEP01-02 | 23/23 originals received and hash-matched, five actual files registered; remaining actual sharing incomplete | Partially resolved / OPEN |
+| D-STEP01-03 | Batch tool-call limit and cross-repository Blob direct reference 422. Grouped registration and SHA comparison | Resolved |
+| D-STEP01-04 | Reviewer commit advanced HEAD during registration, initial registration failed. Integrate on latest HEAD preserving review | Resolved |
+| D-STEP01-05 | Large publishable artifact upload tool limited; originals with private information cannot be public | OPEN |
+
+[Implementation result](STEP01/RESULT.md) · [Evidence](STEP01/EVIDENCE.md). Retain initial independent HOLD; no final approval before re-review.
