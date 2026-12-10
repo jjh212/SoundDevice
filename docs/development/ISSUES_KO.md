@@ -72,3 +72,6 @@
 
 ## STEP04 현장 실행 01 (2026-12-10)
 [독립 기록](STEP04/FIELD_ATTEMPT01_KO.md). D-STEP04-04 OPEN: 추출 raw blob 불일치로 SOURCE 안전 중단. 기존 드라이버/복구 신원 확인, 빌드/설치 없음. 원본 blob 복원 후 동일 절차 재개 지시. 기존 HOLD 유지.
+
+## STEP04 현장 실행 02
+[실제 컴파일 결함 수정 지시](STEP04/BUILD_FIX_KO.md). D-STEP04-04 현장 복원 44/44 성공(재사용 절차 별도); D-STEP04-05 OPEN 커널/VC 헤더 충돌; D-STEP04-06 OPEN FLOAT 식별자 미선언. 빌드 FAIL, 설치 없음, 기존 HOLD.

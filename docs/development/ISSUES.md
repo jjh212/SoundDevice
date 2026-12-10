@@ -72,3 +72,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 field attempt 01 (2026-12-10)
 [Independent record](STEP04/FIELD_ATTEMPT01.md). D-STEP04-04 OPEN: extracted raw blob mismatch, safe SOURCE interruption. Existing driver/recovery identity confirmed; no build/install. Restore raw blobs then resume same procedure. Prior HOLD retained.
+
+## STEP04 field attempt 02
+[Actual compilation correction directive](STEP04/BUILD_FIX.md). D-STEP04-04 field recovery 44/44 succeeded (reusable procedure separate); D-STEP04-05 OPEN kernel/VC header conflict; D-STEP04-06 OPEN undeclared FLOAT identifiers. Build FAIL, no install, prior HOLD.
