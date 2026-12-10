@@ -47,6 +47,7 @@ The E02 72-frame research baseline has been adopted and product development is u
 
 - [Development constitution](AGENTS.md)
 - [Development objectives and plan — initial charter](docs/PROJECT_CHARTER.md)
+- [Overall implementation directive](docs/IMPLEMENTATION_DIRECTIVE.md)
 - [Development schedule](docs/E02_DEVELOPMENT_SCHEDULE.md)
 - [Open-source and signing readiness](docs/SIGNING_READINESS.md)
 - [Security policy](SECURITY.md)
