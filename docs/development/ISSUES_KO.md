@@ -99,3 +99,6 @@
 
 ## STEP04 신규 구현자 독립 검증
 [검증 및 계속 구현지시서](STEP04/IMPLEMENTER_FIX_REVIEW_KO.md). 후보 eb24ab55a5c490761c9f7465c6cac94c87b08d0a. D-STEP04-09 OPEN: 첫 패킷 등록/소비 불일치 미해소, Field 스크립트 이전 제품 고정. 실제 최초 실패 조건 미확정. HOLD, 현장 재실행/STEP05 불승인. 기존 PASS 보존.
+
+## STEP04 초기 패킷 수정 독립 재검증
+[검증 및 현장 재개 승인](STEP04/IMPLEMENTER_FIX_REVIEW_02_KO.md). 제품 ec2de858, 스크립트 3eb64529. 기존 차단 2건 정적 조치 적합, 기존 72 frames 단일 현장 재개 조건부 승인. 실제 원인·복구 미검증. D-STEP04-09 OPEN, D-STEP04-01 HOLD, STEP04 HOLD, STEP05 불승인.

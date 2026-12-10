@@ -99,3 +99,6 @@ Preserve STEP01 issues and approval. Product source 38/38 identical. Do not mark
 
 ## STEP04 replacement implementer independent review
 [Review and continuation directive](STEP04/IMPLEMENTER_FIX_REVIEW.md). Candidate eb24ab55a5c490761c9f7465c6cac94c87b08d0a. D-STEP04-09 OPEN: first-packet registration/consumption mismatch not resolved; Field script still pinned to old product. Exact field predicate unknown. HOLD, field rerun/STEP05 not approved. Preserve prior PASS.
+
+## STEP04 initial packet correction independent recheck
+[Review](STEP04/IMPLEMENTER_FIX_REVIEW_02.md). Product ec2de858, script 3eb64529. Both prior blockers have appropriate static corrections. Conditional one existing 72-frame field restart approved; actual cause and recovery remain unverified. D-STEP04-09 OPEN, D-STEP04-01 HOLD; STEP04 HOLD, STEP05 not approved.
