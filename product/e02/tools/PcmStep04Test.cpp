@@ -592,11 +592,12 @@ int wmain(int argc, wchar_t** argv) {
             summary<<"events="<<p1.boundary.size()<<"\nmalformed="<<p1.boundaryMalformed<<"\ntrace_lost="<<trace.lost<<'\n';
         }
         bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError);
-        // Historical R20 provisional clock screen: fully inside signal only.
-        // Keep exact PCM gate independent; never hide a clock failure.
+        // R1 descent: measure clock on full signal packets, without applying
+        // any historical timing acceptance limits. PCM gate stays independent.
         if(RequestedFrames) {
             uint64_t firstQ=0,lastQ=0,firstFrame=0,lastFrame=0,intervals=0,gaps=0,bad=0;
-            double minGap=0,maxGap=0;
+            double minGap=0,maxGap=0,sumGap=0;
+            std::vector<double> absJitter;
             const double nominal=1000.0*RequestedFrames/FS;
             for(const auto& kv:p1.records) {
                 const auto& h=kv.second.header;
@@ -609,24 +610,27 @@ int wmain(int argc, wchar_t** argv) {
                         double gap=1000.0*double(h.p1_qpc-lastQ)/double(freq);
                         if(!intervals || gap<minGap) minGap=gap;
                         if(gap>maxGap) maxGap=gap;
-                        // Same R20 strict >2T comparison, no discarded intervals.
+                        // Descriptive statistic only, not a gate.
                         if(gap>2*nominal) ++gaps;
+                        sumGap+=gap;
+                        absJitter.push_back(std::abs(gap-nominal));
                         ++intervals;
                     }
                 }
                 lastQ=h.p1_qpc;lastFrame=h.first_frame;
             }
-            bool valid=pass && !bad && intervals>0 && lastQ>firstQ && lastFrame>firstFrame;
+            bool valid=!bad && intervals>0 && lastQ>firstQ && lastFrame>firstFrame;
             double elapsed=valid?1000.0*double(lastQ-firstQ)/double(freq):0;
             double spanNominal=valid?1000.0*double(lastFrame-firstFrame)/FS:0;
             double drift=elapsed-spanNominal;
             double rate=valid?1000.0*double(lastFrame-firstFrame)/elapsed:0;
-            bool screen=valid && gaps==0 && std::abs(drift)<=2*nominal;
+            std::sort(absJitter.begin(),absJitter.end());
+            auto quantile=[&](double p){return absJitter.empty()?0.0:absJitter[std::min(absJitter.size()-1,static_cast<size_t>(p*absJitter.size()))];};
             std::ofstream clock(dir/L"Clock.csv");
-            clock<<"frames,seconds,pcm_gate,clock_screen,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,min_gap_ms,max_gap_ms,gaps_over_2T,intervals,bad\n"<<std::setprecision(12)
-                 <<RequestedFrames<<','<<Seconds<<','<<(pass?"PASS":"FAIL")<<','<<(screen?"SCREEN_PASS":valid?"CLOCK_REVIEW":"HOLD")<<','<<(valid?lastFrame-firstFrame:0)<<','<<elapsed<<','<<spanNominal<<','<<drift<<','<<rate<<','<<(valid?(rate/FS-1)*1e6:0)<<','<<minGap<<','<<maxGap<<','<<gaps<<','<<intervals<<','<<bad<<'\n';
-            if(!clock)throw std::runtime_error("clock screen evidence write failed");
-            std::cout<<"CLOCK_SCREEN="<<(screen?"PASS":valid?"REVIEW":"HOLD")<<" effective_rate_hz="<<rate<<" drift_ms="<<drift<<" gaps_over_2T="<<gaps<<'\n';
+            clock<<"frames,seconds,pcm_gate,measurement_status,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,min_gap_ms,max_gap_ms,mean_gap_ms,jitter_p50_ms,jitter_p95_ms,jitter_p99_ms,jitter_max_ms,gaps_over_2T,intervals,bad\n"<<std::setprecision(12)
+                 <<RequestedFrames<<','<<Seconds<<','<<(pass?"PASS":"FAIL")<<','<<(valid?"MEASURED":"INSUFFICIENT")<<','<<(valid?lastFrame-firstFrame:0)<<','<<elapsed<<','<<spanNominal<<','<<drift<<','<<rate<<','<<(valid?(rate/FS-1)*1e6:0)<<','<<minGap<<','<<maxGap<<','<<(intervals?sumGap/intervals:0)<<','<<quantile(.5)<<','<<quantile(.95)<<','<<quantile(.99)<<','<<(absJitter.empty()?0.0:absJitter.back())<<','<<gaps<<','<<intervals<<','<<bad<<'\n';
+            if(!clock)throw std::runtime_error("clock measurement evidence write failed");
+            std::cout<<"CLOCK_MEASUREMENT="<<(valid?"MEASURED":"INSUFFICIENT")<<" effective_rate_hz="<<rate<<" drift_ms="<<drift<<" gaps_over_2T="<<gaps<<'\n';
         }
         if (producerError) std::rethrow_exception(producerError);
         if (readError) std::rethrow_exception(readError);
