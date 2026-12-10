@@ -441,9 +441,16 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
     auto c = gControl;
     if (!Active(c) || (c->source && c->source != s)) return;
     if (session != c->caps.session_id) { session = c->caps.session_id; seq = 0; }
-    if (seq >= 24 && NT_SUCCESS(result)) return;
+    // Retain the observed refill mapping after the startup event budget.
+    // At most 32 extra successful refill observations per session.
+    static ULONG refills = 0;
+    if (seq == 0) refills = 0;
+    if (seq >= 24 && NT_SUCCESS(result)) {
+        if (branch != 4 || refills >= 32) return;
+        ++refills;
+    }
     const ULONG idx = (s->packetCount && s->packetCount <= 2 && branch != 20 && branch != 21)
-        ? (branch == 3 ? current : packet) % s->packetCount : MAXULONG;
+        ? ((branch == 3 || branch == 4) ? current : packet) % s->packetCount : MAXULONG;
     const PcmSubmission empty{};
     const auto& slot = idx != MAXULONG ? s->slots[idx] : empty;
     const ULONGLONG qpc = KeQueryPerformanceCounter(nullptr).QuadPart;
@@ -631,13 +638,23 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
         SourceFault(s, ReasonSubmissionInvalid, packet);
         return STATUS_DATA_OVERRUN;
     }
-    // Only the observed initial, full-packet, two-slot pre-roll case.
-    // Never reinterpret an EOS, a later generation or a RUN duplicate.
-    const bool initialPrime = !s->running && currentPacket == 0 &&
-        s->nextPacket == 0 && packet == 1 && s->packetCount == 2 &&
-        flags == 0 && NT_SUCCESS(sourceStatus) &&
-        !s->slots[0].valid && !s->slots[1].valid;
-    const ULONG generation = initialPrime ? currentPacket : packet;
+    // E02's callback number follows the current render counter. Field 07
+    // established the first empty-ring prime, and Field 11 observed the
+    // same raw number on a two-submission RUN refill after a long gap.
+    // When both physical slots are empty and the current acquisition
+    // generation is still pending, register the first accepted full packet
+    // against that generation. The next notification can register raw
+    // current+1. This is a bounded two-slot refill, not duplicate delivery.
+    // No occupied slot, EOS, stale generation, rejected source status or
+    // latched fault can use this mapping. PcmPublish still requires exactly
+    // one valid registration for the actual E02 ring generation.
+    const bool emptyRingPrime = s->packetCount == 2 &&
+        s->nextPacket == currentPacket && ahead == 1 && flags == 0 &&
+        NT_SUCCESS(sourceStatus) && !s->submissionFault &&
+        !s->slots[0].valid && !s->slots[1].valid &&
+        (s->running || currentPacket == 0);
+    const bool initialPrime = emptyRingPrime && !s->running;
+    const ULONG generation = emptyRingPrime ? currentPacket : packet;
     auto& slot = s->slots[generation % s->packetCount];
     if (slot.valid) {
         TRACE_BOUNDARY(s, 13, packet, currentPacket, flags, eosBytes, STATUS_DATA_OVERRUN);
@@ -666,7 +683,8 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
     slot.flags = flags;
     slot.valid = TRUE;
     if (flags == AcxEos) s->eosSubmitted = TRUE;
-    TRACE_BOUNDARY(s, initialPrime ? 3 : 2, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
+    TRACE_BOUNDARY(s, emptyRingPrime ? (initialPrime ? 3 : 4) : 2,
+        packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
     return STATUS_SUCCESS;
 }
 
