@@ -1,0 +1,8 @@
+# STEP04 — Independent resource linkage source review and incremental field authorization
+English | [한국어](RESOURCE_BUILD_FIX_REVIEW_KO.md)
+
+2026-12-10. Reviewed HEAD ec6d25c4c77ad6d9489d49eeccec322f6b87b406, product 021614ae722d5e23dad35bc5f86e7248296d4587, prior user tools build product 0deeed892edeb2cc6e4369dcd8bb4eafdb47ae8b, script 9ea0b400a6d5b1eb9d3479df32af9171dead56f0 / blob c96c8fe86f9754cf4c172cf6098fea8e296deb6e.
+
+Independent checks: untruncated product/e02 trees 44/44, only AudioCodec.vcxproj changed, 43 unchanged, no additions/deletions. Removing the added ResourceCompile ItemGroup yields exact prior project text. Resources.rc blob 04205adb76e36de8d669a4d8581f2c2f8f45e8a3 preserved. HEAD product/script match. Actual script diff reviewed: both product trees, previous user manifest and EXE hash verification/copies/original provenance, no user rebuild, same cache and single MSBuild /t:Build, Resources.res path/hash record, unsigned/signed PE resource directory and five version string checks, existing install/test/recovery unchanged. Actual .res path, RC/LINK execution, SYS version resource values, cache artifacts and Windows execution unverified. The .res itself is not copied into the ZIP; its local path/hash is recorded.
+
+**Conditional Field restart authorized.** Retain FIELD_APPROVAL.md prerequisites. Verify pinned script blob and PowerShell syntax; run once. No installation upon precheck identity/version failure. Reuse existing EXEs, necessary incremental build, test signing, naming checks, single P1/P2 test and prior driver restoration. Submit ZIP/console. D-STEP04-08 OPEN pending actual verification, STEP04 HOLD, STEP05 not authorized. Reviewer product changes zero.
