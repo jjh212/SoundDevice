@@ -9,7 +9,8 @@ param(
  [string]$RollbackPackage=(Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\E01_E02_1ms_20261210-035959\E02')
 )
 $ErrorActionPreference='Stop'
-$sourceSha='519c78c05c3fd7150df8f7b303c9487e4e9e4275'
+$sourceSha='73266da35bff3eb7caa43dc8e16f58c2a69b961a'
+$previousSourceSha='519c78c05c3fd7150df8f7b303c9487e4e9e4275'
 $repo='https://github.com/jjh212/SoundDevice.git'
 $priorSys='E5472F21F5A63EA9BD93970C8EA8CB71CE159B7931CC0B2931D1CEA4945D037C'
 $thumb='4FBA74B65B856551C8AB7639AA7AD75AADAE7360'
@@ -147,6 +148,36 @@ function SaveCache([string]$manifest,[string]$dir,[string[]]$names,[string]$iden
   ConvertTo-Json -Depth 4 | Set-Content -LiteralPath ($manifest+'.tmp') -Encoding UTF8
  Move-Item -LiteralPath ($manifest+'.tmp') -Destination $manifest -Force
 }
+# Materialize exact Git blob bytes, not git archive/export conversion or
+# PowerShell's text pipeline. Existing correct files retain their timestamps.
+function RestoreSourceBlob([string]$checkout,[string]$blob,[string]$file){
+ $parent=Split-Path -Parent $file
+ New-Item -ItemType Directory -Path $parent -Force | Out-Null
+ $temp=$file+'.sdpcm_'+[guid]::NewGuid().ToString('N')+'.tmp'
+ $info=New-Object System.Diagnostics.ProcessStartInfo
+ $info.FileName=$git
+ $info.WorkingDirectory=$checkout
+ $info.Arguments="cat-file blob $blob"
+ $info.UseShellExecute=$false
+ $info.RedirectStandardOutput=$true
+ $info.CreateNoWindow=$true
+ $process=New-Object System.Diagnostics.Process
+ $process.StartInfo=$info
+ try{
+  if(-not $process.Start()){throw 'git cat-file start failed'}
+  $stream=[IO.File]::Open($temp,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  try{$process.StandardOutput.BaseStream.CopyTo($stream)}finally{$stream.Dispose()}
+  $process.WaitForExit()
+  if($process.ExitCode -ne 0){throw 'git cat-file failed'}
+  $actual=(& $git hash-object --no-filters $temp)
+  if($LASTEXITCODE -ne 0 -or "$actual".Trim() -ne $blob){throw 'Raw source restoration hash mismatch'}
+  if(Test-Path -LiteralPath $file -PathType Leaf){[IO.File]::Replace($temp,$file,[System.Management.Automation.Language.NullString]::Value)}
+  else{[IO.File]::Move($temp,$file)}
+ }finally{
+  $process.Dispose()
+  if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp -Force}
+ }
+}
 function BuildDriver([string]$src){
  $sln=Join-Path $src 'product\e02\audio\Acx\Samples\AudioCodec\Driver\AudioCodec.sln'
  Checked $msbuild @($sln,'/t:Build','/m','/nr:false','/p:Configuration=Release','/p:Platform=x64',
@@ -198,7 +229,11 @@ try{
  $toolIdentity=(@($sourceSha,'Release|x64|SdpcmSyntheticTrace=true',$ver,$vs,$vcVersion,
   (Hash $msbuild),(Hash (Join-Path $vcBin 'cl.exe')),(Hash (Join-Path $vcBin 'link.exe'))) -join '|')
  $sha256=[Security.Cryptography.SHA256]::Create()
- try{$key=([BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($toolIdentity)))).Replace('-','').ToLowerInvariant()}
+ # Keep the verified previous source/toolchain cache path for incremental
+ # compilation; artifact manifests remain revision-specific and never accept
+ # previous-revision outputs as the amended product.
+ $cacheIdentity=$toolIdentity.Replace($sourceSha,$previousSourceSha)
+ try{$key=([BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($cacheIdentity)))).Replace('-','').ToLowerInvariant()}
  finally{$sha256.Dispose()}
  $cache=Join-Path $root ("STEP04_SyntheticCache_"+$key.Substring(0,24))
  New-Item -ItemType Directory -Path $cache -Force | Out-Null
@@ -207,35 +242,52 @@ try{
  $checkout=Join-Path $cache 'Pinned'
  $srcRoot=Join-Path $cache 'Source'
  $readySource=Join-Path $cache 'SourceReady.txt'
- if(-not(Test-Path -LiteralPath $readySource -PathType Leaf)){
-  if(Test-Path -LiteralPath $srcRoot){throw 'Incomplete source extraction retained; no reuse'}
+ if(Test-Path -LiteralPath $readySource -PathType Leaf){
+  $marker=(Get-Content -LiteralPath $readySource -Raw).Trim()
+  if($marker -notin @($previousSourceSha,$sourceSha)){throw 'Unexpected source cache revision; no reuse'}
+ }
+ if(-not(Test-Path -LiteralPath (Join-Path $checkout '.git') -PathType Container)){
+  if(Test-Path -LiteralPath $srcRoot){throw 'Source cache has no pinned Git object store; no reuse'}
   New-Item -ItemType Directory -Path $checkout -Force | Out-Null
   Checked $git @('-C',$checkout,'init') (Join-Path $work 'GitInit.log')
+ }
+ # Fetch only the amended commit if absent. The existing verified build
+ # tree and intermediates stay in place; no new archive or full extraction.
+ $got=(& $git -C $checkout rev-parse --verify --quiet ($sourceSha+'^{commit}'))
+ if($LASTEXITCODE -ne 0 -or "$got".Trim() -ne $sourceSha){
   Checked $git @('-C',$checkout,'fetch','--no-tags','--depth=1',$repo,$sourceSha) (Join-Path $work 'GitFetch.log')
   $got=(& $git -C $checkout rev-parse FETCH_HEAD)
   if($LASTEXITCODE -ne 0 -or "$got".Trim() -ne $sourceSha){throw 'Pinned source SHA mismatch'}
-  $archive=Join-Path $cache 'Pinned.zip'
-  Checked $git @('-C',$checkout,'archive','--format=zip',"--output=$archive",$sourceSha,'product/e02') (Join-Path $work 'GitArchive.log')
-  Expand-Archive -LiteralPath $archive -DestinationPath $srcRoot
  }
- if((Test-Path -LiteralPath $readySource) -and (Get-Content -LiteralPath $readySource -Raw).Trim() -ne $sourceSha){throw 'Cached source marker mismatch'}
- $got=(& $git -C $checkout rev-parse FETCH_HEAD)
- if($LASTEXITCODE -ne 0 -or "$got".Trim() -ne $sourceSha){throw 'Cached checkout identity mismatch'}
  $entries=@(& $git -C $checkout ls-tree -r $sourceSha -- product/e02)
- if($LASTEXITCODE -ne 0 -or $entries.Count -eq 0){throw 'Pinned source tree unavailable'}
+ if($LASTEXITCODE -ne 0 -or $entries.Count -ne 44){throw 'Pinned product tree count mismatch'}
+ $restored=0
  $manifest=@(foreach($entry in $entries){
-  if($entry -notmatch '^\d+ blob ([0-9a-f]{40})\t(.+)$'){throw "Unexpected tree entry: $entry"}
-  $expected=$Matches[1];$relative=$Matches[2]
-  $actual=(& $git hash-object --no-filters (Join-Path $srcRoot $relative))
-  if($LASTEXITCODE -ne 0 -or "$actual".Trim() -ne $expected){throw "Pinned source blob mismatch: $relative"}
+  if($entry -notmatch '^100644 blob ([0-9a-f]{40})\t(product/e02/.+)$'){throw "Unexpected tree entry: $entry"}
+  $expected=$Matches[1];$relative=$Matches[2];$file=Join-Path $srcRoot $relative
+  $actual=''
+  if(Test-Path -LiteralPath $file -PathType Leaf){
+   $actual=(& $git hash-object --no-filters $file)
+   if($LASTEXITCODE -ne 0){throw "Cannot hash source: $relative"}
+   $actual="$actual".Trim()
+  }
+  if($actual -ne $expected){
+   $before=$actual
+   RestoreSourceBlob $checkout $expected $file
+   ++$restored
+   Write-Host "SOURCE_RESTORED=$relative OLD=$before NEW=$expected"
+  }
+  $verified=(& $git hash-object --no-filters $file)
+  if($LASTEXITCODE -ne 0 -or "$verified".Trim() -ne $expected){throw "Pinned source blob mismatch: $relative"}
   [pscustomobject]@{Path=$relative;Blob=$expected}
  })
  $manifest | Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'SourceBlobs.csv')
- if(-not(Test-Path -LiteralPath $readySource)){Set-Content -LiteralPath $readySource -Value $sourceSha -Encoding ASCII}
+ Set-Content -LiteralPath $readySource -Value $sourceSha -Encoding ASCII
+ Write-Host "SOURCE_RESTORED_COUNT=$restored SOURCE_VERIFIED=$($manifest.Count)/$($entries.Count)"
  $env:MSBUILDDISABLENODEREUSE='1'
  $pack=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec'
  $driverNames=@('AudioCodec.sys','AudioCodec.inf')
- $driverManifest=Join-Path $cache 'DriverArtifacts.json'
+ $driverManifest=Join-Path $cache ('DriverArtifacts_'+$sourceSha+'.json')
  $phase='SYNTHETIC_BUILD'
  if(CheckCache $driverManifest $pack $driverNames $toolIdentity){
   $buildDecision='DRIVER_REUSED'
@@ -245,10 +297,10 @@ try{
   $buildDecision='DRIVER_INCREMENTAL_BUILD'
  }
  $phase='USER_BUILD'
- $cachedUser=Join-Path $cache 'UserTools'
+ $cachedUser=Join-Path $cache ('UserTools_'+$sourceSha)
  New-Item -ItemType Directory -Path $cachedUser -Force | Out-Null
  $userNames=@('PcmReceiver.exe','PcmStep04Test.exe')
- $userManifest=Join-Path $cache 'UserArtifacts.json'
+ $userManifest=Join-Path $cache ('UserArtifacts_'+$sourceSha+'.json')
  if(CheckCache $userManifest $cachedUser $userNames $toolIdentity){
   $buildDecision+=';USER_REUSED'
  }else{
@@ -276,9 +328,9 @@ exit /b %errorlevel%
  if($Mode -eq 'Field'){
   $phase='TEST_PACKAGE'
   $signIdentity=($toolIdentity+'|'+$thumb+'|'+(Hash $sign)+'|'+(Hash $inf2cat)+'|'+(Hash (Join-Path $pack 'AudioCodec.sys'))+'|'+(Hash (Join-Path $pack 'AudioCodec.inf')))
-  $signed=Join-Path $cache 'SignedTest'
+  $signed=Join-Path $cache ('SignedTest_'+$sourceSha)
   New-Item -ItemType Directory -Path $signed -Force | Out-Null
-  $signManifest=Join-Path $cache 'SignedArtifacts.json'
+  $signManifest=Join-Path $cache ('SignedArtifacts_'+$sourceSha+'.json')
   $signedNames=@('AudioCodec.sys','AudioCodec.inf','AudioCodec.cat')
   if(CheckCache $signManifest $signed $signedNames $signIdentity){
    $signDecision='SIGNED_TEST_REUSED'
@@ -297,7 +349,7 @@ exit /b %errorlevel%
   foreach($name in $driverNames){Copy-Item -LiteralPath (Join-Path $pack $name) -Destination $package}
   $signDecision='NOT_NEEDED_BUILD_ONLY'
  }
- @{SourceSha=$sourceSha;CachePath=$cache;ToolIdentity=$toolIdentity;BuildDecision=$buildDecision;SigningDecision=$signDecision;
+ @{SourceSha=$sourceSha;PreviousSourceSha=$previousSourceSha;CachePath=$cache;ToolIdentity=$toolIdentity;BuildDecision=$buildDecision;SigningDecision=$signDecision;SourceRestored=$restored;
   DriverManifest=(Get-Content -LiteralPath $driverManifest -Raw | ConvertFrom-Json);
   UserManifest=(Get-Content -LiteralPath $userManifest -Raw | ConvertFrom-Json)} |
   ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
