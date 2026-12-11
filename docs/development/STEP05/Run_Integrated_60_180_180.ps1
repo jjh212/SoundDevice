@@ -1,4 +1,4 @@
-# U01/C06 Stage1 refinement evidence collection only; independent approval 51a0c333ff33b902065b7917cfc503d26b62be4c.
+# U01/C06 Stage1 identical binary retest only; independent handoff 638317961c83d53ee710188b21610cb52b6c1623.
 [CmdletBinding()]
 param([ValidateSet(1,2,3)][int]$Stage=1,
  [string]$FrozenRun,[string]$PreviousRun,
@@ -6,9 +6,9 @@ param([ValidateSet(1,2,3)][int]$Stage=1,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate,[switch]$ConfirmUnloadedBaseline)
 $ErrorActionPreference='Stop'
 if($Stage -ne 1){throw 'REVIEW HOLD: Stage2/3 not authorized'}
-# Stage1 refinement collection authorized once under the pinned independent review.
+# Stage1 identical binary retest authorized once; no build or signing.
 if(-not $ConfirmUnloadedBaseline){throw 'Stage1 only: stop external playback, games and browsing activity; confirm baseline'}
-$reviewSha='51a0c333ff33b902065b7917cfc503d26b62be4c'
+$reviewSha='638317961c83d53ee710188b21610cb52b6c1623'
 $refinementDirective='9b5c97f895db9c6df5c322c4899b476ac22c641b'
 $collectionState='NOT_STARTED_HOLD'
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
@@ -26,7 +26,7 @@ $baselineDiagnosticSys='70718AE1DF6C889358077D4617E437E3D427C79AC356F92224673024
 $r5InfHash='D1BD8CD079346BAC22DE963C7523F636639D110AA35D3DA5D99F211BB036E401'
 $r5CatHash='D69ACB7E3EB205343BDBFE90CD27C0DF80160D4942C4E22E4D9BC5FF62D7BE4A'
 $unsignedPrior='F5DE669989B851F8BD090AFA54F1784DB68C9FF34709A92CD7510E9945554552'
-$newSys=$null;$newInfHash=$null;$newCatHash=$null;$compiled=$false;$signed=$false
+$newSys=$null;$newInfHash=$null;$newCatHash=$null;$compiled=$false;$signed=$false;$binaryReused=$false;$provenance=$null
 $thumb='4FBA74B65B856551C8AB7639AA7AD75AADAE7360'
 $ver='10.0.28000.0'
 $hardware='ROOT\AudioCodec'
@@ -274,164 +274,147 @@ try{
  if((Hash (Join-Path $r5Package 'AudioCodec.sys')) -ne $baselineDiagnosticSys -or (Hash (Join-Path $r5Package 'AudioCodec.inf')) -ne $r5InfHash -or (Hash (Join-Path $r5Package 'AudioCodec.cat')) -ne $r5CatHash){throw 'Frozen HQ02-B package identity changed'}
  PackageVerify $rollbackCopy 'Rollback'
  if($Stage -eq 1){
- $phase='USER_BUILD'
- $git=(Get-Command git.exe -ErrorAction Stop).Source
- $files=@(
-  @{Path='product/e02/tools/PcmStep04Test.cpp';Blob='39020080957d44d3c49fd900e399be376ce4ba6b'},
-  @{Path='product/e02/consumer/PcmClient.h';Blob='8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed'},
-  @{Path='product/e02/audio/Acx/Samples/Shared/PcmContract.h';Blob='4635c4f17110a094595bc2a0a93dab2aa759f5d4'}
- )
- $sources=Join-Path $work 'Source'
- foreach($f in $files){
-  $dest=Join-Path $sources $f.Path
-  New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force|Out-Null
-  Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/jjh212/SoundDevice/"+$testerSource+"/"+$f.Path) -OutFile $dest
-  $actual=(& $git hash-object --no-filters $dest)
-  if($LASTEXITCODE -ne 0 -or "$actual".Trim() -cne $f.Blob){throw "Tester blob mismatch: $($f.Path)"}
- }
- $files|ForEach-Object {[pscustomobject]$_}|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'TesterSourceBlobs.csv')
- $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
- $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath|Select-Object -First 1
- if(-not $vs){throw 'Existing VS x64 unavailable'}
- $devcmd=Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
- $vcVersion=(Get-Content -LiteralPath (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
- $vcBin=Join-Path $vs "VC\Tools\MSVC\$vcVersion\bin\Hostx64\x64"
- $batch=@"
-@echo off
-call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
-if errorlevel 1 exit /b 1
-cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "Source\product\e02\tools\PcmStep04Test.cpp" /Fe:PcmStep04Test.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib psapi.lib
-exit /b %errorlevel%
-"@
- [IO.File]::WriteAllText((Join-Path $work 'BuildUser.cmd'),$batch,[Text.Encoding]::Default)
- Push-Location $work
- try{Checked $env:ComSpec @('/d','/c','BuildUser.cmd') (Join-Path $work 'UserBuild.log')}
- finally{Pop-Location}
- $exe=Join-Path $work 'PcmStep04Test.exe'
- $built=$true
- $testerHash=Hash $exe
- $phase='BEFORE_ENDPOINT'
- $beforeEndpoint=Probe 'BeforeEndpoint'
- $rollbackReady=$true
- $os=Get-CimInstance Win32_OperatingSystem
- $cpu=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
- $plan=(& powercfg.exe /getactivescheme|Out-String).Trim()
- @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=1;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=240;PlannedNormal=45;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load='Stage1 unloaded evidence collection; independent review pending';FieldApproval=$true;FieldScope='STAGE1_U01_C06_EVIDENCE_ONLY';RefinementDirective=$refinementDirective;IndependentReview=$reviewSha}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
- $git=(Get-Command git.exe -ErrorAction Stop).Source
- $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
- $vs=& $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath|Select-Object -First 1
- if(-not $vs){throw 'Existing VS x64 unavailable'}
- $msbuild=Join-Path $vs 'MSBuild\Current\Bin\amd64\MSBuild.exe'
- $inf2cat=Get-ChildItem -LiteralPath (Join-Path $kits "bin\$ver") -Filter Inf2Cat.exe -Recurse -File|Select-Object -First 1 -ExpandProperty FullName
- foreach($p in @($msbuild,$inf2cat)){if(-not $p -or -not(Test-Path -LiteralPath $p -PathType Leaf)){throw 'Existing build/sign tool unavailable'}}
- $cache=Join-Path $root 'HQ02BBuild_20261211-151508_cc2e11f5'
- $buildRoot=Join-Path $root ('IntegratedBuild_'+$stamp)
- $phase='SOURCE'
- # Clone existing incremental tree into independent build root; no cache writes.
- $original=Join-Path $cache 'Source'
- $srcRoot=Join-Path $buildRoot 'Source'
- $origPack=Join-Path $original 'product\e02\audio\Acx\Samples\AudioCodec\Driver\x64\Release\AudioCodec'
- if((Hash (Join-Path $origPack 'AudioCodec.sys')) -ne $unsignedPrior -or (Hash (Join-Path $origPack 'AudioCodec.inf')) -ne $r5InfHash){throw 'Frozen HQ02-B unsigned cache mismatch'}
- New-Item -ItemType Directory -Path $srcRoot -Force|Out-Null
- $rc=Logged (Join-Path $env:windir 'System32\robocopy.exe') @($original,$srcRoot,'/E','/COPY:DAT','/DCOPY:DAT','/R:0','/W:0','/XJ','/NFL','/NDL','/NP') (Join-Path $work 'CloneBuildTree.log')
- if($rc -ge 8){throw "Build tree copy failed $rc"}
- $files=@(
-  @{Path='product/e02/Directory.Build.props';Base='7687e392c1f72c2c94fc8edf59ebb6470cdfdddb';Diagnostic='7687e392c1f72c2c94fc8edf59ebb6470cdfdddb'},
-  @{Path='product/e02/LICENSE';Base='6ef3ee38d1ce61958787dda3b8c669627b248080';Diagnostic='6ef3ee38d1ce61958787dda3b8c669627b248080'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.inf';Base='fb0054fd680d7d35763311ed710d7ffc12d68e85';Diagnostic='fb0054fd680d7d35763311ed710d7ffc12d68e85'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.sln';Base='1cedca2703f1d704f8d599fa786b415249fc94e2';Diagnostic='1cedca2703f1d704f8d599fa786b415249fc94e2'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.vcxproj';Base='e7717306aff68f7deee398502cf089de9569b58a';Diagnostic='e7717306aff68f7deee398502cf089de9569b58a'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.vcxproj.Filters';Base='0b882019e8afcc42f75c792f1aae881081d2c7f1';Diagnostic='0b882019e8afcc42f75c792f1aae881081d2c7f1'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/Device.cpp';Base='3bb580dbe5bd34df10be5646dadb0342dda017b7';Diagnostic='3bb580dbe5bd34df10be5646dadb0342dda017b7'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/Driver.cpp';Base='02b60c174b946d1f1148fd967d96300a8b60399b';Diagnostic='02b60c174b946d1f1148fd967d96300a8b60399b'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/DriverSettings.h';Base='65aa7f5b970d25a28ba8547025cc8cd7736586ce';Diagnostic='65aa7f5b970d25a28ba8547025cc8cd7736586ce'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/ReadMe.txt';Base='ebc61c6da930d73d80ff5895d2ba856fe876ccbc';Diagnostic='ebc61c6da930d73d80ff5895d2ba856fe876ccbc'},
-  @{Path='product/e02/audio/Acx/Samples/AudioCodec/Driver/Resources.rc';Base='04205adb76e36de8d669a4d8581f2c2f8f45e8a3';Diagnostic='04205adb76e36de8d669a4d8581f2c2f8f45e8a3'},
-  @{Path='product/e02/audio/Acx/Samples/Common/CaptureCircuit.cpp';Base='ba205a90703cd56f75248f61a0a88416d65edb7b';Diagnostic='ba205a90703cd56f75248f61a0a88416d65edb7b'},
-  @{Path='product/e02/audio/Acx/Samples/Common/CircuitHelper.cpp';Base='bfff74b2292142e513256802ba896e92bfd6dad9';Diagnostic='bfff74b2292142e513256802ba896e92bfd6dad9'},
-  @{Path='product/e02/audio/Acx/Samples/Common/CircuitHelper.h';Base='589381534baf7d34cd587a202b12d4de278a22b7';Diagnostic='589381534baf7d34cd587a202b12d4de278a22b7'},
-  @{Path='product/e02/audio/Acx/Samples/Common/KeywordDetector.cpp';Base='f34767450f563a51675586db6e54b878bdfe3287';Diagnostic='f34767450f563a51675586db6e54b878bdfe3287'},
-  @{Path='product/e02/audio/Acx/Samples/Common/KeywordDetector.h';Base='2d5293b861a915441e152770711647a95e15f532';Diagnostic='2d5293b861a915441e152770711647a95e15f532'},
-  @{Path='product/e02/audio/Acx/Samples/Common/NewDelete.cpp';Base='583d36c5c2bd622d5ceb76940ca5334f3ff35838';Diagnostic='583d36c5c2bd622d5ceb76940ca5334f3ff35838'},
-  @{Path='product/e02/audio/Acx/Samples/Common/NewDelete.h';Base='fb660ff9cca6b4b416d39deee81a4693dcab865a';Diagnostic='fb660ff9cca6b4b416d39deee81a4693dcab865a'},
-  @{Path='product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp';Base='c30155a1cbf3af18ae58b6e3b5bf399ee09e8de3';Diagnostic='1e69408a54a8de1737e81fa6a2af5d819466e0c2'},
-  @{Path='product/e02/audio/Acx/Samples/Common/PcmDelivery.h';Base='97e3fc79761f29afdc2ec903f662d7a59101af93';Diagnostic='97e3fc79761f29afdc2ec903f662d7a59101af93'},
-  @{Path='product/e02/audio/Acx/Samples/Common/Private.h';Base='da89ef78526783348c37cc0d590e8ddd6cb78671';Diagnostic='da89ef78526783348c37cc0d590e8ddd6cb78671'},
-  @{Path='product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp';Base='7a6428bd85a882d6cac7833efe06474382d7ebeb';Diagnostic='24722af2360a963fc6c381d4d3b8b623994c078c'},
-  @{Path='product/e02/audio/Acx/Samples/Common/SamplesCommon.vcxproj';Base='2e039e197cd4d83acfa7e96d1c83891da0446850';Diagnostic='2e039e197cd4d83acfa7e96d1c83891da0446850'},
-  @{Path='product/e02/audio/Acx/Samples/Common/SaveData.cpp';Base='b874d6fc2c4c432deb4015d15f2d79d9e6b9dc93';Diagnostic='b874d6fc2c4c432deb4015d15f2d79d9e6b9dc93'},
-  @{Path='product/e02/audio/Acx/Samples/Common/SaveData.h';Base='8ef0b8429793b57961741ee1fb5ad30d2b60e512';Diagnostic='8ef0b8429793b57961741ee1fb5ad30d2b60e512'},
-  @{Path='product/e02/audio/Acx/Samples/Common/SimPeakMeter.cpp';Base='0dfbd4e5c5e1cf55924d2844364550f17f7932cc';Diagnostic='0dfbd4e5c5e1cf55924d2844364550f17f7932cc'},
-  @{Path='product/e02/audio/Acx/Samples/Common/SimPeakMeter.h';Base='7203f299c9d725561cc4040d18f6674aa127811b';Diagnostic='7203f299c9d725561cc4040d18f6674aa127811b'},
-  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.cpp';Base='65bc9dbd8e0b8dd21dae006647834a20384e57d1';Diagnostic='df3415d7b429a86ea05afa921677d39461d350e7'},
-  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.h';Base='b05501b05ee8c9c7bc64ed0639991cecdb9b12b7';Diagnostic='ebbc8f4af0f57a3a98fc5626d70dc4625feb4764'},
-  @{Path='product/e02/audio/Acx/Samples/Common/ToneGenerator.cpp';Base='fc30e3b282d3ff36bdeccf47ab255beef4fe1974';Diagnostic='fc30e3b282d3ff36bdeccf47ab255beef4fe1974'},
-  @{Path='product/e02/audio/Acx/Samples/Common/ToneGenerator.h';Base='9de138f8371b18537b8adfbc0342d20ce50dc02c';Diagnostic='9de138f8371b18537b8adfbc0342d20ce50dc02c'},
-  @{Path='product/e02/audio/Acx/Samples/Common/Trace_macros.h';Base='5291b39166c69de0eb620886175be6fbea95447d';Diagnostic='5291b39166c69de0eb620886175be6fbea95447d'},
-  @{Path='product/e02/audio/Acx/Samples/Common/WaveReader.cpp';Base='4fa6eae90e4e13140fe0115a824080f51fed445a';Diagnostic='4fa6eae90e4e13140fe0115a824080f51fed445a'},
-  @{Path='product/e02/audio/Acx/Samples/Common/WaveReader.h';Base='08516be7944832a0a6394658909241252ab76496';Diagnostic='08516be7944832a0a6394658909241252ab76496'},
-  @{Path='product/e02/audio/Acx/Samples/Inc/AudioFormats.h';Base='8a48b1cfac5ecc671dbbd9332dd10ce97f2a1864';Diagnostic='8a48b1cfac5ecc671dbbd9332dd10ce97f2a1864'},
-  @{Path='product/e02/audio/Acx/Samples/Inc/cpp_utils.h';Base='f4ed622073fed0dfc9c9dd460c419fe4b1b801c5';Diagnostic='f4ed622073fed0dfc9c9dd460c419fe4b1b801c5'},
-  @{Path='product/e02/audio/Acx/Samples/Shared/PcmContract.h';Base='4635c4f17110a094595bc2a0a93dab2aa759f5d4';Diagnostic='4635c4f17110a094595bc2a0a93dab2aa759f5d4'},
-  @{Path='product/e02/audio/Acx/Samples/Shared/Public.h';Base='f1e9da3bd6101a503f620a31fa3d2ec471009161';Diagnostic='f1e9da3bd6101a503f620a31fa3d2ec471009161'},
-  @{Path='product/e02/audio/Acx/Samples/Shared/Trace.h';Base='01478bfca8b7de8948cea3f1c62fd3db0a9256cc';Diagnostic='01478bfca8b7de8948cea3f1c62fd3db0a9256cc'},
-  @{Path='product/e02/consumer/PcmClient.h';Base='8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed';Diagnostic='8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed'},
-  @{Path='product/e02/consumer/PcmReceiver.cpp';Base='763bd2865e5e4905100fde30d10f104951380c06';Diagnostic='763bd2865e5e4905100fde30d10f104951380c06'},
-  @{Path='product/e02/provenance/E02_Acquisition_1ms.patch';Base='bb18dc26f5c8fbde287ccf99444b8fc67bc56a18';Diagnostic='bb18dc26f5c8fbde287ccf99444b8fc67bc56a18'},
-  @{Path='product/e02/provenance/source_blobs.csv';Base='7bff2b546faddcda984b6f15097c68685670c320';Diagnostic='7bff2b546faddcda984b6f15097c68685670c320'},
-  @{Path='product/e02/tools/PcmStep04Test.cpp';Base='855cce69021fe14718e5a2682dda9122107f164e';Diagnostic='39020080957d44d3c49fd900e399be376ce4ba6b'}
- )
- foreach($f in $files){
-  $dest=Join-Path $srcRoot $f.Path
-  $actual=(& $git hash-object --no-filters $dest)
-  if($LASTEXITCODE -ne 0 -or "$actual".Trim() -cne $f.Base){throw "Base blob mismatch: $($f.Path)"}
-  if($f.Base -cne $f.Diagnostic){
-   Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/jjh212/SoundDevice/"+$sourceSha+"/"+$f.Path) -OutFile $dest
+  # Stage1 failed-artifact reuse only; Stage2/3 adoption gate unchanged.
+  $phase='STAGE1_RETEST_PROVENANCE'
+  $failedName='STEP07_Integrated_S1_20261211-202153_fdd762a6'
+  $failedRun=Join-Path $root $failedName
+  $failedZip=$failedRun+'.zip'
+  $expectedZip='283342E7CAD7E07C37FAED9A091C287F1758C0F49E97CB5A3DFD971ED57AA0EE'
+  $expectedSys='936E93ED2F6B28881BD8C92E90069DCDABE49FA1047AEB1E45985434D311851C'
+  $expectedInf='A237BBAE686C38D136B97C8ACBCCF82EBD362B94F9DE657450B863F72A6E5E50'
+  $expectedCat='01BECD72A788A0C9DE3D06FCBB4FDDECF709F9FE4F4306BCACA8E881672E7C34'
+  $expectedTester='FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041'
+  $expectedRunner='D2BB496239917B6E0C02F19021D56DCF1DFB75626E1327CA282535CD45B2E6F5'
+  $zipVerified=$false
+  if(Test-Path -LiteralPath $failedZip -PathType Leaf){
+   if((Get-Item -LiteralPath $failedZip).Length -ne 19515679 -or (Hash $failedZip) -cne $expectedZip){throw 'Original failure ZIP identity mismatch'}
+   $zipVerified=$true
   }
-  $actual=(& $git hash-object --no-filters $dest)
-  if($LASTEXITCODE -ne 0 -or "$actual".Trim() -cne $f.Diagnostic){throw "Diagnostic blob mismatch: $($f.Path)"}
- }
- $files|ForEach-Object {[pscustomobject]$_}|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'SourceBlobs.csv')
- $phase='DRIVER_BUILD'
- $driverDir=Join-Path $srcRoot 'product\e02\audio\Acx\Samples\AudioCodec\Driver'
- $sln=Join-Path $driverDir 'AudioCodec.sln'
- $env:MSBUILDDISABLENODEREUSE='1'
- Checked $msbuild @($sln,'/t:Rebuild','/m','/nr:false','/p:Configuration=Release','/p:Platform=x64',
- '/p:PreferredToolArchitecture=x64',"/p:WindowsTargetPlatformVersion=$ver",'/p:SignMode=Off','/p:EnableInf2cat=false','/p:SdpcmSyntheticTrace=true','/v:minimal',"/flp:logfile=$work\Diagnostic_MSBuild.log;verbosity=normal") (Join-Path $work 'Diagnostic_Console.log')
- $compiled=$true
- $pack=Join-Path $driverDir 'x64\Release\AudioCodec'
- $unsignedSys=Hash (Join-Path $pack 'AudioCodec.sys')
- if($unsignedSys -eq $unsignedPrior){throw 'Candidate SYS unchanged; no install'}
- $release=Join-Path $driverDir 'x64\Release'
- $stampedInf=Hash (Join-Path $pack 'AudioCodec.inf')
- if((Hash (Join-Path $release 'AudioCodec.sys')) -ne $unsignedSys -or (Hash (Join-Path $release 'AudioCodec.inf')) -ne $stampedInf){throw 'Link/stamp output and packaged output differ'}
- $oldLines=@(Get-Content -LiteralPath (Join-Path $rollbackCopy 'AudioCodec.inf'))
- $newLines=@(Get-Content -LiteralPath (Join-Path $pack 'AudioCodec.inf'))
- $oldVer=@($oldLines|Where-Object {$_ -match '^\s*DriverVer\s*='})
- $newVer=@($newLines|Where-Object {$_ -match '^\s*DriverVer\s*='})
- if($oldVer.Count -ne 1 -or $newVer.Count -ne 1 -or $newVer[0] -notmatch '^\s*DriverVer\s*=\s*\d{2}/\d{2}/\d{4},\d+\.\d+\.\d+\.\d+\s*$'){throw 'Invalid INF DriverVer stamp'}
- $oldOther=@($oldLines|Where-Object {$_ -notmatch '^\s*DriverVer\s*='})
- $newOther=@($newLines|Where-Object {$_ -notmatch '^\s*DriverVer\s*='})
- if($oldOther.Count -ne $newOther.Count -or [string]::Join([Environment]::NewLine,$oldOther) -cne [string]::Join([Environment]::NewLine,$newOther)){throw 'INF differs beyond DriverVer'}
- @{UnsignedSysSHA256=$unsignedSys;InfSHA256=$stampedInf;OriginalDriverVer=$oldVer[0];CandidateDriverVer=$newVer[0];OnlyDriverVerMayDiffer=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'UnsignedBuildIdentity.json') -Encoding UTF8
- AssertSysVersion (Join-Path $pack 'AudioCodec.sys') 'DiagnosticUnsigned'
- # Verify original cache still has its exact original files before update.
- if((Hash (Join-Path $origPack 'AudioCodec.sys')) -ne $unsignedPrior -or (Hash (Join-Path $origPack 'AudioCodec.inf')) -ne $r5InfHash){throw 'Frozen HQ02-B build cache changed; no install'}
- $phase='SIGN'
- $package=Join-Path $work 'Diagnostic'
- New-Item -ItemType Directory -Path $package|Out-Null
- foreach($ext in @('sys','inf')){Copy-Item -LiteralPath (Join-Path $pack ("AudioCodec."+$ext)) -Destination $package}
- Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,(Join-Path $package 'AudioCodec.sys')) (Join-Path $work 'SignSys.log')
- Checked $inf2cat @("/driver:$package",'/os:10_25H2_X64','/uselocaltime') (Join-Path $work 'Inf2Cat.log')
- Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,(Join-Path $package 'AudioCodec.cat')) (Join-Path $work 'SignCat.log')
- PackageVerify $package 'Diagnostic'
- AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'DiagnosticSigned'
- $newSys=Hash (Join-Path $package 'AudioCodec.sys')
- $newInfHash=Hash (Join-Path $package 'AudioCodec.inf')
- $newCatHash=Hash (Join-Path $package 'AudioCodec.cat')
- $signed=$true
- if($newSys -eq $baselineDiagnosticSys -or $newSys -eq $priorSys){throw 'Candidate signed SYS equals baseline'}
- @{DiagnosticSource=$sourceSha;R5Source=$r5Source;PriorSource=$priorSource;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=(Hash (Join-Path $package 'AudioCodec.cat'));BuildRoot=$buildRoot;UserBuildPerformed=$true;DriverBuildPerformed=$true;DriverSigningPerformed=$true;UserBinaryReused=$false;VCVersion=$vcVersion;CompilerSHA256=(Hash (Join-Path $vcBin 'cl.exe'));LinkerSHA256=(Hash (Join-Path $vcBin 'link.exe'));SyntheticTrace=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
+  if(-not(Test-Path -LiteralPath $failedRun -PathType Container)){
+   if(-not $zipVerified){throw 'Original failure run and verified ZIP unavailable'}
+   Add-Type -AssemblyName System.IO.Compression.FileSystem
+   $failedRun=Join-Path $work 'OriginalFailureSnapshot'
+   [IO.Compression.ZipFile]::ExtractToDirectory($failedZip,$failedRun)
+  }
+  $failedManifest=Join-Path $failedRun 'FileHashes.csv'
+  $entries=@(Import-Csv -LiteralPath $failedManifest)
+  $rawFiles=@(Get-ChildItem -LiteralPath $failedRun -Recurse -File -Force|Where-Object {$_.FullName -ne $failedManifest})
+  if($entries.Count -ne 83 -or $rawFiles.Count -ne 83){throw 'Original manifest count mismatch'}
+  $entryMap=@{}
+  foreach($entry in $entries){
+   $rel=[string]$entry.RelativePath
+   if([string]::IsNullOrWhiteSpace($rel) -or $entryMap.ContainsKey($rel) -or $entry.SHA256 -notmatch '^[A-Fa-f0-9]{64}$'){throw 'Invalid original manifest entry'}
+   $entryMap[$rel]=$entry
+  }
+  foreach($file in $rawFiles){
+   $rel=$file.FullName.Substring($failedRun.Length+1)
+   if(-not $entryMap.ContainsKey($rel)){throw "Unlisted original file: $rel"}
+   $entry=$entryMap[$rel]
+   if($file.Length -ne [long]$entry.Bytes -or (Hash $file.FullName) -ine $entry.SHA256){throw "Original manifest mismatch: $rel"}
+  }
+  $biFile=Join-Path $failedRun 'BuildIdentity.json'
+  $statusFile=Join-Path $failedRun 'RunStatus.json'
+  $bi=Get-Content -LiteralPath $biFile -Raw|ConvertFrom-Json
+  $previousStatus=Get-Content -LiteralPath $statusFile -Raw|ConvertFrom-Json
+  foreach($identity in @($bi,$previousStatus)){
+   if($identity.DiagnosticSource -cne $sourceSha -or $identity.TesterSource -cne $testerSource -or
+      $identity.SignedSysSHA256 -cne $expectedSys -or $identity.InfSHA256 -cne $expectedInf -or
+      $identity.CatSHA256 -cne $expectedCat -or $identity.TesterSHA256 -cne $expectedTester -or
+      $identity.UserBuildPerformed -ne $true -or $identity.DriverBuildPerformed -ne $true -or $identity.DriverSigningPerformed -ne $true){throw 'Original build/run identity mismatch'}
+  }
+  if($previousStatus.Stage -ne 1 -or $previousStatus.ExitCode -ne 2 -or $previousStatus.StageState -cne 'HOLD' -or
+     $previousStatus.CollectionState -cne 'INCOMPLETE_HOLD' -or $previousStatus.AttemptedNormal -ne 1 -or
+     $previousStatus.PassedNormal -ne 0 -or $previousStatus.ControlsPassed -ne 0 -or
+     $previousStatus.RunnerSHA256 -cne $expectedRunner -or $previousStatus.IndependentReview -cne '51a0c333ff33b902065b7917cfc503d26b62be4c' -or
+     $previousStatus.Recovery -cne 'ORIGINAL_DRIVER_FILE_AND_LIVE_ENDPOINT_CONFIRMED'){throw 'Original failed run status mismatch'}
+  if((Hash (Join-Path $failedRun 'Run_Integrated_60_180_180.ps1')) -cne $expectedRunner){throw 'Original runner bytes mismatch'}
+  $sourceMapFile=Join-Path $failedRun 'SourceBlobs.csv'
+  $actualMap=@(Import-Csv -LiteralPath $sourceMapFile)
+  $expectedMap=@'
+Path,Base,Diagnostic
+product/e02/Directory.Build.props,7687e392c1f72c2c94fc8edf59ebb6470cdfdddb,7687e392c1f72c2c94fc8edf59ebb6470cdfdddb
+product/e02/LICENSE,6ef3ee38d1ce61958787dda3b8c669627b248080,6ef3ee38d1ce61958787dda3b8c669627b248080
+product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.inf,fb0054fd680d7d35763311ed710d7ffc12d68e85,fb0054fd680d7d35763311ed710d7ffc12d68e85
+product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.sln,1cedca2703f1d704f8d599fa786b415249fc94e2,1cedca2703f1d704f8d599fa786b415249fc94e2
+product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.vcxproj,e7717306aff68f7deee398502cf089de9569b58a,e7717306aff68f7deee398502cf089de9569b58a
+product/e02/audio/Acx/Samples/AudioCodec/Driver/AudioCodec.vcxproj.Filters,0b882019e8afcc42f75c792f1aae881081d2c7f1,0b882019e8afcc42f75c792f1aae881081d2c7f1
+product/e02/audio/Acx/Samples/AudioCodec/Driver/Device.cpp,3bb580dbe5bd34df10be5646dadb0342dda017b7,3bb580dbe5bd34df10be5646dadb0342dda017b7
+product/e02/audio/Acx/Samples/AudioCodec/Driver/Driver.cpp,02b60c174b946d1f1148fd967d96300a8b60399b,02b60c174b946d1f1148fd967d96300a8b60399b
+product/e02/audio/Acx/Samples/AudioCodec/Driver/DriverSettings.h,65aa7f5b970d25a28ba8547025cc8cd7736586ce,65aa7f5b970d25a28ba8547025cc8cd7736586ce
+product/e02/audio/Acx/Samples/AudioCodec/Driver/ReadMe.txt,ebc61c6da930d73d80ff5895d2ba856fe876ccbc,ebc61c6da930d73d80ff5895d2ba856fe876ccbc
+product/e02/audio/Acx/Samples/AudioCodec/Driver/Resources.rc,04205adb76e36de8d669a4d8581f2c2f8f45e8a3,04205adb76e36de8d669a4d8581f2c2f8f45e8a3
+product/e02/audio/Acx/Samples/Common/CaptureCircuit.cpp,ba205a90703cd56f75248f61a0a88416d65edb7b,ba205a90703cd56f75248f61a0a88416d65edb7b
+product/e02/audio/Acx/Samples/Common/CircuitHelper.cpp,bfff74b2292142e513256802ba896e92bfd6dad9,bfff74b2292142e513256802ba896e92bfd6dad9
+product/e02/audio/Acx/Samples/Common/CircuitHelper.h,589381534baf7d34cd587a202b12d4de278a22b7,589381534baf7d34cd587a202b12d4de278a22b7
+product/e02/audio/Acx/Samples/Common/KeywordDetector.cpp,f34767450f563a51675586db6e54b878bdfe3287,f34767450f563a51675586db6e54b878bdfe3287
+product/e02/audio/Acx/Samples/Common/KeywordDetector.h,2d5293b861a915441e152770711647a95e15f532,2d5293b861a915441e152770711647a95e15f532
+product/e02/audio/Acx/Samples/Common/NewDelete.cpp,583d36c5c2bd622d5ceb76940ca5334f3ff35838,583d36c5c2bd622d5ceb76940ca5334f3ff35838
+product/e02/audio/Acx/Samples/Common/NewDelete.h,fb660ff9cca6b4b416d39deee81a4693dcab865a,fb660ff9cca6b4b416d39deee81a4693dcab865a
+product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp,c30155a1cbf3af18ae58b6e3b5bf399ee09e8de3,1e69408a54a8de1737e81fa6a2af5d819466e0c2
+product/e02/audio/Acx/Samples/Common/PcmDelivery.h,97e3fc79761f29afdc2ec903f662d7a59101af93,97e3fc79761f29afdc2ec903f662d7a59101af93
+product/e02/audio/Acx/Samples/Common/Private.h,da89ef78526783348c37cc0d590e8ddd6cb78671,da89ef78526783348c37cc0d590e8ddd6cb78671
+product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp,7a6428bd85a882d6cac7833efe06474382d7ebeb,24722af2360a963fc6c381d4d3b8b623994c078c
+product/e02/audio/Acx/Samples/Common/SamplesCommon.vcxproj,2e039e197cd4d83acfa7e96d1c83891da0446850,2e039e197cd4d83acfa7e96d1c83891da0446850
+product/e02/audio/Acx/Samples/Common/SaveData.cpp,b874d6fc2c4c432deb4015d15f2d79d9e6b9dc93,b874d6fc2c4c432deb4015d15f2d79d9e6b9dc93
+product/e02/audio/Acx/Samples/Common/SaveData.h,8ef0b8429793b57961741ee1fb5ad30d2b60e512,8ef0b8429793b57961741ee1fb5ad30d2b60e512
+product/e02/audio/Acx/Samples/Common/SimPeakMeter.cpp,0dfbd4e5c5e1cf55924d2844364550f17f7932cc,0dfbd4e5c5e1cf55924d2844364550f17f7932cc
+product/e02/audio/Acx/Samples/Common/SimPeakMeter.h,7203f299c9d725561cc4040d18f6674aa127811b,7203f299c9d725561cc4040d18f6674aa127811b
+product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,65bc9dbd8e0b8dd21dae006647834a20384e57d1,df3415d7b429a86ea05afa921677d39461d350e7
+product/e02/audio/Acx/Samples/Common/StreamEngine.h,b05501b05ee8c9c7bc64ed0639991cecdb9b12b7,ebbc8f4af0f57a3a98fc5626d70dc4625feb4764
+product/e02/audio/Acx/Samples/Common/ToneGenerator.cpp,fc30e3b282d3ff36bdeccf47ab255beef4fe1974,fc30e3b282d3ff36bdeccf47ab255beef4fe1974
+product/e02/audio/Acx/Samples/Common/ToneGenerator.h,9de138f8371b18537b8adfbc0342d20ce50dc02c,9de138f8371b18537b8adfbc0342d20ce50dc02c
+product/e02/audio/Acx/Samples/Common/Trace_macros.h,5291b39166c69de0eb620886175be6fbea95447d,5291b39166c69de0eb620886175be6fbea95447d
+product/e02/audio/Acx/Samples/Common/WaveReader.cpp,4fa6eae90e4e13140fe0115a824080f51fed445a,4fa6eae90e4e13140fe0115a824080f51fed445a
+product/e02/audio/Acx/Samples/Common/WaveReader.h,08516be7944832a0a6394658909241252ab76496,08516be7944832a0a6394658909241252ab76496
+product/e02/audio/Acx/Samples/Inc/AudioFormats.h,8a48b1cfac5ecc671dbbd9332dd10ce97f2a1864,8a48b1cfac5ecc671dbbd9332dd10ce97f2a1864
+product/e02/audio/Acx/Samples/Inc/cpp_utils.h,f4ed622073fed0dfc9c9dd460c419fe4b1b801c5,f4ed622073fed0dfc9c9dd460c419fe4b1b801c5
+product/e02/audio/Acx/Samples/Shared/PcmContract.h,4635c4f17110a094595bc2a0a93dab2aa759f5d4,4635c4f17110a094595bc2a0a93dab2aa759f5d4
+product/e02/audio/Acx/Samples/Shared/Public.h,f1e9da3bd6101a503f620a31fa3d2ec471009161,f1e9da3bd6101a503f620a31fa3d2ec471009161
+product/e02/audio/Acx/Samples/Shared/Trace.h,01478bfca8b7de8948cea3f1c62fd3db0a9256cc,01478bfca8b7de8948cea3f1c62fd3db0a9256cc
+product/e02/consumer/PcmClient.h,8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed,8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed
+product/e02/consumer/PcmReceiver.cpp,763bd2865e5e4905100fde30d10f104951380c06,763bd2865e5e4905100fde30d10f104951380c06
+product/e02/provenance/E02_Acquisition_1ms.patch,bb18dc26f5c8fbde287ccf99444b8fc67bc56a18,bb18dc26f5c8fbde287ccf99444b8fc67bc56a18
+product/e02/provenance/source_blobs.csv,7bff2b546faddcda984b6f15097c68685670c320,7bff2b546faddcda984b6f15097c68685670c320
+product/e02/tools/PcmStep04Test.cpp,855cce69021fe14718e5a2682dda9122107f164e,39020080957d44d3c49fd900e399be376ce4ba6b
+'@
+  $expectedRows=@($expectedMap|ConvertFrom-Csv)
+  if($actualMap.Count -ne 44 -or $expectedRows.Count -ne 44){throw 'Original source map count mismatch'}
+  foreach($row in $expectedRows){
+   $match=@($actualMap|Where-Object {$_.Path -ceq $row.Path})
+   if($match.Count -ne 1 -or $match[0].Base -cne $row.Base -or $match[0].Diagnostic -cne $row.Diagnostic){throw "Original source map mismatch: $($row.Path)"}
+  }
+  $oldRollback=Join-Path $failedRun 'Rollback'
+  if((Hash (Join-Path $oldRollback 'AudioCodec.sys')) -cne $priorSys -or
+     (Hash (Join-Path $oldRollback 'AudioCodec.inf')) -cne $oldInfHash -or
+     (Hash (Join-Path $oldRollback 'AudioCodec.cat')) -cne $oldCatHash){throw 'Original rollback identity mismatch'}
+  $newSys=$expectedSys;$newInfHash=$expectedInf;$newCatHash=$expectedCat;$testerHash=$expectedTester
+  CopyExactPackage (Join-Path $failedRun 'Diagnostic') $package @($newSys,$newInfHash,$newCatHash)
+  $exe=Join-Path $work 'PcmStep04Test.exe'
+  Copy-Item -LiteralPath (Join-Path $failedRun 'PcmStep04Test.exe') -Destination $exe
+  if((Hash $exe) -cne $testerHash){throw 'Original tester bytes mismatch'}
+  PackageVerify $package 'Diagnostic'
+  AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'DiagnosticSigned'
+  foreach($ext in @('sys','cat')){
+   $signature=Get-AuthenticodeSignature -LiteralPath (Join-Path $package ("AudioCodec."+$ext))
+   if(-not $signature.SignerCertificate -or $signature.SignerCertificate.Thumbprint -ine $thumb -or
+      (Get-Date).AddMinutes(60) -ge $signature.SignerCertificate.NotAfter){throw "Original $ext signer identity/validity mismatch"}
+  }
+  Copy-Item -LiteralPath $biFile -Destination (Join-Path $work 'OriginalFailureBuildIdentity.json')
+  Copy-Item -LiteralPath $statusFile -Destination (Join-Path $work 'OriginalFailureRunStatus.json')
+  Copy-Item -LiteralPath $failedManifest -Destination (Join-Path $work 'OriginalFailureFileHashes.csv')
+  Copy-Item -LiteralPath $sourceMapFile -Destination (Join-Path $work 'SourceBlobs.csv')
+  Copy-Item -LiteralPath (Join-Path $failedRun 'TesterSourceBlobs.csv') -Destination (Join-Path $work 'TesterSourceBlobs.csv')
+  $provenance=[ordered]@{OriginalRun=$failedName;OriginalZipSHA256Reported=$expectedZip;OriginalZipVerified=$zipVerified;OriginalManifestSHA256=(Hash $failedManifest);OriginalManifestFilesVerified=83;OriginalBuildIdentitySHA256=(Hash $biFile);OriginalRunStatusSHA256=(Hash $statusFile);OriginalRunnerSHA256=$expectedRunner;OriginalRunnerRevision='6b03449369357f2b77fe5f5b418cf4c1b65aab15';IndependentReview=$reviewSha;RunnerSHA256=(Hash $PSCommandPath);ProductSourceMapFilesVerified=44;Evidence='Original manifest and pinned binaries verified locally; independent raw review remains HOLD'}
+  $provenance|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'RetestProvenance.json') -Encoding UTF8
+  $binaryReused=$true
+  @{DiagnosticSource=$sourceSha;R5Source=$r5Source;PriorSource=$priorSource;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$bi.UnsignedSysSHA256;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$false;DriverBuildPerformed=$false;DriverSigningPerformed=$false;UserBinaryReused=$true;DriverBinaryReused=$true;BinaryReused=$true;SyntheticTrace=$true;OriginalArtifactProvenance=$provenance}|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
+  $phase='BEFORE_ENDPOINT'
+  $beforeEndpoint=Probe 'BeforeEndpoint'
+  $rollbackReady=$true
+  $os=Get-CimInstance Win32_OperatingSystem
+  $cpu=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
+  $plan=(& powercfg.exe /getactivescheme|Out-String).Trim()
+  @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=1;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=240;PlannedNormal=45;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load='Stage1 unloaded identical binary retest; independent review pending';FieldApproval=$true;FieldScope='STAGE1_U01_C06_IDENTICAL_BINARY_RETEST_ONLY';RefinementDirective=$refinementDirective;IndependentReview=$reviewSha;BinaryReused=$true;OriginalArtifactProvenance=$provenance}|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
  }else{
   # Frozen artifact route: no compile, sign, catalog generation or source refresh.
   # Expected hashes must be supplied from the actual independent adoption/stage review.
@@ -493,7 +476,7 @@ exit /b %errorlevel%
  # process/attestation alone as independent review or proof of DSD512 playback.
  if($Stage -ne 1){throw 'REVIEW HOLD: actual load/output evidence and independent frozen-adoption linkage incomplete'}
  $phase='UPDATE'
- if((Get-Date).AddMinutes(60) -ge $cert.NotAfter){throw 'Signer validity margin exhausted after build; no update'}
+ if((Get-Date).AddMinutes(60) -ge $cert.NotAfter){throw 'Signer validity margin exhausted before update; no update'}
  AssertIdentity $priorSys $oldInfHash 'PreUpdate'
  @{State='UPDATE_ABOUT_TO_BE_ATTEMPTED';Adapter=$instance;RollbackPackage=$rollbackCopy;PriorSys=$priorSys;PriorInf=$oldInfHash;PriorCat=$oldCatHash;OriginalEndpoint=$beforeEndpoint;Devcon=$devcon}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'RecoveryPlan.json') -Encoding UTF8
  $updateAttempted=$true;$recovery='REQUIRED'
@@ -814,7 +797,7 @@ exit /b %errorlevel%
  $manifest=Join-Path $work 'FileHashes.csv'
  $zip=$work+'.zip'
  function Write-FinalEvidence([string]$archiveState){
-  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;IndependentReview=$reviewSha;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=45;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$true;FieldScope='STAGE1_U01_C06_EVIDENCE_ONLY';RefinementDirective=$refinementDirective;Stage2And3Authorized=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;IndependentReview=$reviewSha;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=45;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;BinaryReused=$binaryReused;UserBinaryReused=$binaryReused;DriverBinaryReused=$binaryReused;OriginalArtifactProvenance=$provenance;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$true;FieldScope='STAGE1_U01_C06_IDENTICAL_BINARY_RETEST_ONLY';RefinementDirective=$refinementDirective;Stage2And3Authorized=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
   Get-ChildItem -LiteralPath $work -Recurse -File|Where-Object {$_.FullName -ne $manifest}|Sort-Object FullName|ForEach-Object {
    [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
   }|Export-Csv -NoTypeInformation -LiteralPath $manifest
