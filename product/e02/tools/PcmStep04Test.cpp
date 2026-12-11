@@ -40,6 +40,7 @@
 #include <cwchar>
 #include <limits>
 #include <initializer_list>
+#include <utility>
 using Microsoft::WRL::ComPtr;
 namespace fs = std::filesystem;
 // STEP05-07: existing tester, explicit per-run configuration. The legacy
@@ -516,6 +517,127 @@ static void runIdleControls(const fs::path& dir) {
     requireControl(bool(result),"control result write failed");
 }
 
+// Actual intentional credit exhaustion: two preposted receives, no
+// repost, real exclusive/event render packets. P1 ETL must contain the
+// accepted-but-unpublished packet; compare every delivered prefix byte.
+// P2 is observed after controlled fault/STOP, never used for latency claims.
+static void runNoCredit(IMMDevice* dev,const fs::path& dir) {
+    RequestedFrames=480; RequestedHns=100000; FS=48000; ALIGN=4;
+    ContainerBits=ValidBits=16; Encoding=1;
+    auto o=open(dev,RequestedHns);
+    requireControl(o.n==RequestedFrames,"no-credit exact negotiation");
+    Handle event;event.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+    if(!event.h) win(GetLastError(),"no-credit render event");
+    hr(o.c->SetEventHandle(event.h),"no-credit SetEventHandle");
+    ComPtr<IAudioRenderClient> render;
+    hr(o.c->GetService(__uuidof(IAudioRenderClient),reinterpret_cast<void**>(render.GetAddressOf())),"no-credit render service");
+    ControlSession c;
+    save(dir/L"Caps.bin",&c.caps,sizeof(c.caps));
+    Trace trace(G2,dir/L"P1.etl");
+    const DWORD outBytes=sizeof(sdpcm::Record)+TestPayloadCap;
+    ControlRequest first(c.device.get(),c.input,outBytes),second(c.device.get(),c.input,outBytes);
+    first.start(sdpcm::Receive);second.start(sdpcm::Receive);
+    requireControl(first.pending&&second.pending,"no-credit prepost");
+    c.waitQueued(2);c.control(sdpcm::Arm);
+    auto armed=c.status();
+    requireControl(armed.state==sdpcm::StateArmed&&armed.pending_requests==2,"no-credit ARM state");
+    const uint32_t seed=0xa5a5a5a5u ^ 0x01020305u;
+    UINT32 sent=0;
+    std::ofstream submits(dir/L"Submissions.csv");
+    submits<<"seed,qpc_frequency,first_signal_frame,signal_frames,submit_qpc,submitted_frames\n";
+    auto packet=[&]() {
+        BYTE* p=nullptr;hr(render->GetBuffer(o.n,&p),"no-credit GetBuffer");
+        for(UINT32 j=0;j<o.n;++j) sampleFrame(p+size_t(j)*ALIGN,sent+j,seed);
+        auto t=qpc();hr(render->ReleaseBuffer(o.n,0),"no-credit ReleaseBuffer");
+        submits<<seed<<','<<freq<<','<<sent<<','<<o.n<<','<<t<<','<<o.n<<'\n';
+        submits.flush();requireControl(bool(submits),"no-credit submission evidence");
+        sent+=o.n;
+    };
+    struct StopGuard { IAudioClient* client;bool active=false;
+        ~StopGuard(){if(active)(void)client->Stop();}
+    } guard{o.c.Get()};
+    packet();hr(o.c->Start(),"no-credit Start");guard.active=true;
+    bool faultObserved=false;
+    for(unsigned i=0;i<8;++i) {
+        auto st=c.status();
+        if(st.state==sdpcm::StateDraining||st.state==sdpcm::StateFault) {
+            faultObserved=st.reason==sdpcm::ReasonNoCredit;break;
+        }
+        DWORD w=WaitForSingleObject(event.h,1000);
+        if(w!=WAIT_OBJECT_0) throw std::runtime_error("no-credit render event timeout");
+        st=c.status();
+        if(st.state==sdpcm::StateDraining||st.state==sdpcm::StateFault) {
+            faultObserved=st.reason==sdpcm::ReasonNoCredit;break;
+        }
+        packet();
+    }
+    {auto observed=c.status();if((observed.state==sdpcm::StateDraining||observed.state==sdpcm::StateFault)&&observed.reason==sdpcm::ReasonNoCredit)faultObserved=true;}
+    hr(o.c->Stop(),"no-credit source Stop");guard.active=false;
+    c.control(sdpcm::Stop);auto st=c.status();
+    save(dir/L"TerminalStatus.bin",&st,sizeof(st));
+    first.complete();uint64_t t0=qpc();second.complete();uint64_t t1=qpc();
+    std::vector<uint8_t> p2;
+    for(auto pair : {std::make_pair(&first,t0),std::make_pair(&second,t1)}) {
+        auto& req=*pair.first;
+        if(req.error==ERROR_SUCCESS&&req.bytes<=req.output.size()&&req.bytes>=sizeof(sdpcm::Record)) {
+            append(p2,&pair.second,sizeof(pair.second));append(p2,req.output.data(),req.bytes);
+        }
+    }
+    save(dir/L"P2.bin",p2.data(),p2.size());
+    trace.stop();auto p1=loadP1(dir/L"P1.etl",c.caps.session_id);
+    std::ofstream boundary(dir/L"Boundary.csv");
+    boundary<<"version,seq,branch,qpc_lo,qpc_hi,session_lo,session_hi,packet,current,next,running,packet_count,slot_index,slot_valid,slot_packet,flags,eos_bytes,packet_bytes,block_align,eos_submitted,submission_fault,accepted_records,ntstatus,slot_bytes,slot_flags,source_attached\n";
+    for(const auto& row:p1.boundary) {
+        for(size_t i=0;i<row.size();++i) boundary<<(i?",":"")<<row[i];
+        boundary<<'\n';
+    }
+    requireControl(bool(boundary),"no-credit boundary evidence");
+    bool pass=faultObserved&&st.state==sdpcm::StateFault&&st.reason==sdpcm::ReasonNoCredit&&
+        st.accepted_records==3&&st.published_records==2&&st.accepted_frames==3ull*o.n&&
+        st.published_frames==2ull*o.n&&st.first_missing_frame==2ull*o.n&&st.missing_frames==o.n&&
+        st.terminal_qpc&&st.fault_acx_packet==2&&!st.pending_requests&&!st.in_flight_requests&&
+        !trace.lost&&!p1.malformed&&!p1.boundaryMalformed&&p1.records.size()==3;
+    std::ofstream result(dir/L"NoCreditResult.txt");
+    result<<"fault_observed="<<faultObserved<<"\nstate="<<st.state<<"\nreason="<<st.reason
+          <<"\naccepted_records="<<st.accepted_records<<"\npublished_records="<<st.published_records
+          <<"\naccepted_frames="<<st.accepted_frames<<"\npublished_frames="<<st.published_frames
+          <<"\nfirst_missing_frame="<<st.first_missing_frame<<"\nmissing_frames="<<st.missing_frames
+          <<"\npending="<<st.pending_requests<<"\ninflight="<<st.in_flight_requests
+          <<"\nfirst_error="<<first.error<<"\nsecond_error="<<second.error
+          <<"\nfirst_bytes="<<first.bytes<<"\nsecond_bytes="<<second.bytes
+          <<"\nETW_lost="<<trace.lost<<"\nmalformed="<<p1.malformed
+          <<"\nboundary_malformed="<<p1.boundaryMalformed<<'\n';
+    for(uint64_t seq=0;seq<3;++seq) {
+        auto it=p1.records.find(seq);
+        if(it==p1.records.end()) {pass=false;continue;}
+        const auto& n=it->second;const auto& h=n.header;
+        bool header=h.version==sdpcm::Version&&h.header_bytes==sizeof(h)&&
+            h.session_id==c.caps.session_id&&h.record_seq==seq&&h.first_frame==seq*o.n&&
+            h.acx_packet==seq&&h.flags==0&&h.frame_count==o.n&&h.payload_bytes==o.n*ALIGN&&
+            h.sample_rate_hz==FS&&h.channels==2&&h.container_bits==16&&h.valid_bits==16&&
+            h.block_align==ALIGN&&h.encoding==1&&h.channel_mask==ExpectedChannelMask&&
+            h.avg_bytes_per_sec==FS*ALIGN&&h.qpc_frequency==uint64_t(freq)&&
+            h.p1_qpc&&!h.reserved0&&!h.reserved1&&n.payload.size()==h.payload_bytes;
+        if(!header) {pass=false;continue;}
+        for(UINT32 j=0;j<o.n;++j) {
+            uint8_t expected[4];sampleFrame(expected,static_cast<UINT32>(seq*o.n+j),seed);
+            if(std::memcmp(expected,n.payload.data()+size_t(j)*ALIGN,ALIGN)) pass=false;
+        }
+        if(seq<2) {
+            auto& req=seq==0?first:second;
+            uint64_t observed=seq==0?t0:t1;
+            if(req.error||req.bytes!=sizeof(h)+h.payload_bytes||h.p1_qpc>observed||
+               std::memcmp(req.output.data(),&h,sizeof(h))||
+               std::memcmp(req.output.data()+sizeof(h),n.payload.data(),h.payload_bytes)) pass=false;
+        }
+    }
+    auto again=c.status();pass=pass&&std::memcmp(&st,&again,sizeof(st))==0;
+    result<<"NO_CREDIT_EXACT_PREFIX_GATE="<<(pass?"PASS":"HOLD_OR_FAIL")
+          <<"\nP2_observed_after_stop=1; no timing performance claim\n";
+    requireControl(bool(result),"no-credit result evidence");
+    requireControl(pass,"no-credit exact-prefix gate");
+}
+
 static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
                     const sdpcm::Status& status, uint64_t lost,
                     UINT32 signalFrames, uint32_t seed, uint64_t submittedFrames,
@@ -625,7 +747,8 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
 int wmain(int argc, wchar_t** argv) {
     const bool probe=argc==4 && std::wstring(argv[2])==L"--identify-only";
     const bool controls=argc==4 && std::wstring(argv[2])==L"--confirm-isolated-control";
-    if ((argc!=4 && argc!=10 && argc!=11) || (!probe && !controls && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
+    const bool noCredit=argc==4 && std::wstring(argv[2])==L"--confirm-isolated-no-credit";
+    if ((argc!=4 && argc!=10 && argc!=11) || (!probe && !controls && !noCredit && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
         std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads [requestedFrames]]\n"
                      "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
                      "Close all other audio sources. No driver install or system change is performed here.\n";
@@ -649,8 +772,8 @@ int wmain(int argc, wchar_t** argv) {
             CoUninitialize();
             return 0;
         }
-        if(controls) {
-            runIdleControls(dir);
+        if(controls || noCredit) {
+            if(controls) runIdleControls(dir);else runNoCredit(d.Get(),dir);
             d.Reset();CoUninitialize();return 0;
         }
         { std::ofstream out(dir/L"Negotiation.txt"); out<<"requested_frames="<<(RequestedFrames?RequestedFrames:72)<<"\nrequested_100ns="<<RequestedHns<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
