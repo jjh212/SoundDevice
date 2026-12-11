@@ -1,0 +1,18 @@
+{
+  "Review": null,
+  "RunnerSHA256": null,
+  "Stage": 2,
+  "Candidate": "59e20316c12804b7e0e7493292f246f359afcd5c",
+  "Stage1Disposition": "SKIPPED_BY_DESIGNER",
+  "ExecutionApproved": false,
+  "RollbackEquivalenceReviewed": false,
+  "RollbackSelectionReviewed": false,
+  "RecoveryInspectionSHA256": null,
+  "BeforeSys": null,
+  "BeforeInf": null,
+  "SignerThumbprint": "0E68E3B06A37FF62454387597B7BB463242015CB",
+  "RollbackSys": "423B0D835D128C24CB6F4B5A08F9CF18A5C3127B4D7AE00322534CF0E1EFC0CB",
+  "RollbackInf": "1B791ACFB85D86ABD8B3918E2379F0B8EFDAD522F71FB76FB64BF935123EA3D0",
+  "RollbackCat": "5B386D25B05FD757404CBF031D32D8DFF230FEE260BDA0DD4DFF3666088BC1C1",
+  "RollbackEvidenceSHA256": "D49C31DE1D37B22B8BDEAA7BE30E16D20886060AB0A83B01CF87F41DC2AB8A37"
+}
