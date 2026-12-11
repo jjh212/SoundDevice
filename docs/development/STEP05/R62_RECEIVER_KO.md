@@ -1,0 +1,4 @@
+# R6.2 — 수신 우선순위 역순 재현성 선별
+[English](R62_RECEIVER.md) | 한국어
+
+R6.1 [결과](R61_RECEIVER_RESULT_KO.md): HIGH T12 P50 .0371ms vs NORMAL .0762ms, HIGH 위상 P-P 14.3243ms는 47.355s 일시 최대 부채 13.4235ms 및 약279ms 회수와 연관. B55 상한 증가 근거 부족. 부하 비통제 및 NORMAL→HIGH 순서 교란 제거는 미완. R6.2는 신규 코드/파라미터 후보가 아니라 동일 바이너리 역순 재현성 확인 1회. HIGH→NORMAL 각60초, 52frames@48k PCM16 stereo exclusive/event, 7 credits/MMCSS Pro Audio. 동일 R5.2 signed driver 및 R6.1 tester (SHA256 9557BFB65ECCD7644B32D3CD8836401953B22A39467851F0048F8AECBB98BE4F) 재사용. driver/user build/sign 모두 0회. 별도 출력에서 같은 영상 연속 재생, 의도적 탐색/탭 전환 최소화; 외부 부하 통제나 R6.1 동일 환경 보장 아님. 동시 DSD512 미시험. 절대 Bit-perfect gate, 협상/slot/clock/priority 증거, 최초 실패 중단 및 기존 검증/복구 유지. T12 P50/P75/P99 및 >.3ms 비율, T01/T02, drift, 위상 P-P, jitter, 부채 및 CPU 전수 비교. 기존 목표값 유지, 재현성 미확인 시 HIGH 최종 채택 보류, 추가 무근거 반복 금지. 제품 소스 변경 없음; 현장 실행 미확인.
