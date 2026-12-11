@@ -39,6 +39,7 @@
 #include <psapi.h>
 #include <cwchar>
 #include <limits>
+#include <initializer_list>
 using Microsoft::WRL::ComPtr;
 namespace fs = std::filesystem;
 // STEP05-07: existing tester, explicit per-run configuration. The legacy
@@ -329,6 +330,192 @@ static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& 
     if (!selected) throw std::runtime_error("no active endpoint bound to the Sound Device adapter");
     return selected;
 }
+// STEP07: actual public-interface control/lifecycle checks on an idle,
+// identity-checked isolated endpoint. No synthetic driver fault injection.
+// Each event/OVERLAPPED/input/output remains owned until completion;
+// never abandon pinned storage on timeout. These checks do not prove ACX EOS.
+struct ControlRequest {
+    HANDLE device;
+    sdclient::Handle event;
+    OVERLAPPED ov{};
+    sdpcm::Input input{};
+    std::vector<uint8_t> output;
+    bool pending=false, finished=false;
+    DWORD error=ERROR_SUCCESS, bytes=0;
+    ControlRequest(HANDLE d, sdpcm::Input in, DWORD outputBytes)
+        :device(d),event(CreateEventW(nullptr,TRUE,FALSE,nullptr)),input(in),output(outputBytes) {
+        if(!event.get()) win(GetLastError(),"control test event");
+        ov.hEvent=event.get();
+    }
+    ControlRequest(const ControlRequest&)=delete;
+    ControlRequest& operator=(const ControlRequest&)=delete;
+    ~ControlRequest() {
+        if(pending) {
+            CancelIoEx(device,&ov);
+            DWORD ignored=0;
+            // Wait for true completion before releasing input/output/OVERLAPPED.
+            GetOverlappedResult(device,&ov,&ignored,TRUE);
+        }
+    }
+    void start(DWORD code,DWORD inputBytes=sizeof(sdpcm::Input)) {
+        if(pending||finished||inputBytes>sizeof(input)) throw std::runtime_error("control test request ownership");
+        BOOL ok=DeviceIoControl(device,code,&input,inputBytes,
+            output.empty()?nullptr:output.data(),static_cast<DWORD>(output.size()),&bytes,&ov);
+        if(ok) {finished=true;error=ERROR_SUCCESS;return;}
+        error=GetLastError();
+        if(error==ERROR_IO_PENDING) {pending=true;error=ERROR_SUCCESS;}
+        else finished=true;
+    }
+    void complete(DWORD timeout=2000) {
+        if(finished) return;
+        if(!pending) throw std::runtime_error("control test request not submitted");
+        DWORD w=WaitForSingleObject(event.get(),timeout);
+        if(w!=WAIT_OBJECT_0) throw std::runtime_error("control test completion deadline; safe cancellation/drain");
+        BOOL ok=GetOverlappedResult(device,&ov,&bytes,FALSE);
+        DWORD e=ok?ERROR_SUCCESS:GetLastError();
+        if(!ok&&e==ERROR_IO_INCOMPLETE) throw std::runtime_error("control test completion still pending");
+        error=e;pending=false;finished=true;
+    }
+    void cancel() {
+        if(!pending) throw std::runtime_error("expected pending RECEIVE");
+        if(!CancelIoEx(device,&ov)) win(GetLastError(),"CancelIoEx exact request");
+        complete();
+    }
+};
+struct ControlSession {
+    sdclient::Handle device;
+    sdpcm::Caps caps{};
+    sdpcm::Input input{};
+    ControlSession():device(CreateFileW(sdpcm::DevicePath,GENERIC_READ|GENERIC_WRITE,0,nullptr,
+                                 OPEN_EXISTING,FILE_FLAG_OVERLAPPED,nullptr)) {
+        if(device.get()==INVALID_HANDLE_VALUE) win(GetLastError(),"control test open");
+        ControlRequest req(device.get(),{sdpcm::Version,sizeof(sdpcm::Input),0},sizeof(caps));
+        req.start(sdpcm::GetCaps);req.complete();
+        if(req.error||req.bytes!=sizeof(caps)) throw std::runtime_error("control test GET_CAPS");
+        std::memcpy(&caps,req.output.data(),sizeof(caps));
+        if(caps.version!=sdpcm::Version||caps.struct_bytes!=sizeof(caps)||!caps.session_id||
+           caps.qpc_frequency!=uint64_t(freq)||caps.max_payload_bytes!=TestPayloadCap||
+           caps.max_pending_requests!=TestCreditCap||caps.min_arm_credits!=2||caps.reserved||
+           caps.max_retained_output_bytes!=uint64_t(TestCreditCap)*(sizeof(sdpcm::Record)+TestPayloadCap))
+            throw std::runtime_error("control test caps contract");
+        input={sdpcm::Version,sizeof(sdpcm::Input),caps.session_id};
+    }
+    sdpcm::Status status() {
+        ControlRequest req(device.get(),input,sizeof(sdpcm::Status));
+        req.start(sdpcm::GetStatus);req.complete();
+        sdpcm::Status st{};
+        if(req.error||req.bytes!=sizeof(st)) throw std::runtime_error("control test GET_STATUS");
+        std::memcpy(&st,req.output.data(),sizeof(st));
+        if(st.version!=sdpcm::Version||st.struct_bytes!=sizeof(st)||st.session_id!=input.session_id||
+           st.state>sdpcm::StateFault||st.reason>sdpcm::ReasonClientCancel||
+           st.status_flags||st.reserved||st.published_records>st.accepted_records||
+           st.published_frames>st.accepted_frames) throw std::runtime_error("control test status ABI");
+        return st;
+    }
+    void control(DWORD code) {
+        ControlRequest req(device.get(),input,0);req.start(code);req.complete();
+        if(req.error||req.bytes) throw std::runtime_error("control test command failed");
+    }
+    void waitQueued(unsigned expected) {
+        auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
+        for(;;) {
+            auto st=status();
+            if(st.state!=sdpcm::StateOpen||st.accepted_records||st.published_records||
+               st.in_flight_requests||st.accepted_frames||st.published_frames)
+                throw std::runtime_error("unexpected source activity during idle control checks");
+            if(st.pending_requests==expected) return;
+            if(std::chrono::steady_clock::now()>=deadline) throw std::runtime_error("control test queue deadline");
+            Sleep(1);
+        }
+    }
+};
+static void requireControl(bool value,const char* what) {
+    if(!value) throw std::runtime_error(what);
+}
+static void runIdleControls(const fs::path& dir) {
+    std::ofstream evidence(dir/L"ControlChecks.csv");
+    evidence<<"scenario,error,bytes,session,state,reason,pending,inflight,accepted_records,published_records,accepted_frames,published_frames,result\n";
+    auto record=[&](const char* name,DWORD err,DWORD bytes,const sdpcm::Status& st,bool ok) {
+        evidence<<name<<','<<err<<','<<bytes<<','<<st.session_id<<','<<st.state<<','<<st.reason<<','
+            <<st.pending_requests<<','<<st.in_flight_requests<<','<<st.accepted_records<<','
+            <<st.published_records<<','<<st.accepted_frames<<','<<st.published_frames<<','<<(ok?"PASS":"FAIL")<<'\n';
+        evidence.flush();
+        requireControl(bool(evidence),"control evidence write failed");
+        requireControl(ok,name);
+    };
+    auto idle=[](const sdpcm::Status& st,unsigned queued) {
+        return st.state==sdpcm::StateOpen&&st.reason==sdpcm::ReasonNone&&
+            st.pending_requests==queued&&!st.in_flight_requests&&!st.accepted_records&&
+            !st.published_records&&!st.accepted_frames&&!st.published_frames;
+    };
+    auto terminal=[](const sdpcm::Status& st) {
+        return st.state==sdpcm::StateStopped&&st.reason==sdpcm::ReasonClientStop&&
+            sdclient::exactNormal(st)&&!st.pending_requests&&!st.in_flight_requests&&
+            !st.accepted_records&&!st.published_records&&!st.accepted_frames&&!st.published_frames&&st.terminal_qpc;
+    };
+    uint64_t prior=0;
+    {
+        ControlSession c;prior=c.caps.session_id;
+        save(dir/L"Caps.bin",&c.caps,sizeof(c.caps));
+        const DWORD outBytes=sizeof(sdpcm::Record)+TestPayloadCap;
+        auto rejected=[&](const char* name,DWORD op,sdpcm::Input in,DWORD inBytes,DWORD size,unsigned queued) {
+            ControlRequest req(c.device.get(),in,size);req.start(op,inBytes);req.complete();
+            auto st=c.status();
+            record(name,req.error,req.bytes,st,req.error!=ERROR_SUCCESS&&req.bytes==0&&idle(st,queued));
+        };
+        record("C07_OPEN",0,0,c.status(),idle(c.status(),0));
+        auto bad=c.input;bad.version++;
+        rejected("C07_VERSION",sdpcm::GetStatus,bad,sizeof(bad),sizeof(sdpcm::Status),0);
+        bad=c.input;bad.struct_bytes--;
+        rejected("C07_STRUCT_BYTES",sdpcm::GetStatus,bad,sizeof(bad),sizeof(sdpcm::Status),0);
+        rejected("C07_INPUT_LENGTH",sdpcm::GetStatus,c.input,sizeof(c.input)-1,sizeof(sdpcm::Status),0);
+        bad=c.input;bad.session_id=0;
+        rejected("C07_SESSION",sdpcm::GetStatus,bad,sizeof(bad),sizeof(sdpcm::Status),0);
+        rejected("C07_ARM_NO_CREDIT",sdpcm::Arm,c.input,sizeof(c.input),0,0);
+        rejected("C07_RECEIVE_SHORT",sdpcm::Receive,c.input,sizeof(c.input),outBytes-1,0);
+        rejected("C07_RECEIVE_LONG",sdpcm::Receive,c.input,sizeof(c.input),outBytes+1,0);
+        std::vector<std::unique_ptr<ControlRequest>> queued;
+        for(unsigned i=0;i<TestCreditCap;++i) {
+            auto req=std::make_unique<ControlRequest>(c.device.get(),c.input,outBytes);
+            req->start(sdpcm::Receive);
+            requireControl(req->pending,"expected preposted RECEIVE pending");
+            queued.push_back(std::move(req));
+            c.waitQueued(i+1);
+        }
+        auto st=c.status();
+        record("C07_EIGHT_CREDITS",0,0,st,idle(st,TestCreditCap));
+        rejected("C07_NINTH_REJECT",sdpcm::Receive,c.input,sizeof(c.input),outBytes,TestCreditCap);
+        queued.back()->cancel();
+        c.waitQueued(TestCreditCap-1);
+        st=c.status();
+        record("C06_IDLE_PENDING_CANCEL",queued.back()->error,queued.back()->bytes,st,
+               queued.back()->error==ERROR_OPERATION_ABORTED&&!queued.back()->bytes&&idle(st,TestCreditCap-1));
+        c.control(sdpcm::Stop);
+        for(auto& req:queued) {
+            req->complete();
+            requireControl(req->error==ERROR_OPERATION_ABORTED&&!req->bytes,"STOP must cancel idle RECEIVE exactly once");
+        }
+        st=c.status();
+        record("C05_STOP_DRAIN",0,0,st,terminal(st));
+        save(dir/L"TerminalStatus.bin",&st,sizeof(st));
+        c.control(sdpcm::Stop);auto again=c.status();
+        record("C05_REPEAT_STOP",0,0,again,terminal(again)&&std::memcmp(&st,&again,sizeof(st))==0);
+    } // completed requests destroyed before the device handle
+    {
+        ControlSession next;
+        auto st=next.status();
+        record("C05_RECONNECT",0,0,st,next.caps.session_id>prior&&idle(st,0));
+        save(dir/L"ReconnectedCaps.bin",&next.caps,sizeof(next.caps));
+        next.control(sdpcm::Stop);st=next.status();
+        record("C05_RECONNECT_STOP",0,0,st,terminal(st));
+    }
+    std::ofstream result(dir/L"ControlResult.txt");
+    result<<"IDLE_PUBLIC_CONTROL_GATE=PASS\n"
+          <<"Scope=idle malformed IOCTL, exact RECEIVE length, 8/9 credit, pending cancel, STOP/drain/reconnect only\n"
+          <<"Active_cancel_no_credit_EOS_power_source_release=NOT_COVERED\n";
+    requireControl(bool(result),"control result write failed");
+}
+
 static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
                     const sdpcm::Status& status, uint64_t lost,
                     UINT32 signalFrames, uint32_t seed, uint64_t submittedFrames,
@@ -407,7 +594,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
     // R20 deterministic signal and at most two explicit source-submitted zero tails.
     bool pass=executionOk && statusValid && sdclient::exactNormal(status) && !status.pending_requests && !status.in_flight_requests && p1Frames>0 &&
         !duplicateRecords && !outOfOrderRecords && !gapRecords &&
-        !lost && !p1.malformed && !modified && !missing && !extra && !metadata &&
+        !lost && !p1.malformed && !p1.boundaryMalformed && !modified && !missing && !extra && !metadata &&
         !sequenceErrors && !p0Bad && matched==p1Frames && matched==p2Frames &&
         p1.records.size()==p2Records && p1.records.size()==status.accepted_records &&
         p1Frames==status.accepted_frames && p2Frames>=signalFrames &&
@@ -437,7 +624,8 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
 }
 int wmain(int argc, wchar_t** argv) {
     const bool probe=argc==4 && std::wstring(argv[2])==L"--identify-only";
-    if ((argc!=4 && argc!=10 && argc!=11) || (!probe && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
+    const bool controls=argc==4 && std::wstring(argv[2])==L"--confirm-isolated-control";
+    if ((argc!=4 && argc!=10 && argc!=11) || (!probe && !controls && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
         std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads [requestedFrames]]\n"
                      "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
                      "Close all other audio sources. No driver install or system change is performed here.\n";
@@ -460,6 +648,10 @@ int wmain(int argc, wchar_t** argv) {
             d.Reset();
             CoUninitialize();
             return 0;
+        }
+        if(controls) {
+            runIdleControls(dir);
+            d.Reset();CoUninitialize();return 0;
         }
         { std::ofstream out(dir/L"Negotiation.txt"); out<<"requested_frames="<<(RequestedFrames?RequestedFrames:72)<<"\nrequested_100ns="<<RequestedHns<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
         // HQ03: read-only device period before Initialize; no stream is started here.
@@ -692,9 +884,10 @@ int wmain(int argc, wchar_t** argv) {
         bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError && !terminalError,statusValid);
         // R1 descent: measure clock on full signal packets, without applying
         // any historical timing acceptance limits. PCM gate stays independent.
+        bool clockGate=!RequestedFrames;
         if(RequestedFrames) {
             uint64_t firstQ=0,lastQ=0,firstFrame=0,lastFrame=0,intervals=0,gaps=0,bad=0;
-            double minGap=0,maxGap=0,sumGap=0;
+            double minGap=0,maxGap=0,sumGap=0,minPhase=0,maxPhase=0;
             std::vector<double> absJitter;
             const double nominal=1000.0*RequestedFrames/FS;
             for(const auto& kv:p1.records) {
@@ -710,6 +903,8 @@ int wmain(int argc, wchar_t** argv) {
                         if(gap>maxGap) maxGap=gap;
                         // Descriptive statistic only, not a gate.
                         if(gap>2*nominal) ++gaps;
+                        const double phase=1000.0*double(h.p1_qpc-firstQ)/double(freq)-1000.0*double(h.first_frame-firstFrame)/FS;
+                        minPhase=std::min(minPhase,phase);maxPhase=std::max(maxPhase,phase);
                         sumGap+=gap;
                         absJitter.push_back(std::abs(gap-nominal));
                         ++intervals;
@@ -724,9 +919,10 @@ int wmain(int argc, wchar_t** argv) {
             double rate=valid?1000.0*double(lastFrame-firstFrame)/elapsed:0;
             std::sort(absJitter.begin(),absJitter.end());
             auto quantile=[&](double p){return absJitter.empty()?0.0:absJitter[std::min(absJitter.size()-1,static_cast<size_t>(p*absJitter.size()))];};
+            clockGate=valid && gaps==0;
             std::ofstream clock(dir/L"Clock.csv");
-            clock<<"frames,seconds,pcm_gate,measurement_status,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,min_gap_ms,max_gap_ms,mean_gap_ms,jitter_p50_ms,jitter_p95_ms,jitter_p99_ms,jitter_max_ms,gaps_over_2T,intervals,bad\n"<<std::setprecision(12)
-                 <<RequestedFrames<<','<<Seconds<<','<<(pass?"PASS":"FAIL")<<','<<(valid?"MEASURED":"INSUFFICIENT")<<','<<(valid?lastFrame-firstFrame:0)<<','<<elapsed<<','<<spanNominal<<','<<drift<<','<<rate<<','<<(valid?(rate/FS-1)*1e6:0)<<','<<minGap<<','<<maxGap<<','<<(intervals?sumGap/intervals:0)<<','<<quantile(.5)<<','<<quantile(.95)<<','<<quantile(.99)<<','<<(absJitter.empty()?0.0:absJitter.back())<<','<<gaps<<','<<intervals<<','<<bad<<'\n';
+            clock<<"frames,seconds,pcm_gate,measurement_status,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,min_gap_ms,max_gap_ms,mean_gap_ms,jitter_p50_ms,jitter_p95_ms,jitter_p99_ms,jitter_max_ms,gaps_over_2T,intervals,bad,phase_pp_ms,clock_gate\n"<<std::setprecision(12)
+                 <<RequestedFrames<<','<<Seconds<<','<<(pass?"PASS":"FAIL")<<','<<(valid?"MEASURED":"INSUFFICIENT")<<','<<(valid?lastFrame-firstFrame:0)<<','<<elapsed<<','<<spanNominal<<','<<drift<<','<<rate<<','<<(valid?(rate/FS-1)*1e6:0)<<','<<minGap<<','<<maxGap<<','<<(intervals?sumGap/intervals:0)<<','<<quantile(.5)<<','<<quantile(.95)<<','<<quantile(.99)<<','<<(absJitter.empty()?0.0:absJitter.back())<<','<<gaps<<','<<intervals<<','<<bad<<','<<(valid?maxPhase-minPhase:0.0)<<','<<(clockGate?"PASS":"HOLD_OR_FAIL")<<'\n';
             if(!clock)throw std::runtime_error("clock measurement evidence write failed");
             std::cout<<"CLOCK_MEASUREMENT="<<(valid?"MEASURED":"INSUFFICIENT")<<" effective_rate_hz="<<rate<<" drift_ms="<<drift<<" gaps_over_2T="<<gaps<<'\n';
         }
@@ -735,7 +931,7 @@ int wmain(int argc, wchar_t** argv) {
         if (terminalError) std::rethrow_exception(terminalError);
         if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
         if(!resourceValid)throw std::runtime_error("resource counters incomplete; PCM raw evidence retained");
-        exitCode=pass?0:1;
+        exitCode=pass&&clockGate?0:1;
     } catch (const std::exception& e) {
         if (created) {
             std::ofstream error(dir/L"Failure.txt");
