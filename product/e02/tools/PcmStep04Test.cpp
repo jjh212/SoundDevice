@@ -521,8 +521,10 @@ static void runIdleControls(const fs::path& dir) {
 // repost, real exclusive/event render packets. P1 ETL must contain the
 // accepted-but-unpublished packet; compare every delivered prefix byte.
 // P2 is observed after controlled fault/STOP, never used for latency claims.
-static void runNoCredit(IMMDevice* dev,const fs::path& dir) {
-    RequestedFrames=480; RequestedHns=100000; FS=48000; ALIGN=4;
+static void runNoCredit(IMMDevice* dev,const fs::path& dir,bool activeCancel=false) {
+    // Reuse the actual fault/prefix path. A longer existing HQ period gives
+    // the user-mode cancel operation a real scheduling window, not a guarantee.
+    RequestedFrames=activeCancel?4800:480; RequestedHns=activeCancel?1000000:100000; FS=48000; ALIGN=4;
     ContainerBits=ValidBits=16; Encoding=1;
     auto o=open(dev,RequestedHns);
     requireControl(o.n==RequestedFrames,"no-credit exact negotiation");
@@ -538,9 +540,16 @@ static void runNoCredit(IMMDevice* dev,const fs::path& dir) {
     ControlRequest first(c.device.get(),c.input,outBytes),second(c.device.get(),c.input,outBytes);
     first.start(sdpcm::Receive);second.start(sdpcm::Receive);
     requireControl(first.pending&&second.pending,"no-credit prepost");
-    c.waitQueued(2);c.control(sdpcm::Arm);
+    std::unique_ptr<ControlRequest> cancelTarget;
+    if(activeCancel){
+        cancelTarget=std::make_unique<ControlRequest>(c.device.get(),c.input,outBytes);
+        cancelTarget->start(sdpcm::Receive);
+        requireControl(cancelTarget->pending,"active cancel prepost");
+    }
+    const unsigned credits=activeCancel?3:2;
+    c.waitQueued(credits);c.control(sdpcm::Arm);
     auto armed=c.status();
-    requireControl(armed.state==sdpcm::StateArmed&&armed.pending_requests==2,"no-credit ARM state");
+    requireControl(armed.state==sdpcm::StateArmed&&armed.pending_requests==credits,"no-credit ARM state");
     const uint32_t seed=0xa5a5a5a5u ^ 0x01020305u;
     UINT32 sent=0;
     std::ofstream submits(dir/L"Submissions.csv");
@@ -557,6 +566,27 @@ static void runNoCredit(IMMDevice* dev,const fs::path& dir) {
         ~StopGuard(){if(active)(void)client->Stop();}
     } guard{o.c.Get()};
     packet();hr(o.c->Start(),"no-credit Start");guard.active=true;
+    bool cancelObserved=!activeCancel;
+    if(activeCancel){
+        first.complete();
+        requireControl(first.error==ERROR_SUCCESS&&first.bytes==sizeof(sdpcm::Record)+o.n*ALIGN,"active cancel prefix first completion");
+        auto before=c.status();
+        requireControl(before.state==sdpcm::StateRunning&&before.reason==sdpcm::ReasonNone&&
+                       before.accepted_records==1&&before.published_records==1&&before.pending_requests==2&&
+                       !before.in_flight_requests,"active cancel window not observed");
+        cancelTarget->cancel();
+        auto after=c.status();
+        cancelObserved=cancelTarget->finished&&cancelTarget->error==ERROR_OPERATION_ABORTED&&cancelTarget->bytes==0&&
+                       after.state==sdpcm::StateRunning&&after.reason==sdpcm::ReasonNone&&
+                       after.accepted_records==1&&after.published_records==1&&after.pending_requests==1&&
+                       !after.in_flight_requests;
+        save(dir/L"CancelBeforeStatus.bin",&before,sizeof(before));save(dir/L"CancelAfterStatus.bin",&after,sizeof(after));
+        std::ofstream evidence(dir/L"ActiveCancel.txt");
+        evidence<<"cancel_error="<<cancelTarget->error<<"\ncancel_bytes="<<cancelTarget->bytes
+                <<"\nactual_running_queued_cancel="<<cancelObserved<<"\n";
+        requireControl(bool(evidence),"active cancel evidence write");
+        requireControl(cancelObserved,"active queued cancellation not proven");
+    }
     bool faultObserved=false;
     for(unsigned i=0;i<8;++i) {
         auto st=c.status();
@@ -592,7 +622,7 @@ static void runNoCredit(IMMDevice* dev,const fs::path& dir) {
         boundary<<'\n';
     }
     requireControl(bool(boundary),"no-credit boundary evidence");
-    bool pass=faultObserved&&st.state==sdpcm::StateFault&&st.reason==sdpcm::ReasonNoCredit&&
+    bool pass=cancelObserved&&faultObserved&&st.state==sdpcm::StateFault&&st.reason==sdpcm::ReasonNoCredit&&
         st.accepted_records==3&&st.published_records==2&&st.accepted_frames==3ull*o.n&&
         st.published_frames==2ull*o.n&&st.first_missing_frame==2ull*o.n&&st.missing_frames==o.n&&
         st.terminal_qpc&&st.fault_acx_packet==2&&!st.pending_requests&&!st.in_flight_requests&&
@@ -633,6 +663,7 @@ static void runNoCredit(IMMDevice* dev,const fs::path& dir) {
     }
     auto again=c.status();pass=pass&&std::memcmp(&st,&again,sizeof(st))==0;
     result<<"NO_CREDIT_EXACT_PREFIX_GATE="<<(pass?"PASS":"HOLD_OR_FAIL")
+          <<"\nACTIVE_QUEUED_CANCEL_EXACT_PREFIX_GATE="<<(activeCancel?(pass?"PASS":"HOLD_OR_FAIL"):"NOT_RUN")
           <<"\nP2_observed_after_stop=1; no timing performance claim\n";
     requireControl(bool(result),"no-credit result evidence");
     requireControl(pass,"no-credit exact-prefix gate");
@@ -811,7 +842,8 @@ int wmain(int argc, wchar_t** argv) {
     const bool probe=argc==4 && std::wstring(argv[2])==L"--identify-only";
     const bool controls=argc==4 && std::wstring(argv[2])==L"--confirm-isolated-control";
     const bool noCredit=argc==4 && std::wstring(argv[2])==L"--confirm-isolated-no-credit";
-    if ((argc!=4 && argc!=10 && argc!=11) || (!probe && !controls && !noCredit && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
+    const bool activeCancel=argc==4 && std::wstring(argv[2])==L"--confirm-isolated-active-cancel";
+    if ((argc!=4 && argc!=10 && argc!=11) || (!probe && !controls && !noCredit && !activeCancel && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
         std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads [requestedFrames]]\n"
                      "Idle public ABI: --confirm-isolated-control ADAPTER_INSTANCE_ID; intentional no-credit: --confirm-isolated-no-credit ADAPTER_INSTANCE_ID\n"
                      "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
@@ -836,8 +868,8 @@ int wmain(int argc, wchar_t** argv) {
             CoUninitialize();
             return 0;
         }
-        if(controls || noCredit) {
-            if(controls) runIdleControls(dir);else runNoCredit(d.Get(),dir);
+        if(controls || noCredit || activeCancel) {
+            if(controls) runIdleControls(dir);else runNoCredit(d.Get(),dir,activeCancel);
             d.Reset();CoUninitialize();return 0;
         }
         { std::ofstream out(dir/L"Negotiation.txt"); out<<"requested_frames="<<(RequestedFrames?RequestedFrames:72)<<"\nrequested_100ns="<<RequestedHns<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
