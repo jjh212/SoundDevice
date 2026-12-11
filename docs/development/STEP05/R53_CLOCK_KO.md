@@ -1,0 +1,6 @@
+# R5.3 — 울트라/저지연 52 frames 고정 고도화
+[English](R53_CLOCK.md) | 한국어
+
+2026-12-11 KST. 설계자 확정: 울트라·저지연 기준 52 frames. Bit-perfect 절대조건, 가중치·허용오차·타 성능으로 상쇄 금지. 전체 P1/P2 PCM 및 합성 원본 비교, 포맷/metadata/sequence 정확 일치, 변형/누락/추가/중복/역순/슬롯 충돌 0, 정상 종료, trace 손실/불충분 증거 시 후보 탈락 또는 HOLD. 앱 원본 경계와 P1/P2 구분. 52 frames 고정, 48k PCM16 stereo exclusive/event. R5.2 동결 7b933bdb447f37055ef82d9d49b01ed0c0976ecb. 후보 714dfe34ebc2a107b104d5e77ef39ef8c23cc6e1: 52(208 byte)에서만 기상 추정 입력 cap 4000→3250 HNS, 기존 R5.1 2500과 R5.2 4000의 중간값. EWMA, 7500 HNS guard, 부채정책, PCM/ABI, 타 프레임 불변. 단일 가설이며 선형 개선이나 성공 보장 없음.
+
+기존 60초 R5.1/R5.2: drift 10.1964/−.3846ms, phase p2p 71.6575/4.9397ms, jitter P99 .4494667/.4838667ms, max 1.0341667/1.2798667ms, T12 P50 .0617/.0777ms, T02 P50 2.1065/2.121ms. R5.2 재예약 B58=15423, R5.1=3676. 원자료 비교 [R5.1](evidence/R51_025255_metrics.csv), [R5.2](evidence/R52_031225_metrics.csv). 목표는 기존 통합 승인 기준과 별개인 공학적 개선 지향값: 60s abs drift≤.5ms, phase p2p≤4ms, jitter P99≤.45ms/max≤1ms, T01 P50≤2ms, T12 P50≤.05ms, T02 P50≤2.1ms/P99≤2.8ms, >2T=0. 자원/전체 분포 보고. 60초 단일 선별 시험, 동일 기존 tester 및 7 credits/MMCSS, 유튜브 별도 출력, 부하 비통제 조건 기록, DSD512 동시 미시험. 동등 반복 비교 전 인과/채택 확정 금지. 기존 R5.2 cache 복제·44 blob 대조, driver만 빌드, 시험서명·복구 기존 규칙 유지. 성능 평가 전 절대조건 통과. 실제 Windows 빌드/현장 미확인. 통합 단계 승인 미완. 
