@@ -500,10 +500,22 @@ int wmain(int argc, wchar_t** argv) {
         DWORD receiverTask=0;
         receiverMmcss.handle=AvSetMmThreadCharacteristicsW(L"Pro Audio", &receiverTask);
         if(!receiverMmcss.handle) win(GetLastError(),"receiver MMCSS Pro Audio");
+        // R6.1: controlled receiver-only relative priority; no timing boundary change.
+        wchar_t priorityText[16]{};
+        const DWORD priorityLen=GetEnvironmentVariableW(L"SDPCM_R61_RECEIVER_PRIORITY",priorityText,16);
+        if(!priorityLen || priorityLen>=16)
+            throw std::runtime_error("R6.1 receiver priority must be NORMAL or HIGH");
+        const std::wstring priorityName(priorityText);
+        if(priorityName!=L"NORMAL" && priorityName!=L"HIGH")
+            throw std::runtime_error("R6.1 invalid receiver priority");
+        const bool receiverHigh=priorityName==L"HIGH";
+        if(!AvSetMmThreadPriority(receiverMmcss.handle,receiverHigh?AVRT_PRIORITY_HIGH:AVRT_PRIORITY_NORMAL))
+            win(GetLastError(),"receiver MMCSS relative priority");
         {
             std::ofstream out(dir/L"ConsumerScheduling.txt");
             out<<"requested_credits=7\n"; 
             out<<"actual_credits="<<actualCredits<<"\nreceiver_mmcss=Pro Audio\nreceiver_mmcss_registered=1\n";
+            out<<"receiver_relative_priority="<<(receiverHigh?"HIGH":"NORMAL")<<"\nreceiver_priority_applied=1\n";
             if(!out) throw std::runtime_error("consumer scheduling evidence write failed");
         }
         std::atomic<bool> done{false}, abort{false};
