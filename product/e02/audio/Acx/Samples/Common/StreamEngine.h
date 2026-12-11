@@ -247,6 +247,8 @@ protected:
     ULONGLONG           m_StartPosition;
     ULONGLONG           m_GlitchAdjust;
     bool                m_DeferRenderCatchup = false; // render-only overdue recovery candidate
+    bool                m_R52LowFrameCandidate = false; // negotiated render packet, set outside RT
+    bool                m_R52WakeLeadAllowed = false; // excludes historical 48k16/48-frame exception
     ULONGLONG           m_LastRenderNotifyHns = 0; // R2: last returned completion notification in this RUN
     ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
     ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time

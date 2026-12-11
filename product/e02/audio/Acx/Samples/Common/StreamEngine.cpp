@@ -669,9 +669,9 @@ CStreamEngine::ScheduleNextPass()
 
     currentTime = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
 
-    // R4: low-frame research scope, preserve other packet periods.
-    const bool lowFrameCandidate = m_DeferRenderCatchup &&
-        bytesPerSecond == 192000 && (m_PacketSize == 208 || m_PacketSize == 196 || m_PacketSize == 192);
+    // R5.2: apply the existing time policy to the exact negotiated Ultra
+    // mapping. Classification is cached at render packet allocation.
+    const bool lowFrameCandidate = m_DeferRenderCatchup && m_R52LowFrameCandidate;
     const ULONGLONG lowFrameFloor = 7500;
     delay = -(LONGLONG)(nextPacketTime - currentTime);
 
@@ -773,12 +773,12 @@ CStreamEngine::ScheduleNextPass()
         delay = -(LONGLONG)(nextPacketTime - currentTime);
     }
 
-    // R5: compensate observed wake excess for 49/52 only; leave the R4
+    // R5.2: compensate observed wake excess for Ultra and legacy 49; leave the R4
     // clock/debt math and the first RUN reservation unchanged. Recompute
     // relative time at arm, and protect actual processing with the callback floor.
     m_R5FloorHns = 0;
     m_R5WakeDueHns = 0;
-    if (lowFrameCandidate && m_PacketSize != 192 && m_LastRenderNotifyHns &&
+    if (lowFrameCandidate && m_R52WakeLeadAllowed && m_LastRenderNotifyHns &&
         m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
     {
         const ULONGLONG target = currentTime + (ULONGLONG)(-delay);
@@ -948,6 +948,35 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
             }
             allocation = min(allocation, MmGetMdlByteCount(mdl));
         }
+        // Classify from the validated negotiated native format and actual packet
+        // length, once at allocation. No format query or extra arithmetic in RT.
+        m_R52LowFrameCandidate = false;
+        m_R52WakeLeadAllowed = false;
+        const auto& f = m_PcmSource.format;
+        const bool supportedRate = f.sampleRate == 44100 || f.sampleRate == 48000 ||
+            f.sampleRate == 88200 || f.sampleRate == 96000 ||
+            f.sampleRate == 176400 || f.sampleRate == 192000 ||
+            f.sampleRate == 352800 || f.sampleRate == 384000;
+        const bool supportedRepresentation = f.encoding == 1 ?
+            ((f.containerBits == 16 && f.validBits == 16) ||
+             (f.containerBits == 24 && f.validBits == 24) ||
+             (f.containerBits == 32 && (f.validBits == 24 || f.validBits == 32))) :
+            (f.encoding == 3 && f.containerBits == 32 && f.validBits == 32);
+        if (allocation && m_PcmSource.formatValid && supportedRate &&
+            supportedRepresentation && f.channels == 2 && f.blockAlign &&
+            f.avgBytesPerSec && m_PacketSize % f.blockAlign == 0)
+        {
+            const ULONG frames = m_PacketSize / f.blockAlign;
+            const ULONGLONG mapped = (52ull * f.sampleRate + 24000ull) / 48000ull;
+            const ULONGLONG period = (ULONGLONG)m_PacketSize * HNS_PER_SEC / f.avgBytesPerSec;
+            const bool legacy48k16 = f.sampleRate == 48000 && f.encoding == 1 &&
+                f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
+            const bool legacy48 = legacy48k16 && frames == 48;
+            const bool legacy49 = legacy48k16 && frames == 49;
+            m_R52LowFrameCandidate = period >= 10000 &&
+                (frames == mapped || legacy48 || legacy49);
+            m_R52WakeLeadAllowed = m_R52LowFrameCandidate && !legacy48;
+        }
         PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
                            allocation, m_FirstPacketOffset);
     }
@@ -961,6 +990,8 @@ VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount
     PAGED_CODE();
     PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, TRUE);
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
+    m_R52LowFrameCandidate = false;
+    m_R52WakeLeadAllowed = false;
     CStreamEngine::FreeRtPackets(Packets, PacketCount);
 }
 

@@ -562,31 +562,38 @@ static void runNoCredit(IMMDevice* dev,const fs::path& dir,bool activeCancel=fal
         submits.flush();requireControl(bool(submits),"no-credit submission evidence");
         sent+=o.n;
     };
+    // Keep render submission on the existing event/packet loop. The cancel
+    // observer must never consume a render event or delay its next submission.
+    bool cancelObserved=!activeCancel;
+    sdpcm::Status cancelBefore{},cancelAfter{};
+    std::exception_ptr cancelError;
+    std::thread cancelWorker;
+    struct JoinGuard { std::thread& worker;
+        ~JoinGuard(){if(worker.joinable())worker.join();}
+    } joinGuard{cancelWorker};
     struct StopGuard { IAudioClient* client;bool active=false;
         ~StopGuard(){if(active)(void)client->Stop();}
     } guard{o.c.Get()};
-    packet();hr(o.c->Start(),"no-credit Start");guard.active=true;
-    bool cancelObserved=!activeCancel;
+    packet();
     if(activeCancel){
-        first.complete();
-        requireControl(first.error==ERROR_SUCCESS&&first.bytes==sizeof(sdpcm::Record)+o.n*ALIGN,"active cancel prefix first completion");
-        auto before=c.status();
-        requireControl(before.state==sdpcm::StateRunning&&before.reason==sdpcm::ReasonNone&&
-                       before.accepted_records==1&&before.published_records==1&&before.pending_requests==2&&
-                       !before.in_flight_requests,"active cancel window not observed");
-        cancelTarget->cancel();
-        auto after=c.status();
-        cancelObserved=cancelTarget->finished&&cancelTarget->error==ERROR_OPERATION_ABORTED&&cancelTarget->bytes==0&&
-                       after.state==sdpcm::StateRunning&&after.reason==sdpcm::ReasonNone&&
-                       after.accepted_records==1&&after.published_records==1&&after.pending_requests==1&&
-                       !after.in_flight_requests;
-        save(dir/L"CancelBeforeStatus.bin",&before,sizeof(before));save(dir/L"CancelAfterStatus.bin",&after,sizeof(after));
-        std::ofstream evidence(dir/L"ActiveCancel.txt");
-        evidence<<"cancel_error="<<cancelTarget->error<<"\ncancel_bytes="<<cancelTarget->bytes
-                <<"\nactual_running_queued_cancel="<<cancelObserved<<"\n";
-        requireControl(bool(evidence),"active cancel evidence write");
-        requireControl(cancelObserved,"active queued cancellation not proven");
+        cancelWorker=std::thread([&]{
+            try {
+                first.complete();
+                requireControl(first.error==ERROR_SUCCESS&&first.bytes==sizeof(sdpcm::Record)+o.n*ALIGN,"active cancel prefix first completion");
+                cancelBefore=c.status();
+                requireControl(cancelBefore.state==sdpcm::StateRunning&&cancelBefore.reason==sdpcm::ReasonNone&&
+                               cancelBefore.accepted_records==1&&cancelBefore.published_records==1&&cancelBefore.pending_requests==2&&
+                               !cancelBefore.in_flight_requests,"active cancel window not observed");
+                cancelTarget->cancel();
+                cancelAfter=c.status();
+                cancelObserved=cancelTarget->finished&&cancelTarget->error==ERROR_OPERATION_ABORTED&&cancelTarget->bytes==0&&
+                               cancelAfter.state==sdpcm::StateRunning&&cancelAfter.reason==sdpcm::ReasonNone&&
+                               cancelAfter.accepted_records==1&&cancelAfter.published_records==1&&cancelAfter.pending_requests==1&&
+                               !cancelAfter.in_flight_requests;
+            } catch (...) {cancelError=std::current_exception();}
+        });
     }
+    hr(o.c->Start(),"no-credit Start");guard.active=true;
     bool faultObserved=false;
     for(unsigned i=0;i<8;++i) {
         auto st=c.status();
@@ -603,7 +610,23 @@ static void runNoCredit(IMMDevice* dev,const fs::path& dir,bool activeCancel=fal
     }
     {auto observed=c.status();if((observed.state==sdpcm::StateDraining||observed.state==sdpcm::StateFault)&&observed.reason==sdpcm::ReasonNoCredit)faultObserved=true;}
     hr(o.c->Stop(),"no-credit source Stop");guard.active=false;
+    if(cancelWorker.joinable())cancelWorker.join();
     c.control(sdpcm::Stop);auto st=c.status();
+    if(activeCancel){
+        // Preserve the actual status snapshots and exact cancellation evidence
+        // after the producer is stopped, not on its packet deadline.
+        save(dir/L"CancelBeforeStatus.bin",&cancelBefore,sizeof(cancelBefore));
+        save(dir/L"CancelAfterStatus.bin",&cancelAfter,sizeof(cancelAfter));
+        std::ofstream evidence(dir/L"ActiveCancel.txt");
+        evidence<<"cancel_error="<<cancelTarget->error<<"\\ncancel_bytes="<<cancelTarget->bytes
+                <<"\\nactual_running_queued_cancel="<<cancelObserved<<"\\n";
+        if(cancelError){
+            try {std::rethrow_exception(cancelError);}
+            catch(const std::exception& e){evidence<<"observer_failure="<<e.what()<<'\\n';}
+            catch(...){evidence<<"observer_failure=unknown\\n";}
+        }
+        requireControl(bool(evidence),"active cancel evidence write");
+    }
     save(dir/L"TerminalStatus.bin",&st,sizeof(st));
     first.complete();uint64_t t0=qpc();second.complete();uint64_t t1=qpc();
     std::vector<uint8_t> p2;
@@ -622,7 +645,7 @@ static void runNoCredit(IMMDevice* dev,const fs::path& dir,bool activeCancel=fal
         boundary<<'\n';
     }
     requireControl(bool(boundary),"no-credit boundary evidence");
-    bool pass=cancelObserved&&faultObserved&&st.state==sdpcm::StateFault&&st.reason==sdpcm::ReasonNoCredit&&
+    bool pass=cancelObserved&&!cancelError&&faultObserved&&st.state==sdpcm::StateFault&&st.reason==sdpcm::ReasonNoCredit&&
         st.accepted_records==3&&st.published_records==2&&st.accepted_frames==3ull*o.n&&
         st.published_frames==2ull*o.n&&st.first_missing_frame==2ull*o.n&&st.missing_frames==o.n&&
         st.terminal_qpc&&st.fault_acx_packet==2&&!st.pending_requests&&!st.in_flight_requests&&
