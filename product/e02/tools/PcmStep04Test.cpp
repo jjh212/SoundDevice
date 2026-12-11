@@ -71,7 +71,7 @@ static void configure(int argc,wchar_t** argv) {
     Require72=(FS==48000&&ContainerBits==16&&ValidBits==16&&Encoding==1);
     if(argc==11) {
         RequestedFrames=parseUInt(argv[10]);
-        if(!Require72 || (RequestedFrames!=72&&RequestedFrames!=68&&RequestedFrames!=64&&RequestedFrames!=60&&RequestedFrames!=56&&RequestedFrames!=52&&RequestedFrames!=49&&RequestedFrames!=48&&RequestedFrames!=144&&RequestedFrames!=384) || (Seconds!=10&&Seconds!=60) || (LoadThreads!=0 && RequestedFrames!=52))
+        if(!Require72 || (RequestedFrames!=72&&RequestedFrames!=68&&RequestedFrames!=64&&RequestedFrames!=60&&RequestedFrames!=56&&RequestedFrames!=52&&RequestedFrames!=49&&RequestedFrames!=48&&RequestedFrames!=144&&RequestedFrames!=384&&RequestedFrames!=768&&RequestedFrames!=1536&&RequestedFrames!=3072) || (Seconds!=10&&Seconds!=60) || (LoadThreads!=0 && RequestedFrames!=52))
             throw std::runtime_error("invalid descent configuration");
         RequestedHns=(REFERENCE_TIME)llround(10000000.0*RequestedFrames/FS);
     }

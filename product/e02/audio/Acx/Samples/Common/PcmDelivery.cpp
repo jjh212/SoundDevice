@@ -494,7 +494,7 @@ void ObserveSyntheticSlots(PcmSource* s, ULONG current, ULONG flags,
         !ring0 || !ring1) return;
     const ULONG frames=s->packetBytes/4;
     if (s->packetBytes!=frames*4 || (frames!=72 && frames!=68 && frames!=64 && frames!=60 &&
-        frames!=56 && frames!=52 && frames!=49 && frames!=48 && frames!=144 && frames!=384)) return;
+        frames!=56 && frames!=52 && frames!=49 && frames!=48 && frames!=144 && frames!=384 && frames!=768 && frames!=1536 && frames!=3072)) return;
     const UCHAR* const ring[2]={ring0,ring1};
     // Compare each expected generation to its native physical slot.
     // Diagnostic rows 40/41: packet=candidate, flags=matched frames,
