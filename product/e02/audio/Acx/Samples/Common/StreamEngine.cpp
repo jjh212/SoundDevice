@@ -587,16 +587,11 @@ CStreamEngine::s_EvtStreamPassCallback(
 #endif
             const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
                 This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
-            // Do not enqueue another timer if the existing floor has already
-            // elapsed during the guard's observation/trace path.
-            if (arm < This->m_R5FloorHns)
-            {
-                const ULONGLONG remaining = This->m_R5FloorHns - arm;
-                const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
-                ASSERT(pending == FALSE);
-                UNREFERENCED_PARAMETER(pending);
-                return;
-            }
+            const ULONGLONG remaining = This->m_R5FloorHns > arm ? This->m_R5FloorHns-arm : 1;
+            const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
+            ASSERT(pending == FALSE);
+            UNREFERENCED_PARAMETER(pending);
+            return;
         }
         This->m_R5FloorHns = 0;
     }
