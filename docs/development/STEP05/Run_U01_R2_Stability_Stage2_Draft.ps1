@@ -15,7 +15,7 @@ if($reviewSha -notmatch '^[0-9a-fA-F]{40}$' -or $reviewSha -eq $refinementDirect
  $ReviewedApprovalSHA256 -notmatch '^[0-9a-fA-F]{64}$' -or (Get-FileHash -LiteralPath $ApprovalFile -Algorithm SHA256).Hash -ine $ReviewedApprovalSHA256){throw 'REVIEW HOLD: pinned independent approval and runner required'}
 $approval=Get-Content -LiteralPath $ApprovalFile -Raw|ConvertFrom-Json
 if($approval.Review -cne $reviewSha -or $approval.RunnerSHA256 -ine $ReviewedRunnerSHA256 -or $approval.Stage -ne $Stage -or
- $approval.Candidate -cne '59e20316c12804b7e0e7493292f246f359afcd5c' -or $approval.ExecutionApproved -ne $true -or $approval.RollbackEquivalenceReviewed -ne $true -or
+ $approval.Candidate -cne 'bbb0b60bc1d60e93c238fde41edabfee7b4367fa' -or $approval.ExecutionApproved -ne $true -or $approval.RollbackEquivalenceReviewed -ne $true -or
  $approval.SignerThumbprint -notmatch '^[0-9A-Fa-f]{40}$' -or $approval.RollbackSys -notmatch '^[0-9A-Fa-f]{64}$' -or
  $approval.RollbackInf -notmatch '^[0-9A-Fa-f]{64}$' -or $approval.RollbackCat -notmatch '^[0-9A-Fa-f]{64}$' -or
  $approval.RollbackEvidenceSHA256 -notmatch '^[0-9A-Fa-f]{64}$' -or
@@ -36,7 +36,7 @@ if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDr
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
-$sourceSha='59e20316c12804b7e0e7493292f246f359afcd5c'
+$sourceSha='bbb0b60bc1d60e93c238fde41edabfee7b4367fa'
 $frozenDriver='1cc792f2c234e2e0985143571127f1b17b3d6677'
 $r5Source='7b933bdb447f37055ef82d9d49b01ed0c0976ecb'
 $priorSource='f766e19df9a11219de8543c4594bd9d0513e76e5'
@@ -456,7 +456,7 @@ product/e02/tools/PcmStep04Test.cpp,855cce69021fe14718e5a2682dda9122107f164e,390
  }
  Copy-Item -LiteralPath (Join-Path $originDir 'TesterSourceBlobs.csv') -Destination (Join-Path $work 'TesterSourceBlobs.csv')
  $map=@($expectedMap|ConvertFrom-Csv|ForEach-Object {
-  [pscustomobject]@{Path=$_.Path;Frozen=$_.Diagnostic;Candidate=$(if($_.Path -ceq 'product/e02/audio/Acx/Samples/Common/StreamEngine.cpp'){'e0e8e23783bca6adaf12ff53f3a2a6ffd77fa321'}else{$_.Diagnostic})}
+  [pscustomobject]@{Path=$_.Path;Frozen=$_.Diagnostic;Candidate=$(if($_.Path -ceq 'product/e02/audio/Acx/Samples/Common/StreamEngine.cpp'){'957921613c5a729b36974a32a1c85c6bf1175378'}else{$_.Diagnostic})}
  })
  $map|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'SourceBlobs.csv')
  $provenance=[ordered]@{OriginalRun=$origin.OriginalRun;OriginalManifestSHA256=$origin.ManifestSHA256;OriginalManifestFilesVerified=$origin.ManifestFilesVerified;OriginalPinnedHashes=$pinned;FrozenDriver=$frozenDriver;DriverSource=$sourceSha;TesterSource=$testerSource;DriverSourceMapFilesVerified=44;TesterSourceMapFilesVerified=3;IndependentReview=$reviewSha;RunnerSHA256=(Hash $PSCommandPath);ApprovalSHA256=$ReviewedApprovalSHA256;OriginalRollbackSys=$priorSys;OriginalRollbackInf=$oldInfHash;OriginalRollbackCat=$oldCatHash;ReviewedRollbackSys=$restoreSys;ReviewedRollbackInf=$restoreInf;ReviewedRollbackCat=$restoreCat;Signer=$thumb}
