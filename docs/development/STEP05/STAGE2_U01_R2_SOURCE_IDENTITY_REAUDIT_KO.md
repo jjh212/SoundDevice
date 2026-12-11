@@ -1,0 +1,9 @@
+# STEP05·06·07 — 1차·2차 실험 소스 동일성 전수 재감사
+[English](STAGE2_U01_R2_SOURCE_IDENTITY_REAUDIT.md)
+
+설계자 요구: 1차 실험과 동일한 소스 사용. 재실행 승인 보류. 기존 2차 승인 이후 실행 자료 미제출 상태에서 Git과 1차 원본 메타데이터를 대조했다.
+
+- 1차 장기 실행기 5c88d9926d3e34f20dfd7761648fd9168cee5504 blob601a423c2aa9c4e97604a31200c0b7a944729a1d, SHA256 34803623A4C8BE24800FB674B0EAEFC8FA139B2272CBE3019DD1F01446F5DF16; 2차 승인 실행기 17591b0ae626293ce76407cc4d3f7ba65cca7f82 blobc1d21c1611d9bb807b70174251f309c199346889, SHA256 71ECE054F76CE01EBCF24E90209063A3E86D39C68AD7B9AA16B70219EEE8DF93. 전체 807줄(마지막 빈 줄 포함) 중 788줄 일치, 19줄씩 교체. 단계·승인·기록·marker 및 비활성 회귀분기 변경; 시험 본문 및 측정/판정 로직 변경0. 실행기 바이트 동일성은 불일치.
+- Git tree 비절단: driver1cc792f2c234e2e0985143571127f1b17b3d6677→1차 실행기→1차 결과67f3d5046c7d6d5426ad2bfca07e6963aa62b61a→연구 HEAD4928a8f135ff8ed27a0f4427d29ddd605bf57448 product/e02 44/44 동일. 개발 브랜치 cb6b951e→17591b0a→56443527 product/e02 44/44 동일(2차 준비 중 제품 수정0). 그러나 개발 HEAD와 1차 동결 driver tree는 38/44 동일, 6개 상이: PcmDelivery.cpp/.h, RenderCircuit.cpp, StreamEngine.cpp/.h, PcmStep04Test.cpp. 기존 브랜치 차이이며 2차 준비에서 새로 수정한 증거 아님. 이 차이를 숨기거나 서로 다른 비교 기준의 44/44를 동일 실험 소스 증명으로 사용하지 않는다.
+- 실제 1차 Metadata ZIP 180s/BuildIdentity.json 및 RunStatus.json 직접 재확인: driver1cc792f2, tester f9db0a61f6a49137d9bf96bfddc85d07f9eae78e, BinaryReused=true, build/sign=false. 승인 2차 실행기 L21/24, 324–429, 447–448은 동일 source SHA 및 동일 60s 원본 보존본/manifest/source maps(44/3)/실제 binary SHA를 검사하고 복사 사용한다. 개발 HEAD를 빌드하지 않는다. 1차 실제 기록과 2차 요구 hash 4/4 동일: SYS 7C116A23161C5EF70F959B02FE731B4693B018EE916B3ECC40FCF968B3FA167E, INF 9BC51519BAAA2A8065E6435786DBD103BAFCDB1990BB5EC34479B59EC6385304, CAT C637FA8B603690DD1F6F1D2EB7A6C53721EF519E7A3E521E85401D2ACB17CC6D, EXE FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041.
+- 결론: 승인된 2차 실행기가 요구하는 드라이버·시험기 바이너리 신원은 1차와 동일. 실제 2차 PC 실행기/설치/실행 바이너리 및 결과 원자료 미확인으로 실제 사용 소스 동일성 확정 불가. 기존 현장 기록으로 확인할 사항이며 신규 시험·재빌드·소스 변경 요구 없음. 재실행 추가 승인 없음. 기존 제품·시험기·실행기·원자료 보존.
