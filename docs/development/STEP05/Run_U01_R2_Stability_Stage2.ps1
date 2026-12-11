@@ -295,6 +295,8 @@ try{
  $rollbackCopy=Join-Path $work 'Rollback'
  $package=Join-Path $work 'Diagnostic'
  CopyExactPackage (Join-Path $priorRun 'Rollback') (Join-Path $work 'OriginalRollbackEvidence') @($priorSys,$oldInfHash,$oldCatHash)
+ $rollbackPreparationError=$null
+ try{
  # Existing signed SYS and evidence; only DriverVer version bytes may change.
  $lab=Join-Path $root 'U01_R2_Stability_LabRecovery_20261212-014321_b7d211d4\Rollback'
  $labEvidence=Join-Path $lab 'RollbackEquivalenceEvidence.json'
@@ -319,7 +321,7 @@ try{
  elseif($raw -contains 0){throw 'Unknown INF byte encoding'}
  $infText=$encoding.GetString($raw)
  if([Convert]::ToBase64String($encoding.GetBytes($infText)) -cne [Convert]::ToBase64String($raw)){throw 'INF encoding roundtrip not exact'}
- $verPattern='(?im)^[ \t]*DriverVer[ \t]*=[ \t]*(?<date>\d{2}/\d{2}/\d{4}),(?<version>\d+\.\d+\.\d+\.\d+)[ \t]*(?=\r?$)'
+ $verPattern='(?im)^[ \t]*DriverVer[ \t]*=[ \t]*(?<date>\d{1,2}/\d{1,2}/\d{4})[ \t]*,[ \t]*(?<version>\d+\.\d+\.\d+\.\d+)[ \t]*(?=\r?$)'
  $vm=[regex]::Matches($infText,$verPattern)
  if($vm.Count -ne 1){throw 'Expected exactly one original DriverVer'}
  $storeRoot=Join-Path $env:windir 'System32\DriverStore\FileRepository'
@@ -350,8 +352,6 @@ try{
  $restoreInf=Hash $rollbackInfFile;$restoreCat=Hash $rollbackCatFile
  if($restoreInf -ieq $oldInfHash){throw 'Rollback INF not distinct'}
  $rollbackProof=[ordered]@{Authority=$authority;Candidate=$sourceSha;OriginalSys=$priorSys;OriginalInf=$oldInfHash;OriginalCat=$oldCatHash;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;OriginalDriverVer=$vm[0].Value;NewDriverVer=$newMatch[0].Value;DriverVerOnlyByteExact=$true;PreviousEvidenceSHA256=(Hash $labEvidence);OriginalStrippedSysSHA256=$oldEvidence.OriginalStrippedSysSHA256;RollbackStrippedSysSHA256=$oldEvidence.RollbackStrippedSysSHA256;SignedSysReusedExact=$true;SignerThumbprint=$thumb;RecoveryRuntimeVerified=$false}
- $r5Package=Join-Path $priorRun 'Diagnostic'
- if((Hash (Join-Path $r5Package 'AudioCodec.sys')) -ne $baselineDiagnosticSys -or (Hash (Join-Path $r5Package 'AudioCodec.inf')) -ne $r5InfHash -or (Hash (Join-Path $r5Package 'AudioCodec.cat')) -ne $r5CatHash){throw 'Frozen HQ02-B package identity changed'}
  PackageVerify $rollbackCopy 'Rollback'
  foreach($ext in @('sys','cat')){
   $sig=Get-AuthenticodeSignature -LiteralPath (Join-Path $rollbackCopy ('AudioCodec.'+$ext))
@@ -360,6 +360,13 @@ try{
  $rollbackProof.PackageSignatureAndCatalogVerified=$true
  $rollbackProof|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $work 'RollbackEquivalenceEvidence.json') -Encoding UTF8
  $recoveryEvidenceHash=Hash (Join-Path $work 'RollbackEquivalenceEvidence.json')
+ }catch{
+  $rollbackPreparationError=$_.Exception.Message
+  $rollbackPreparationError|Set-Content -LiteralPath (Join-Path $work 'RollbackPreparationFailure.txt') -Encoding UTF8
+  Write-Warning 'Rollback preparation HOLD; continue candidate build, no installation'
+ }
+ $r5Package=Join-Path $priorRun 'Diagnostic'
+ if((Hash (Join-Path $r5Package 'AudioCodec.sys')) -ne $baselineDiagnosticSys -or (Hash (Join-Path $r5Package 'AudioCodec.inf')) -ne $r5InfHash -or (Hash (Join-Path $r5Package 'AudioCodec.cat')) -ne $r5CatHash){throw 'Frozen HQ02-B package identity changed'}
  $phase='LONG_REUSE_PROVENANCE'
  function OpenVerifiedRun([string]$name,[long]$zipBytes,[string]$zipSHA,[int]$count,[string]$label){
   $dir=Join-Path $root $name;$archive=$dir+'.zip';$zipVerified=$false
@@ -564,7 +571,7 @@ product/e02/tools/PcmStep04Test.cpp,855cce69021fe14718e5a2682dda9122107f164e,390
  $release=Join-Path $driverDir 'x64\Release'
  $stampedInf=Hash (Join-Path $pack 'AudioCodec.inf')
  if((Hash (Join-Path $release 'AudioCodec.sys')) -ne $unsignedSys -or (Hash (Join-Path $release 'AudioCodec.inf')) -ne $stampedInf){throw 'Link/stamp output and packaged output differ'}
- $oldLines=@(Get-Content -LiteralPath (Join-Path $rollbackCopy 'AudioCodec.inf'))
+ $oldLines=@(Get-Content -LiteralPath (Join-Path $work 'OriginalRollbackEvidence\AudioCodec.inf'))
  $newLines=@(Get-Content -LiteralPath (Join-Path $pack 'AudioCodec.inf'))
  $oldVer=@($oldLines|Where-Object {$_ -match '^\s*DriverVer\s*='})
  $newVer=@($newLines|Where-Object {$_ -match '^\s*DriverVer\s*='})
@@ -619,6 +626,7 @@ product/e02/tools/PcmStep04Test.cpp,855cce69021fe14718e5a2682dda9122107f164e,390
 
  AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'DiagnosticSigned'
  @{Stage=$Stage;DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$false;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$true;DriverBinaryReused=$driverReused;DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;SourceMapSHA256=(Hash (Join-Path $work 'SourceBlobs.csv'));BuildRoot=$buildRoot;BuildLogSHA256=$buildLogHash;BuildBinLogSHA256=$buildBinLogHash;Signer=$thumb;SignerNotAfter=$cert.NotAfter;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;OriginalArtifactProvenance=$provenance;ImplementationAuthority=$authority;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);SyntheticTrace=$true}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
+ if($rollbackPreparationError){throw "HOLD: candidate built; safe rollback preparation failed: $rollbackPreparationError"}
  $phase='BEFORE_ENDPOINT'
  $beforeEndpoint=Probe 'BeforeEndpoint'
  if($beforeEndpoint.EndpointId -ine $inspection.EndpointId){throw 'Original endpoint changed'}
@@ -971,7 +979,7 @@ product/e02/tools/PcmStep04Test.cpp,855cce69021fe14718e5a2682dda9122107f164e,390
    $already=$false
    try{AssertIdentity $restoreSys $restoreInf 'AlreadyReviewedRollback';$already=$true}catch{}
    if(-not $already){
-    Checked $devcon @('update',(Join-Path $stagedDir 'AudioCodec.inf'),$hardware) (Join-Path $work 'Restore.log')
+    Checked $devcon @('update',(Join-Path $rollbackCopy 'AudioCodec.inf'),$hardware) (Join-Path $work 'Restore.log')
     WaitIdentity $restoreSys $restoreInf 'Restored'
    }
    AssertIdentity $restoreSys $restoreInf 'FinalPreparedRollback'
