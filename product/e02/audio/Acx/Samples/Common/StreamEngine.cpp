@@ -797,11 +797,15 @@ CStreamEngine::ScheduleNextPass()
     }
 
     // Keep the already selected deadline in QPC time for the tested
-    // 48k/16-bit non-Ultra render modes. WDF takes a relative interval:
-    // time spent since currentTime must not be added again at the arm.
+    // 48k/16-bit non-Ultra render modes and B25 (192k/16-bit LowLatency).
+    // WDF takes a relative interval: do not add elapsed scheduling work again.
+    // Block alignment separates B25 from 96k/32-bit at the same byte rate.
     // First RUN, capture, other native modes and the R5.2 lead path are unchanged.
-    if (m_DeferRenderCatchup && !lowFrameCandidate && bytesPerSecond == 192000 &&
-        (m_PacketSize == 288 || m_PacketSize == 1920 || m_PacketSize == 19200) &&
+    if (m_DeferRenderCatchup && !lowFrameCandidate &&
+        ((bytesPerSecond == 192000 &&
+          (m_PacketSize == 288 || m_PacketSize == 1920 || m_PacketSize == 19200)) ||
+         (bytesPerSecond == 768000 && m_PacketSize == 1152 &&
+          AcxDataFormatGetBlockAlign(m_StreamFormat) == 4)) &&
         m_LastRenderNotifyHns && m_LastRenderNotifyHns >= m_StartTime &&
         m_LastRenderNotifyHns <= currentTime && delay < 0)
     {
