@@ -1,11 +1,14 @@
-# Integrated 60/180/180 review candidate; reuse HQ04 build/sign/identity/recovery/manifest.
+# Stage1 restricted evidence collection only; independent approval 01abe09e26e143e8384b15e15101d9dc4c67d75a. Reuse HQ04.
 [CmdletBinding()]
 param([ValidateSet(1,2,3)][int]$Stage=1,
  [string]$FrozenRun,[string]$PreviousRun,
  [string]$ReviewedFrozenBuildIdentitySHA256,[string]$ReviewedPreviousStatusSHA256,
- [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate)
+ [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate,[switch]$ConfirmUnloadedBaseline)
 $ErrorActionPreference='Stop'
-throw 'REVIEW HOLD: mandatory EOS/in-flight cancel/power/release evidence and pretest criteria incomplete; no build/install/run.'
+if($Stage -ne 1){throw 'REVIEW HOLD: Stage2/3 not authorized'}
+if(-not $ConfirmUnloadedBaseline){throw 'Stage1 only: stop external playback, games and browsing activity; confirm baseline'}
+$reviewSha='01abe09e26e143e8384b15e15101d9dc4c67d75a'
+$collectionState='NOT_STARTED_HOLD'
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
@@ -227,8 +230,21 @@ function CopyExactPackage([string]$src,[string]$dst,[string[]]$expected){
   ++$i
  }
 }
+# Read-only environment evidence, not a proof of silence/independent approval.
+function Save-BaselineContext([string]$label){
+ $names=@('foobar2000','oxmuseEngine','msedge','chrome','firefox','brave','opera','vivaldi','msedgewebview2','vlc','Spotify','audiodg')
+ $observed=@(Get-Process -ErrorAction Stop|Where-Object {$_.ProcessName -in $names}|Select-Object ProcessName,Id,CPU,WorkingSet64,PrivateMemorySize64)
+ @{UTC=[DateTime]::UtcNow.ToString('o');Stage=1;OperatorConfirmedNoExternalPlaybackOrBrowsing=[bool]$ConfirmUnloadedBaseline;RelevantProcessSnapshot=$observed;Evidence='Read-only process snapshot and operator condition; actual machine/test CPU in Resources.csv; independent review required'}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work ($label+'_Baseline.json')) -Encoding UTF8
+}
 try{
  Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $work 'Run_Integrated_60_180_180.ps1')
+ $tokens=$null;$parseErrors=$null
+ $null=[System.Management.Automation.Language.Parser]::ParseFile($PSCommandPath,[ref]$tokens,[ref]$parseErrors)
+ @{UTC=[DateTime]::UtcNow.ToString('o');PSVersion=$PSVersionTable.PSVersion.ToString();ParserErrorCount=@($parseErrors).Count;RunnerSHA256=(Hash $PSCommandPath);IndependentReview=$reviewSha}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'ParserPreflight.json') -Encoding UTF8
+ if(@($parseErrors).Count -ne 0){throw 'PowerShell parser errors; no build/install/run'}
+ $collectionState='IN_PROGRESS'
+ $loadState='BASELINE_OBSERVED_REVIEW_PENDING'
+ Save-BaselineContext 'Preflight'
  $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($work))
  $drive.AvailableFreeSpace|Set-Content -LiteralPath (Join-Path $work 'AvailableFreeBytes.txt') -Encoding ASCII
  if($drive.AvailableFreeSpace -lt 12GB){throw 'At least 12 GiB free required for raw trace evidence (conservative proposal, not measured bound)'}
@@ -298,7 +314,7 @@ exit /b %errorlevel%
  $os=Get-CimInstance Win32_OperatingSystem
  $cpu=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
  $plan=(& powercfg.exe /getactivescheme|Out-String).Trim()
- @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=1;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=240;PlannedNormal=45;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load='Normal baseline, actual environment review pending';FieldApproval=$false}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
+ @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=1;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=240;PlannedNormal=45;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load='Stage1 unloaded evidence collection; independent review pending';FieldApproval=$true;FieldScope='STAGE1_EVIDENCE_ONLY';IndependentReview=$reviewSha}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
  $git=(Get-Command git.exe -ErrorAction Stop).Source
  $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
  $vs=& $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath|Select-Object -First 1
@@ -579,7 +595,7 @@ exit /b %errorlevel%
     }
    if($seconds -ge 60){
     $perf='HOLD'
-    # R2 proposals only; not final accepted performance thresholds.
+    # R2 comparison/investigation criteria authorized for collection, not product adoption.
     $limits=(@{52=@(3.1,3.5,4.1,3.2,4.0,5.1,20,6);72=@(3.1,3.5,4.1,3.2,4.0,5.1,20,6);480=@(20.1,20.5,21.1,20.2,21,22.1,5,2);4800=@(200.1,200.5,201.1,200.2,201,202.1,5,2)})[$frames]
      if($timingEvidence){
       if($true){
@@ -663,6 +679,7 @@ exit /b %errorlevel%
 
  }
  AssertIdentity $newSys $newInfHash 'BeforeA'
+ Save-BaselineContext 'BeforeA'
  foreach($frames in $framePlan){Invoke-NormalTrial ('A_'+$frames) 48000 16 16 1 $durationPlan[0] $frames}
  AssertIdentity $newSys $newInfHash 'AfterA'
 
@@ -707,17 +724,24 @@ exit /b %errorlevel%
     $caseResults[$phase]=[pscustomobject]@{ID=$phase;Result=$outcome;Reason='Existing direct control gate; independent review pending';CleanupConfirmed=$true;PreArmReject=$false}
   }finally{$supplement.Add([pscustomobject]@{ID=$phase;ElapsedSeconds=$sw.Elapsed.TotalSeconds;TotalSeconds=$suppClock.Elapsed.TotalSeconds;Result=$outcome});[pscustomobject]@{ID=$phase;StartUtc=$controlStartUtc;EndUtc=[DateTime]::UtcNow.ToString('o')}|Export-Csv -Append -NoTypeInformation -LiteralPath (Join-Path $work 'ControlIntervals.csv')}
  }
- $suppClock.Stop()
  AssertIdentity $newSys $newInfHash 'AfterSupplement'
- $phase='MANDATORY_REMAINDER_HOLD'
- # Raw evidence is immutable; only the independent reviewer can authorize adoption and closure.
- throw 'HOLD: actual EOS C02-C04, in-flight cancellation race, C08 power/release, C09 closure, independent raw evidence and approved thresholds remain open'
+ Save-BaselineContext 'AfterSupplement'
+ $suppClock.Stop()
+ if($suppClock.Elapsed.TotalSeconds -gt 240){throw 'HOLD: supplemental deadline exceeded including final evidence checks'}
+ if($attempted -ne 45 -or $controlCount -ne 3){throw 'HOLD: approved collection incomplete'}
+ $phase='COLLECTION_COMPLETE_STAGE_HOLD'
+ $stopReason='OUTSIDE_APPROVED_COLLECTION: actual EOS/in-flight race/power/release/prior defect closure and historical raw review remain HOLD'
+ $collectionState='COLLECTED_REVIEW_PENDING'
+ $code=0 # Collection finished, not STEP PASS, not adoption.
+
 }catch{
   $stopReason=$_.Exception.Message
+ $collectionState='INCOMPLETE_HOLD'
  $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'Failure.txt') -Encoding UTF8
  Write-Warning "$phase : $($_.Exception.Message)"
  $code=2
 }finally{
+ if($suppClock){$suppClock.Stop()}
  if($updateAttempted){
   try{
    if(-not $rollbackReady -or (OneAdapter) -ine $instance){throw 'Recovery adapter ownership unconfirmed'}
@@ -735,7 +759,7 @@ exit /b %errorlevel%
    $recovery='ORIGINAL_DRIVER_FILE_AND_LIVE_ENDPOINT_CONFIRMED'
   }catch{
    if($recovery -ne 'DRIVER_FILE_RESTORED_ENDPOINT_HOLD'){$recovery='HOLD'}
-   $code=2
+   $code=2;$collectionState='RECOVERY_HOLD'
    $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'RecoveryFailure.txt') -Encoding UTF8
    Write-Warning "RECOVERY_HOLD: $($_.Exception.Message); no forced reboot/removal or registry change"
   }
@@ -758,7 +782,7 @@ exit /b %errorlevel%
  $manifest=Join-Path $work 'FileHashes.csv'
  $zip=$work+'.zip'
  function Write-FinalEvidence([string]$archiveState){
-  @{Stage=$Stage;Phase=$phase;StageState=$stageState;LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=45;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;IndependentReview=$reviewSha;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=45;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$true;FieldScope='STAGE1_EVIDENCE_ONLY';Stage2And3Authorized=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
   Get-ChildItem -LiteralPath $work -Recurse -File|Where-Object {$_.FullName -ne $manifest}|Sort-Object FullName|ForEach-Object {
    [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
   }|Export-Csv -NoTypeInformation -LiteralPath $manifest
@@ -771,14 +795,14 @@ exit /b %errorlevel%
   Write-Host "EVIDENCE_ZIP=$zip"
   Write-Host "EVIDENCE_ZIP_SHA256=$zipHash"
  }catch{
-  $code=2;$stageState='HOLD';$archiveError=$_.Exception.Message
+  $code=2;$stageState='HOLD';$collectionState='ARCHIVE_HOLD';$archiveError=$_.Exception.Message
   # Raw record must agree with final exit, and manifest must cover revised status.
   # A partial/failed archive must never be advertised as valid.
   $archiveError|Set-Content -LiteralPath (Join-Path $work 'ArchiveFailure.txt') -Encoding UTF8
   Write-FinalEvidence 'ZIP_FAILED_RAW_ONLY'
   Write-Warning "ZIP_FAILED_RAW_RETAINED=$work : $archiveError"
  }
- Write-Host "STEP07_INTEGRATED_EXIT=$code STAGE=$Stage NORMAL=$completed/45 CONTROLS=$controlCount STATE=$stageState RECOVERY=$recovery"
+ Write-Host "STEP07_INTEGRATED_EXIT=$code STAGE=$Stage NORMAL=$completed/45 CONTROLS=$controlCount STATE=$stageState COLLECTION=$collectionState RECOVERY=$recovery"
  Write-Host "RESULT_FOLDER=$work"
 }
 exit $code
