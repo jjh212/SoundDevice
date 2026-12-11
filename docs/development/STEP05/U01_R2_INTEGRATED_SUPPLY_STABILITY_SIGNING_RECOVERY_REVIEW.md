@@ -1,0 +1,17 @@
+# STEP05–07 — Independent signing/recovery preparation approval and limited inspection directive
+[한국어](U01_R2_INTEGRATED_SUPPLY_STABILITY_SIGNING_RECOVERY_REVIEW_KO.md)
+
+**Preparation method accepted. Authorize limited missing-evidence inspection and legitimate signing/recovery preparation; actual product build/install/field HOLD.** [Submission](https://github.com/jjh212/SoundDevice/blob/4923f62e2708d1dba97780b8431277732314f042/docs/development/STEP05/U01_R2_INTEGRATED_SUPPLY_STABILITY_SIGNING_RECOVERY_PREPARATION.md). Freeze candidate f4aeed9a055d5c8e96be52bdca382d199235f5ce, tester and long runner.
+
+## Independent review
+- 392cce71→submission adds one Inspect and two reports only. No product/old runner changes.
+- Reviewed all98 lines of Inspect_U01_R2_Stability_SigningRecovery.ps1. Blob17431ec845c1ae3e81097ffc7f682c76e9bbb590, raw6289B, independently computed SHA256 A2E63B784566EBE596695152F4BEEEF6C9F5BB8BB9D4AA64A0A43E6ABD70B19B. Fixed EXE/rollback/manifest/ZIP values L6–13 match approved long runner. L55–85 reads original directory or five selected verified ZIP entries, checks four manifest rows; L87–88 inspects four original and three HQ02B rollback files; L94–98 explicit JSON. L90–93 removes only created temporary directory. No build/sign/install/playback/trust/boot changes.
+- Windows parser/field results unverified. Certificate listing is limited metadata, not proof of EKU, chain or usable key. SignTool /pa and catalog membership differ from kernel acceptance and actual recovery. Error=null/exit0 not sufficient; evaluate each Exists/HashMatch/signature/SignTool/catalog result. Existing long runner retains full manifest rehash.
+
+## Consolidated next action
+1. Authorize one limited Inspect after checking pinned revision/hash and Windows parser. No repeated full Inspect. Return JSON BEGIN/END only, redact personal paths as needed, report actual failures.
+2. Prefer existing approved/trusted valid lab signer. Sufficient validity for all stages and recovery; proposed24h/7d are scheduling suggestions, not new gates. Otherwise use legitimate lab code-signing issuance/renewal with specific authorized public-cert trust procedure. **No host trust or permission changes without explicit owner/admin authorization.** No boot-policy changes, security bypass or private-key export. Designer involvement only for essential authorization.
+3. Once valid authorized signer and original file identities confirmed, approve separate recovery-copy preparation method: preserve original SYS/INF/CAT, byte-identical INF, matching signature-removed comparison-copy hashes and code equivalence, signature/new catalog/member verification. Mismatch HOLD, no automatic relaxation. No signing before signer authorization and suitability established. Record actual original/new hashes and evidence in RollbackEquivalenceEvidence.json; distinguish original and newly signed recovery identities. No product candidate build/install, no signing beyond recovery preparation.
+4. Submit actual inspection, signer/recovery preparation results and fixed evidence SHA together without another plan-only report. Request only essential permission actions if needed; report specific blocker if no valid route. Actual recovery remains unverified until field validation. Verifier fixes Stage1 execution approval JSON only after actual evidence review; this is not that approval. Preserve existing60min/12GiB/isolation/recovery gates.
+
+No additional product/tester change, rebuild or test. G04 unresolved, overall HOLD/STEP08 pending. Verifier documents only.
