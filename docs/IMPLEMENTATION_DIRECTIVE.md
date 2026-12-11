@@ -40,20 +40,29 @@ Principal users are advanced users seeking the lowest latency or highest sound q
 |---|---|---|---|---|
 | 1. Application Shared | Sound Device explicitly selected | Unsupported/OFF; actual shared | Application | Direct driver acquisition of PCM supplied by Windows Audio Engine/Mixer |
 | 2. Application Exclusive | Sound Device explicitly selected | ON and actual exclusive open | Application | Direct PCM acquisition bypassing Windows Mixer |
-| 3. Windows Shared | In-app selection unavailable or unused | Actual shared | Windows default or Windows per-app output assignment | Direct driver acquisition of PCM supplied by Windows Audio Engine/Mixer |
+| 3. Windows Shared | In-app selection unavailable or unused | Actual shared | Windows default output assignment (required) | Direct driver acquisition of PCM supplied by Windows Audio Engine/Mixer |
 
-Classification depends on actual selection owner and actual stream mode, not a fixed app capability list. Exclusive-capable apps may operate shared with exclusive OFF. Windows Volume Mixer per-app routing is distinct from in-app explicit routing and belongs to Windows Shared. Record actual endpoint/stream state separately if configuration differs from effective routing. ASIO support alone is not evidence of WASAPI exclusive opening. Shared acquisition uses mixer output format; exclusive uses actually negotiated native PCM. No internal Sound Device SRC/bit-depth conversion.
+Classification depends on actual selection owner and actual stream mode, not a fixed app capability list. Exclusive-capable apps may operate shared with exclusive OFF. Record Windows Volume Mixer per-app routing separately from in-app explicit selection as actual routing evidence. If OS per-app routing alone supplies Sound Device while Windows default is another endpoint, it is technically a shared path, but does not satisfy the designer-defined Windows Shared default-output requirement. Record actual endpoint/stream state separately if configuration differs from effective routing. ASIO support alone is not evidence of WASAPI exclusive opening. Shared acquisition uses mixer output format; exclusive uses actually negotiated native PCM. No internal Sound Device SRC/bit-depth conversion.
 
 Three user-facing routes, two actual acquisition paths (shared/exclusive). Explicit endpoint selection and actual exclusive open are distinct; do not claim mixer bypass or exclusive ownership from explicit selection alone. Explicit app routing takes precedence over default selection for that app, not exclusive ownership over other shared streams.
 
-### 4.2 States and priority
+### 4.2 Endpoint assignment, states and priority — designer decision (2026-12-11)
+
+| Priority | PCM acquisition mode | In-app `DSDPCM(Sound-Device)` selection | Windows default `DSDPCM(Sound-Device)` assignment | Exclusive |
+|---|---|---|---|---|
+| 1 | Application Exclusive | Required | Not required | Actual ON |
+| 2 | Application Shared | Required | Not required | OFF/unsupported |
+| 3 | Windows Shared | Not required | Required | OFF |
+
+Priorities 1/2 may retain another DAC as Windows default. Priority 3 requires Sound Device as Windows default and the app actually using that default. Priority 1 is first successful actual exclusive ownership (not merely a saved setting); to change apps, release existing ownership, then select/open Sound Device exclusively in the other app. No forced preemption/automatic release of an existing exclusive owner. Priorities 2/3 describe user routing preference, not exclusive ownership among shared streams or per-app selection/exclusion/muting after mixing. If both shared routes simultaneously supply one endpoint, acquire the entire mixer output.
+
 | ID | State |
 |---|---|
 | S01 | Is Sound Device the Windows default output endpoint? |
 | S02 | Is the app configured to use Sound Device as output (explicit selection or effective target inherited from default; record selection method separately)? |
 | S03 | Is the app configured to use Sound Device in exclusive mode? |
 
-Logically S03=ON requires S02=ON; S01 is independent. Distinguish configuration from actual stream opening, ownership and supply; mark unexposed external app settings unknown. Configuration ON alone does not establish actual exclusive-open success. Do not equate RAW processing mode with exclusive mode. Establish actual mode identification from supported APIs/evidence; disclose unavailable information.
+Logically S03=ON requires S02=ON; S01 is not required for priorities 1/2 and must be ON for priority 3. Distinguish configuration from actual stream opening, ownership and supply; mark unexposed external app settings unknown. Configuration ON alone does not establish actual exclusive-open success. Do not equate RAW processing mode with exclusive mode. Establish actual mode identification from supported APIs/evidence; disclose unavailable information.
 
 Actual exclusive ownership > shared supply > idle. Under permitted Windows exclusive preemption policy, exclusive streams take precedence over shared streams; prohibit mixing other exclusive/shared sources into an active exclusive stream. A second exclusive open must be rejected. Check shared-route resumption capability after release. Do not assume stored endpoint selections across apps can be blocked; target actual opens/ownership. Endpoint hiding/disabling, forced exclusive conversion and OS policy bypass are not required. Multiple shared sources on one endpoint yield Windows Mixer output; do not claim pre-mixer per-app bit-perfect PCM. Preserve single-consumer/single-active-render-stream/epoch contract and normal termination/reconnection rules. Verify shared-to-exclusive transition and shared resumption after release under approved contract, including new epochs.
 
