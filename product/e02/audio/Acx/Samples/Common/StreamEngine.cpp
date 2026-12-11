@@ -669,9 +669,12 @@ CStreamEngine::ScheduleNextPass()
 
     currentTime = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
 
-    // R5.2: apply the existing time policy to the exact negotiated Ultra
-    // mapping. Classification is cached at render packet allocation.
-    const bool lowFrameCandidate = m_DeferRenderCatchup && m_R52LowFrameCandidate;
+    // Preserve the original R5.2 48k/16-bit path before the Ultra extension.
+    // The original byte-rate/packet test is independent of allocation caches.
+    const bool legacyLowFrameCandidate = m_DeferRenderCatchup &&
+        bytesPerSecond == 192000 && (m_PacketSize == 208 || m_PacketSize == 196 || m_PacketSize == 192);
+    const bool lowFrameCandidate = legacyLowFrameCandidate ||
+        (m_DeferRenderCatchup && m_R52LowFrameCandidate);
     const ULONGLONG lowFrameFloor = 7500;
     delay = -(LONGLONG)(nextPacketTime - currentTime);
 
@@ -778,7 +781,8 @@ CStreamEngine::ScheduleNextPass()
     // relative time at arm, and protect actual processing with the callback floor.
     m_R5FloorHns = 0;
     m_R5WakeDueHns = 0;
-    if (lowFrameCandidate && m_R52WakeLeadAllowed && m_LastRenderNotifyHns &&
+    if (lowFrameCandidate && (legacyLowFrameCandidate ? m_PacketSize != 192 : m_R52WakeLeadAllowed) &&
+        m_LastRenderNotifyHns &&
         m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
     {
         const ULONGLONG target = currentTime + (ULONGLONG)(-delay);
@@ -948,8 +952,8 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
             }
             allocation = min(allocation, MmGetMdlByteCount(mdl));
         }
-        // Classify from the validated negotiated native format and actual packet
-        // length, once at allocation. No format query or extra arithmetic in RT.
+        // Cache only the added Ultra paths from the validated native format.
+        // The original R5.2 path is selected directly in ScheduleNextPass.
         m_R52LowFrameCandidate = false;
         m_R52WakeLeadAllowed = false;
         const auto& f = m_PcmSource.format;
@@ -971,11 +975,8 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
             const ULONGLONG period = (ULONGLONG)m_PacketSize * HNS_PER_SEC / f.avgBytesPerSec;
             const bool legacy48k16 = f.sampleRate == 48000 && f.encoding == 1 &&
                 f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
-            const bool legacy48 = legacy48k16 && frames == 48;
-            const bool legacy49 = legacy48k16 && frames == 49;
-            m_R52LowFrameCandidate = period >= 10000 &&
-                (frames == mapped || legacy48 || legacy49);
-            m_R52WakeLeadAllowed = m_R52LowFrameCandidate && !legacy48;
+            m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mapped;
+            m_R52WakeLeadAllowed = m_R52LowFrameCandidate;
         }
         PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
                            allocation, m_FirstPacketOffset);
