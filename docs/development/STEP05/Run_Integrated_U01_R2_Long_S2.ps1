@@ -620,19 +620,19 @@ product/e02/tools/PcmStep04Test.cpp,855cce69021fe14718e5a2682dda9122107f164e,390
       $observed=@($d.T01.p50_ms,$d.T01.p99_ms,$d.T01.max_ms,$d.T12.p50_ms,$d.T12.p99_ms,$d.T12.max_ms,$d.T02.p50_ms,$d.T02.p99_ms,$d.T02.max_ms,$clock.jitter_p99_ms,$clock.jitter_max_ms,$clock.rate_error_ppm,$clock.phase_pp_ms)
       $goalLimits=@(2.04,2.66,3.48,.036,.451,.758,2.09,2.78,3.51,.486,.953,9.25,4.02)
       $r2Limits=@(3.1,3.5,4.1,.10,.50,1.0,3.2,4.0,5.1,.6,1.0,20,6)
-      $goalExceeded=@();$r2Exceeded=@();$valid=$true
+      $goalExceeded=@();$r2Exceeded=@();$ultraMetricsValid=$true
       for($k=0;$k -lt $metricNames.Count;$k++){
        $v=0.0
-       if(-not [double]::TryParse([string]$observed[$k],[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$v) -or [double]::IsNaN($v) -or [double]::IsInfinity($v)){$valid=$false;continue}
+       if(-not [double]::TryParse([string]$observed[$k],[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$v) -or [double]::IsNaN($v) -or [double]::IsInfinity($v)){$ultraMetricsValid=$false;continue}
        if($k -eq 11){$v=[math]::Abs($v)}
-       if($v -lt 0){$valid=$false;continue}
+       if($v -lt 0){$ultraMetricsValid=$false;continue}
        if($v -gt $goalLimits[$k]){$goalExceeded+=$metricNames[$k]}
        if($v -gt $r2Limits[$k]){$r2Exceeded+=$metricNames[$k]}
       }
       if(-not $integrity){$goalExceeded+='INTEGRITY';$r2Exceeded+='INTEGRITY'}
       if(-not $continuity){$goalExceeded+='CONTINUITY';$r2Exceeded+='CONTINUITY'}
       $ultraGoalExceeded=$goalExceeded -join '|';$ultraR2Exceeded=$r2Exceeded -join '|'
-      if($valid){
+      if($ultraMetricsValid){
        $prefix=if($seconds -lt 60){'SHORT_OBSERVATION_'}else{'LONG_OBSERVATION_'}
        $ultraGoal=$prefix+$(if($goalExceeded.Count){'EXCEEDED'}else{'WITHIN_REVIEW_PENDING'})
        $ultraR2=$prefix+$(if($r2Exceeded.Count){'EXCEEDED'}else{'WITHIN_REVIEW_PENDING'})
