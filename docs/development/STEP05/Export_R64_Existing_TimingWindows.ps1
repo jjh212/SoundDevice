@@ -56,7 +56,8 @@ foreach($w in $windows) {
     & $xperf -i $etls[0] -o $file -a dumper -range $w.StartUs $w.EndUs
     if($LASTEXITCODE -ne 0 -or -not(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0){throw 'Offline dumper failed; partial files retained'}
 }
-Get-ChildItem -LiteralPath $out -File | ForEach-Object { [pscustomobject]@{File=$_.Name;Bytes=$_.Length;SHA256=(Hash $_.FullName)} } | Export-Csv -LiteralPath (Join-Path $out 'ExportHashes.csv') -NoTypeInformation -Encoding UTF8
+$hashRows = @(Get-ChildItem -LiteralPath $out -File | Where-Object { $_.Name -ne 'ExportHashes.csv' } | ForEach-Object { [pscustomobject]@{File=$_.Name;Bytes=$_.Length;SHA256=(Hash $_.FullName)} })
+$hashRows | Export-Csv -LiteralPath (Join-Path $out 'ExportHashes.csv') -NoTypeInformation -Encoding UTF8
 $archive=$out+'.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($out,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
 Write-Host "OFFLINE_EXPORT_ZIP=$archive"
