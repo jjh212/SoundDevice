@@ -71,7 +71,7 @@ static void configure(int argc,wchar_t** argv) {
     Require72=(FS==48000&&ContainerBits==16&&ValidBits==16&&Encoding==1);
     if(argc==11) {
         RequestedFrames=parseUInt(argv[10]);
-        if(!Require72 || (RequestedFrames!=72&&RequestedFrames!=68&&RequestedFrames!=64&&RequestedFrames!=60&&RequestedFrames!=56&&RequestedFrames!=52&&RequestedFrames!=49&&RequestedFrames!=48&&RequestedFrames!=144&&RequestedFrames!=384&&RequestedFrames!=768&&RequestedFrames!=1536&&RequestedFrames!=3072) || (Seconds!=10&&Seconds!=60) || (LoadThreads!=0 && RequestedFrames!=52))
+        if(!Require72 || (RequestedFrames!=72&&RequestedFrames!=68&&RequestedFrames!=64&&RequestedFrames!=60&&RequestedFrames!=56&&RequestedFrames!=52&&RequestedFrames!=49&&RequestedFrames!=48&&RequestedFrames!=144&&RequestedFrames!=384&&RequestedFrames!=768&&RequestedFrames!=1536&&RequestedFrames!=3072&&RequestedFrames!=4800) || (Seconds!=10&&Seconds!=60) || (LoadThreads!=0 && RequestedFrames!=52))
             throw std::runtime_error("invalid descent configuration");
         RequestedHns=(REFERENCE_TIME)llround(10000000.0*RequestedFrames/FS);
     }
@@ -129,7 +129,7 @@ static Opened open(IMMDevice* dev,REFERENCE_TIME requested){
     }
     h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);
     if(h==AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED){UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize alignment");requested=(REFERENCE_TIME)llround(10000000.0*n/FS);c=activate(dev);h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);}
-    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS||uint64_t(n)*ALIGN>16384)throw std::runtime_error("negotiated packet exceeds existing payload cap");return {c,n,1000.0*n/FS};
+    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS||uint64_t(n)*ALIGN>19200)throw std::runtime_error("negotiated packet exceeds existing payload cap");return {c,n,1000.0*n/FS};
 }
 
 struct TraceChunk {
@@ -172,7 +172,7 @@ static VOID WINAPI onP1(PEVENT_RECORD e) {
         const auto& h = c.record;
         if (h.version != sdpcm::Version || h.header_bytes != sizeof(h) ||
             h.session_id != reading->session || h.qpc_frequency != uint64_t(freq) ||
-            h.payload_bytes > 16 * 1024 || !h.block_align ||
+            h.payload_bytes > 19200 || !h.block_align ||
             uint64_t(h.frame_count) * h.block_align != h.payload_bytes ||
             c.offset > h.payload_bytes || c.bytes > h.payload_bytes - c.offset ||
             (!c.bytes && (h.payload_bytes || c.offset || !(h.flags & sdpcm::Eos))) ||
@@ -453,6 +453,9 @@ int wmain(int argc, wchar_t** argv) {
         Trace trace(G2,dir/L"P1.etl");
         sdclient::Client consumer;
         // R5.1: keep the published cap and one in-flight accounting headroom.
+        if (consumer.caps().max_payload_bytes != 19200 || consumer.caps().max_pending_requests != 8 ||
+            consumer.caps().max_retained_output_bytes != 8ull * (sizeof(sdpcm::Record) + 19200))
+            throw std::runtime_error("HQ02-B expanded capacity contract mismatch");
         consumer.prepare(7);
         const unsigned actualCredits=static_cast<unsigned>(std::min<uint64_t>(7, std::min<uint64_t>(consumer.caps().max_pending_requests, consumer.caps().max_retained_output_bytes/(sizeof(sdpcm::Record)+consumer.caps().max_payload_bytes))-1));
         consumer.arm();
