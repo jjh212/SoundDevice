@@ -6,9 +6,13 @@
 
 using namespace sdpcm;
 namespace sdpcm_impl {
-constexpr ULONG PayloadCap = 19200; // HQ02-B synthetic research capacity; not the frozen product contract
+// Candidate STEP05-07 cap: 384kHz stereo 32-bit at the fixed HQ 100ms target.
+// Actual packet admission/MDL/length checks remain mandatory. ABI v1 unchanged.
+constexpr ULONG PayloadCap = 307200;
 constexpr ULONG CreditCap = 8;
 constexpr ULONG OutputBytes = sizeof(Record) + PayloadCap;
+static_assert(sizeof(Record) == 96 && OutputBytes == 307296, "v1 capacity candidate");
+static_assert(sdpcm::uint64_t(OutputBytes) * CreditCap == 2458368ull, "bounded retained output");
 constexpr ULONG AcxEos = 0x200;
 constexpr ULONG PoolTag = 'cPdS';
 

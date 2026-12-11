@@ -338,6 +338,41 @@ Render_AllocateSupportedFormats(
     RETURN_NTSTATUS_IF_FAILED(AcxDataFormatListAddDataFormat(formatList, formatPcm44100c2));
     RETURN_NTSTATUS_IF_FAILED(AcxDataFormatListAddDataFormat(formatList, formatPcm48000c2));
 
+    // STEP05-07 integrated native stereo format candidates. Preserve the
+    // original two registrations and add only the remaining representations.
+    // Registration is not proof of actual OS negotiation or PCM delivery.
+    constexpr ULONG rates[] = {44100,48000,88200,96000,176400,192000,352800,384000};
+    struct NativeRepresentation { USHORT container; USHORT valid; BOOLEAN floating; };
+    constexpr NativeRepresentation reps[] = {
+        {16,16,FALSE}, {24,24,FALSE}, {32,24,FALSE}, {32,32,FALSE}, {32,32,TRUE}
+    };
+    constexpr GUID floatSubtype = { DEFINE_WAVEFORMATEX_GUID(0x0003) };
+    for (const auto rate : rates) {
+        for (const auto& rep : reps) {
+            if ((rate == 44100 || rate == 48000) && rep.container == 16) continue;
+            const USHORT align = static_cast<USHORT>(2u * rep.container / 8u);
+            const GUID subtype = rep.floating ? floatSubtype : KSDATAFORMAT_SUBTYPE_PCM;
+            KSDATAFORMAT_WAVEFORMATEXTENSIBLE nativeFormat = {
+                {
+                    sizeof(KSDATAFORMAT_WAVEFORMATEXTENSIBLE), 0, 0, 0,
+                    STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+                    subtype,
+                    STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)
+                },
+                {
+                    {
+                        WAVE_FORMAT_EXTENSIBLE, 2, rate, rate * align, align,
+                        rep.container, sizeof(WAVEFORMATEXTENSIBLE)-sizeof(WAVEFORMATEX)
+                    },
+                    rep.valid, KSAUDIO_SPEAKER_STEREO, subtype
+                }
+            };
+            ACXDATAFORMAT nativeHandle = nullptr;
+            RETURN_NTSTATUS_IF_FAILED(AllocateFormat(nativeFormat, Circuit, Device, &nativeHandle));
+            RETURN_NTSTATUS_IF_FAILED(AcxDataFormatListAddDataFormat(formatList, nativeHandle));
+        }
+    }
+
     return status;
 }
 

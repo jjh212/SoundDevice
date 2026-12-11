@@ -48,6 +48,9 @@ static USHORT ContainerBits=16, ValidBits=16;
 static UINT32 Encoding=1, LoadThreads=0;
 static bool Require72=true;
 static UINT32 RequestedFrames=0;
+static constexpr uint32_t TestPayloadCap=307200;
+static constexpr uint32_t TestCreditCap=8;
+static uint32_t ExpectedChannelMask=3;
 static REFERENCE_TIME RequestedHns=15000;
 static UINT32 parseUInt(const wchar_t* s) {
     wchar_t* end=nullptr;
@@ -60,7 +63,7 @@ static void configure(int argc,wchar_t** argv) {
     if(argc==4) return;
     FS=parseUInt(argv[4]); auto bits=parseUInt(argv[5]); auto valid=parseUInt(argv[6]);
     Encoding=parseUInt(argv[7]); Seconds=parseUInt(argv[8]); LoadThreads=parseUInt(argv[9]);
-    if (!(FS==44100||FS==48000||FS==88200||FS==96000||FS==176400||FS==192000) ||
+    if (!(FS==44100||FS==48000||FS==88200||FS==96000||FS==176400||FS==192000||FS==352800||FS==384000) ||
         !((Encoding==1 && ((bits==16&&valid==16)||(bits==24&&valid==24)||
                            (bits==32&&(valid==24||valid==32)))) ||
           (Encoding==3&&bits==32&&valid==32)) ||
@@ -71,8 +74,27 @@ static void configure(int argc,wchar_t** argv) {
     Require72=(FS==48000&&ContainerBits==16&&ValidBits==16&&Encoding==1);
     if(argc==11) {
         RequestedFrames=parseUInt(argv[10]);
-        if(!Require72 || (RequestedFrames!=72&&RequestedFrames!=68&&RequestedFrames!=64&&RequestedFrames!=60&&RequestedFrames!=56&&RequestedFrames!=52&&RequestedFrames!=49&&RequestedFrames!=48&&RequestedFrames!=144&&RequestedFrames!=384&&RequestedFrames!=768&&RequestedFrames!=1536&&RequestedFrames!=3072&&RequestedFrames!=4800&&RequestedFrames!=480&&RequestedFrames!=1200&&RequestedFrames!=2400&&RequestedFrames!=3600) || (Seconds!=10&&Seconds!=60&&!(Seconds==180&&(RequestedFrames==52||RequestedFrames==72||RequestedFrames==480||RequestedFrames==1200||RequestedFrames==2400||RequestedFrames==3600||RequestedFrames==4800))) || (LoadThreads!=0 && RequestedFrames!=52))
-            throw std::runtime_error("invalid descent configuration");
+        // Fixed time-based mapping for all native format candidates.
+        // Preserve historical 48k research admissions for 10/60/180s,
+        // without allowing arbitrary new frames or long high-rate trials.
+        bool mapped=false;
+        for (const UINT32 ref : {52u,72u,480u,4800u}) {
+            if (RequestedFrames == (uint64_t(ref)*FS+24000u)/48000u) mapped=true;
+        }
+        const bool historical = Require72 && (RequestedFrames==72||RequestedFrames==68||
+            RequestedFrames==64||RequestedFrames==60||RequestedFrames==56||
+            RequestedFrames==52||RequestedFrames==49||RequestedFrames==48||
+            RequestedFrames==144||RequestedFrames==384||RequestedFrames==768||
+            RequestedFrames==1536||RequestedFrames==3072||RequestedFrames==4800||
+            RequestedFrames==480||RequestedFrames==1200||RequestedFrames==2400||
+            RequestedFrames==3600);
+        const bool durationOk = (Seconds==3 && mapped && LoadThreads==0) ||
+            (Require72 && historical && (Seconds==10 || Seconds==60 ||
+                (Seconds==180 && (mapped || RequestedFrames==1200 ||
+                    RequestedFrames==2400 || RequestedFrames==3600))));
+        if (!durationOk || (LoadThreads!=0 && (!Require72 || RequestedFrames!=52)) ||
+            !RequestedFrames || uint64_t(RequestedFrames)*ALIGN>TestPayloadCap)
+            throw std::runtime_error("invalid fixed-mode/legacy research configuration");
         RequestedHns=(REFERENCE_TIME)llround(10000000.0*RequestedFrames/FS);
     }
 }
@@ -120,16 +142,16 @@ static ComPtr<IAudioClient> activate(IMMDevice* dev){ComPtr<IAudioClient> c;hr(d
 struct Opened{ComPtr<IAudioClient> c;UINT32 n;double period;};
 static Opened open(IMMDevice* dev,REFERENCE_TIME requested){
     auto w=fmt();WAVEFORMATEX plain=w.Format;plain.wFormatTag=WAVE_FORMAT_PCM;plain.cbSize=0;
-    auto c=activate(dev);WAVEFORMATEX* use=&w.Format;HRESULT h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+    auto c=activate(dev);WAVEFORMATEX* use=&w.Format;ExpectedChannelMask=3;HRESULT h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
     if(h!=S_OK){
         // Plain PCM cannot express 24 valid bits in a 32-bit container.
         if(Encoding!=1||ValidBits!=ContainerBits) hr(FAILED(h)?h:E_FAIL,"exact extensible format unsupported");
-        use=&plain;h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
+        use=&plain;ExpectedChannelMask=0;h=c->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE,use,nullptr);
         if(h!=S_OK)hr(FAILED(h)?h:E_FAIL,"exact PCM format unsupported");
     }
     h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);
     if(h==AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED){UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize alignment");requested=(REFERENCE_TIME)llround(10000000.0*n/FS);c=activate(dev);h=c->Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE,AUDCLNT_STREAMFLAGS_EVENTCALLBACK,requested,requested,use,nullptr);}
-    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS||uint64_t(n)*ALIGN>19200)throw std::runtime_error("negotiated packet exceeds existing payload cap");return {c,n,1000.0*n/FS};
+    hr(h,"Initialize exclusive/event");UINT32 n=0;hr(c->GetBufferSize(&n),"GetBufferSize");if(!n||n>FS||uint64_t(n)*ALIGN>TestPayloadCap)throw std::runtime_error("negotiated packet exceeds existing payload cap");return {c,n,1000.0*n/FS};
 }
 
 struct TraceChunk {
@@ -172,7 +194,7 @@ static VOID WINAPI onP1(PEVENT_RECORD e) {
         const auto& h = c.record;
         if (h.version != sdpcm::Version || h.header_bytes != sizeof(h) ||
             h.session_id != reading->session || h.qpc_frequency != uint64_t(freq) ||
-            h.payload_bytes > 19200 || !h.block_align ||
+            h.payload_bytes > TestPayloadCap || !h.block_align ||
             uint64_t(h.frame_count) * h.block_align != h.payload_bytes ||
             c.offset > h.payload_bytes || c.bytes > h.payload_bytes - c.offset ||
             (!c.bytes && (h.payload_bytes || c.offset || !(h.flags & sdpcm::Eos))) ||
@@ -364,7 +386,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
         }
         if ((RequestedFrames && h.frame_count!=RequestedFrames) || h.sample_rate_hz!=FS || h.block_align!=ALIGN || h.channels!=2 ||
             h.container_bits!=ContainerBits || h.valid_bits!=ValidBits || h.encoding!=Encoding ||
-            h.avg_bytes_per_sec!=FS*ALIGN || h.qpc_frequency!=uint64_t(freq)) ++p0Bad;
+            h.avg_bytes_per_sec!=FS*ALIGN || h.channel_mask!=ExpectedChannelMask || h.qpc_frequency!=uint64_t(freq)) ++p0Bad;
         else for (uint32_t i=0;i<h.frame_count;++i) {
             uint8_t expected[8]{};
             uint64_t index=p2Frames+i;
@@ -457,7 +479,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         auto o=open(d.Get(),RequestedHns);
         { std::ofstream out(dir/L"Negotiation.txt",std::ios::app); out<<"negotiated_frames="<<o.n<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
-        if (Require72 && o.n!=(RequestedFrames?RequestedFrames:72)) throw std::runtime_error("exact requested frames not negotiated");
+        if ((RequestedFrames || Require72) && o.n!=(RequestedFrames?RequestedFrames:72)) throw std::runtime_error("exact requested frames not negotiated");
         Handle e;
         e.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
         if (!e.h) win(GetLastError(),"CreateEvent render");
@@ -468,9 +490,10 @@ int wmain(int argc, wchar_t** argv) {
         Trace trace(G2,dir/L"P1.etl");
         sdclient::Client consumer;
         // R5.1: keep the published cap and one in-flight accounting headroom.
-        if (consumer.caps().max_payload_bytes != 19200 || consumer.caps().max_pending_requests != 8 ||
-            consumer.caps().max_retained_output_bytes != 8ull * (sizeof(sdpcm::Record) + 19200))
-            throw std::runtime_error("HQ02-B expanded capacity contract mismatch");
+        if (consumer.caps().max_payload_bytes != TestPayloadCap || consumer.caps().max_pending_requests != TestCreditCap ||
+            consumer.caps().max_retained_output_bytes != uint64_t(TestCreditCap) * (sizeof(sdpcm::Record) + TestPayloadCap))
+            throw std::runtime_error("integrated candidate capacity contract mismatch");
+        save(dir/L"Caps.bin", &consumer.caps(), sizeof(consumer.caps()));
         consumer.prepare(7);
         const unsigned actualCredits=static_cast<unsigned>(std::min<uint64_t>(7, std::min<uint64_t>(consumer.caps().max_pending_requests, consumer.caps().max_retained_output_bytes/(sizeof(sdpcm::Record)+consumer.caps().max_payload_bytes))-1));
         consumer.arm();
@@ -649,6 +672,8 @@ int wmain(int argc, wchar_t** argv) {
                <<"\nqpc_frequency="<<freq<<"\nsession_id="<<consumer.caps().session_id
                <<"\nmax_payload="<<consumer.caps().max_payload_bytes
                <<"\nmax_requests="<<consumer.caps().max_pending_requests
+               <<"\nmax_retained_output_bytes="<<consumer.caps().max_retained_output_bytes
+               <<"\nexpected_channel_mask="<<ExpectedChannelMask
                <<"\ntrace_lost="<<trace.lost<<"\nresource_counters_valid="<<resourceValid<<"\naborted_requests="<<consumer.aborted()<<'\n';
         context.close();
         // Decode native trace even if STOP/drain failed. Terminal gate remains mandatory.
