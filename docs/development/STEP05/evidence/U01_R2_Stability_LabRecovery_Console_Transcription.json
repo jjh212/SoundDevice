@@ -1,0 +1,79 @@
+{
+  "EvidenceKind": "UserConsoleTranscriptionNotOriginalBytes",
+  "ReportedHostEvidenceSHA256": "D49C31DE1D37B22B8BDEAA7BE30E16D20886060AB0A83B01CF87F41DC2AB8A37",
+  "ReportedEvidence": {
+    "UTC": "2026-12-11T16:43:24.3158875Z",
+    "IndependentPreparationReview": "81f86614980d2123cec600e9893cf4e692f5a2c5",
+    "OwnerApprovedLabCertificateAndTrust": true,
+    "Candidate": "f4aeed9a055d5c8e96be52bdca382d199235f5ce",
+    "OriginalSys": "3D48A394E38B0C8BE21B6C2D16150AEAEE047936B5BA306F8441B4B826BD991E",
+    "OriginalInf": "1B791ACFB85D86ABD8B3918E2379F0B8EFDAD522F71FB76FB64BF935123EA3D0",
+    "OriginalCat": "9441B52FB2036F9918FEF9E7A5EF211E3B5B17ACBFFE15CC3DA953DBE8C95325",
+    "OriginalTester": "FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041",
+    "OriginalFilesPreserved": true,
+    "RollbackSys": "423B0D835D128C24CB6F4B5A08F9CF18A5C3127B4D7AE00322534CF0E1EFC0CB",
+    "RollbackInf": "1B791ACFB85D86ABD8B3918E2379F0B8EFDAD522F71FB76FB64BF935123EA3D0",
+    "RollbackCat": "5B386D25B05FD757404CBF031D32D8DFF230FEE260BDA0DD4DFF3666088BC1C1",
+    "OriginalStrippedSysSHA256": "3FCC6528B7873A5D1EF8CA4DD76305CF4DCBE04DC8769D59CE7818FF4C4DDEE2",
+    "RollbackStrippedSysSHA256": "3FCC6528B7873A5D1EF8CA4DD76305CF4DCBE04DC8769D59CE7818FF4C4DDEE2",
+    "StrippedSysExact": true,
+    "InfExact": true,
+    "SignerThumbprint": "0E68E3B06A37FF62454387597B7BB463242015CB",
+    "SignerNotBefore": "2026-12-12T01:33:22.0000000+09:00",
+    "SignerNotAfter": "2026-12-19T01:43:22.0000000+09:00",
+    "TrustedRoot": true,
+    "TrustedPublisher": true,
+    "NonExportableRequested": true,
+    "PublicCertificateSHA256": "F65F60AF5AE47F31783032B8A3BF1F9A5ECE2EB79F85F2CCCEFD6A5172330821",
+    "SysSignatureValid": true,
+    "CatSignatureValid": true,
+    "CatalogSysExit": 0,
+    "CatalogInfExit": 0,
+    "BuildPerformed": false,
+    "InstallPerformed": false,
+    "BootPolicyChanged": false,
+    "RecoveryRuntimeVerified": false,
+    "ToolLogs": [
+      {
+        "File": "AudioCodec.cat.Verify.log",
+        "SHA256": "37B6B890F8E3B4F4CA336EBE8AB4DC563D6CED2BA6659984738AF7A1AA73D841"
+      },
+      {
+        "File": "AudioCodec.inf.Catalog.log",
+        "SHA256": "E2441D091325B93E9F178801FDC35B5BF3FCCA74447BACB9601F212E183F4FDD"
+      },
+      {
+        "File": "AudioCodec.sys.Catalog.log",
+        "SHA256": "A64DD3E67A82DEE5EDAAC6F992E05124996910C3D5AFB7C9AC65F26293C92205"
+      },
+      {
+        "File": "AudioCodec.sys.Verify.log",
+        "SHA256": "36EAF23E21AD5E5A3713DD95883DD84A324C4F529A5B7977B9CF15F68E5E5F91"
+      },
+      {
+        "File": "Inf2Cat.log",
+        "SHA256": "AC7A0310F405E2E624E1CCB850F9B2821DB48B5F12B4D094944FE0FC695F890E"
+      },
+      {
+        "File": "SignRollbackCat.log",
+        "SHA256": "A1B326AC86A60DCE6F00A5B03FC9BAE05BA7DF7E43D75D2443365792970B957D"
+      },
+      {
+        "File": "SignRollbackSys.log",
+        "SHA256": "73FFDABF50566BC1AED78003E4E25E2049343A10EE9DCD563106A2D4818472AC"
+      },
+      {
+        "File": "StripOriginalComparison.log",
+        "SHA256": "8BA2831351D703EF2BC9EB458A833037B35EC38D3E49B4EA431D1434B85AA9B4"
+      },
+      {
+        "File": "StripResignedComparison.log",
+        "SHA256": "2B0B6F55AB7EDC82D3C858693BC64098D881574ED5A68D13EFB6E22F6E13A1BD"
+      },
+      {
+        "File": "StripRollbackCopy.log",
+        "SHA256": "17DDBA4E9A36152BF5411AA5EEC4733B06AE70FD70AD9DC27DDC215153135AA3"
+      }
+    ]
+  }
+}
