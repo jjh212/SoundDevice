@@ -1,0 +1,9 @@
+# R6.4 result — PCM PASS, system trace analysis HOLD
+[한국어](R64_TRACE52_RESULT_KO.md)
+
+R64 runner d81da8e9dcf83e51cdc0e01bd54599990e5e87da; R5.2 driver 7b933bdb447f37055ef82d9d49b01ed0c0976ecb; R6.3 tester 517c6722aa15cd9c2731ca085bd98c90263e6b01. ZIP SHA256 E4CA7B1B5D0B2F26C005BF5A6DC71B61A6DAE6339CEA1EB94C37C8ABE3719D68; manifest SHA256 28e239a13472f13ea420fa60487ce0c9ad608f8896283f884e77d5fb9475860f; 61/61 verified.
+52 frames, 48k PCM16 stereo, NORMAL, worker0, 10s. P2 raw 9232 records, 480000 synthetic frames and 64 zero tail exact; field P1/P2 gate PASS, all error counters zero, P1 ETL not independently decoded. Driver/tester reuse, no builds/signing, original file/live endpoint recovery reported.
+Effective Hz 47985.8430624; drift 2.94966666667ms; phase p-p 6.45276666667ms; jitter P99/max .511666666667/.963466666667ms; >2T 0. T01 P50/P99/max 2.0093/2.6513/3.1035ms; T12 .0694/.506/.7426ms; T02 2.1011/2.8164/3.4152ms. T12 >.3ms 19.9523%. T01/T02 signal-frame weighted, T12 all records, higher percentile. B54 4409, B55 1508/91.1931ms, B56 106/93.9754ms, B58 2292.
+System trace CPU_Power.etl reported 784334848 bytes SHA256 D003CB22628CEC5D05CFD6E63DAA49225DB6DDE0E6D38868FD0BBCFEFC46CAB7. WPR status loss0 before stop, save success, xperf tracestats and cswitch exit0. Raw system ETL and exports not supplied, final coverage/loss/alignment unverified. QPC first bracket 53812990801, last 53916435228, freq 10000000. No causal conclusion, no product changes.
+
+Review locally generated TraceStats.txt and ContextSwitch.txt for privacy before sharing; assess analysis feasibility first. No full 748MiB ETL upload or rerun required at this stage. Aggregates alone cannot establish packet-level ready-to-running delay or C-state causation. WPR perturbation possible; integrated approval incomplete.
