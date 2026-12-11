@@ -673,7 +673,7 @@ CStreamEngine::ScheduleNextPass()
     const bool lowFrameCandidate = m_DeferRenderCatchup &&
         bytesPerSecond == 192000 && (m_PacketSize == 208 || m_PacketSize == 196 || m_PacketSize == 192 ||
             m_PacketSize == 176 || m_PacketSize == 160 || m_PacketSize == 144);
-    const ULONGLONG lowFrameFloor = 7500;
+    const ULONGLONG lowFrameFloor = (lowFrameCandidate && m_PacketSize == 176) ? 6500 : 7500; // SUB06: 44-frame-only floor trial
     delay = -(LONGLONG)(nextPacketTime - currentTime);
 
     // If the delay isn't negative, this means we lost some time (e.g. broken into kernel debugger). Update
