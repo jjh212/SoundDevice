@@ -44,6 +44,16 @@ Principal users are advanced users seeking the lowest latency or highest sound q
 
 Classification depends on actual selection owner and actual stream mode, not a fixed app capability list. Exclusive-capable apps may operate shared with exclusive OFF. Record Windows Volume Mixer per-app routing separately from in-app explicit selection as actual routing evidence. If OS per-app routing alone supplies Sound Device while Windows default is another endpoint, it is technically a shared path, but does not satisfy the designer-defined Windows Shared default-output requirement. Record actual endpoint/stream state separately if configuration differs from effective routing. ASIO support alone is not evidence of WASAPI exclusive opening. Shared acquisition uses mixer output format; exclusive uses actually negotiated native PCM. No internal Sound Device SRC/bit-depth conversion.
 
+**PCM acquisition format policy — designer decision (2026-12-11)**
+
+| Acquisition mode | Sample rate determined by | Bit depth determined by |
+|---|---|---|
+| Application Exclusive | App request and actual negotiation | App request and actual negotiation |
+| Application Shared | Windows `DSDPCM(Sound-Device)` endpoint default format | Same endpoint default format |
+| Windows Shared | Windows `DSDPCM(Sound-Device)` endpoint default format | Same endpoint default format |
+
+Both shared modes have identical format selection policy; only routing differs. Application Shared follows Sound Device's own default format even when another DAC is Windows default. Distinguish Audio Engine internal representation and app-submitted format from endpoint supply format. Preserve actual negotiated sample rate, container bits, valid bits, integer/float PCM representation and channel information. If configured and actual supplied formats differ, document the cause and hold equivalence verification. No unilateral format change at this stage; Ultra/Low Latency 48kHz lock remains a post-measurement decision.
+
 Three user-facing routes, two actual acquisition paths (shared/exclusive). Explicit endpoint selection and actual exclusive open are distinct; do not claim mixer bypass or exclusive ownership from explicit selection alone. Explicit app routing takes precedence over default selection for that app, not exclusive ownership over other shared streams.
 
 ### 4.2 Endpoint assignment, states and priority — designer decision (2026-12-11)
