@@ -673,7 +673,7 @@ CStreamEngine::ScheduleNextPass()
     const bool lowFrameCandidate = m_DeferRenderCatchup &&
         bytesPerSecond == 192000 && (m_PacketSize == 208 || m_PacketSize == 196 || m_PacketSize == 192 ||
             m_PacketSize == 176 || m_PacketSize == 160 || m_PacketSize == 144);
-    const ULONGLONG lowFrameFloor = (lowFrameCandidate && m_PacketSize == 176) ? 6500 : 7500; // SUB06: 44-frame-only floor trial
+    const ULONGLONG lowFrameFloor = 7500;
     delay = -(LONGLONG)(nextPacketTime - currentTime);
 
     // If the delay isn't negative, this means we lost some time (e.g. broken into kernel debugger). Update
@@ -787,8 +787,12 @@ CStreamEngine::ScheduleNextPass()
             m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
         const ULONGLONG lead = m_R5WakeLeadHns;
         const ULONGLONG remaining = target > arm ? target-arm : 1;
-        const ULONGLONG wait = remaining > lead ? remaining-lead : 1;
+        const ULONGLONG compensatedWait = remaining > lead ? remaining-lead : 1;
         m_R5FloorHns = m_LastRenderNotifyHns + lowFrameFloor;
+        // SUB07: for 44 frames only, do not deliberately reserve before the
+        // existing 750us guard. Retain the callback guard as a safety check.
+        const ULONGLONG guardWait = m_R5FloorHns > arm ? m_R5FloorHns-arm : 1;
+        const ULONGLONG wait = (m_PacketSize == 176 && compensatedWait < guardWait) ? guardWait : compensatedWait;
         m_R5WakeDueHns = arm + wait;
         delay = -(LONGLONG)wait;
     }
