@@ -475,6 +475,14 @@ product/e02/tools/PcmStep04Test.cpp,855cce69021fe14718e5a2682dda9122107f164e,390
  if((Get-Date).AddMinutes(60) -ge $cert.NotAfter){throw 'Signer validity margin exhausted before update; no update'}
  AssertIdentity $priorSys $oldInfHash 'PreUpdate'
  @{State='UPDATE_ABOUT_TO_BE_ATTEMPTED';Adapter=$instance;RollbackPackage=$rollbackCopy;PriorSys=$priorSys;PriorInf=$oldInfHash;PriorCat=$oldCatHash;OriginalEndpoint=$beforeEndpoint;Devcon=$devcon}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'RecoveryPlan.json') -Encoding UTF8
+ # Consume the one authorized comparison only when about to update the device.
+ $approvalMarker=Join-Path $root ('U01_A52_Comparison_'+$reviewSha+'.used')
+ $marker=[IO.File]::Open($approvalMarker,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+ try{
+  $bytes=[Text.Encoding]::UTF8.GetBytes((@{Approval=$reviewSha;UTC=[DateTime]::UtcNow.ToString('o');ResultFolder=$work;RunnerSHA256=(Hash $PSCommandPath)}|ConvertTo-Json))
+  $marker.Write($bytes,0,$bytes.Length)
+ }finally{$marker.Dispose()}
+ Copy-Item -LiteralPath $approvalMarker -Destination (Join-Path $work 'SingleExecutionApproval.json')
  $updateAttempted=$true;$recovery='REQUIRED'
  Checked $devcon @('update',(Join-Path $package 'AudioCodec.inf'),$hardware) (Join-Path $work 'Update.log')
  WaitIdentity $newSys $newInfHash 'DiagnosticInstalled'
@@ -709,6 +717,9 @@ product/e02/tools/PcmStep04Test.cpp,855cce69021fe14718e5a2682dda9122107f164e,390
  $code=2
 }finally{
  if($suppClock){$suppClock.Stop()}
+ if($attempted -gt 0 -and -not(Test-Path -LiteralPath (Join-Path $work 'AfterA_Usage.json'))){
+  try{Save-UsageContext 'AfterA'}catch{Write-Warning 'AfterA process snapshot unavailable'}
+ }
  if($updateAttempted){
   try{
    if(-not $rollbackReady -or (OneAdapter) -ine $instance){throw 'Recovery adapter ownership unconfirmed'}
