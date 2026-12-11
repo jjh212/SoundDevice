@@ -568,7 +568,9 @@ CStreamEngine::s_EvtStreamPassCallback(
             ULONGLONG excess = now > This->m_R5WakeDueHns ? now - This->m_R5WakeDueHns : 0;
             // R5.2: widen the observed wake-excess estimator range only.
             // Keep the actual 750us processing guard and debt policy unchanged.
-            if (excess > 4000) excess = 4000;
+            // R5.3: midpoint of measured R5.1/R5.2 estimator caps, 52 frames only.
+            const ULONGLONG cap = This->m_PacketSize == 208 ? 3250 : 4000;
+            if (excess > cap) excess = cap;
             This->m_R5WakeLeadHns = (7 * This->m_R5WakeLeadHns + excess + 4) / 8;
             This->m_R5WakeDueHns = 0; // exclude guard re-arms from estimator
 #if defined(SDPCM_SYNTHETIC_TRACE)
