@@ -440,6 +440,21 @@ int wmain(int argc, wchar_t** argv) {
             return 0;
         }
         { std::ofstream out(dir/L"Negotiation.txt"); out<<"requested_frames="<<(RequestedFrames?RequestedFrames:72)<<"\nrequested_100ns="<<RequestedHns<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
+        // HQ03: read-only device period before Initialize; no stream is started here.
+        {
+            auto query=activate(d.Get());
+            REFERENCE_TIME def=0,min=0;
+            HRESULT periodHr=query->GetDevicePeriod(&def,&min);
+            std::ofstream period(dir/L"DevicePeriod.txt");
+            period<<"get_device_period_hr=0x"<<std::hex<<static_cast<uint32_t>(periodHr)<<std::dec
+                  <<"\ndefault_hns="<<def<<"\nminimum_hns="<<min<<'\n';
+            if(!period)throw std::runtime_error("device period evidence write failed");
+            period.close();
+            hr(periodHr,"GetDevicePeriod");
+            if(def<=0||min<=0||RequestedHns<min)
+                throw std::runtime_error("requested period below live minimum or invalid device period");
+            std::cout<<"DEVICE_PERIOD_DEFAULT_HNS="<<def<<" MINIMUM_HNS="<<min<<'\n';
+        }
         auto o=open(d.Get(),RequestedHns);
         { std::ofstream out(dir/L"Negotiation.txt",std::ios::app); out<<"negotiated_frames="<<o.n<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
         if (Require72 && o.n!=(RequestedFrames?RequestedFrames:72)) throw std::runtime_error("exact requested frames not negotiated");
