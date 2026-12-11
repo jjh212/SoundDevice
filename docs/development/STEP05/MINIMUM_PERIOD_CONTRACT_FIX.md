@@ -1,0 +1,8 @@
+# Designer decision — FIX 1ms minimum declaration
+[한국어](MINIMUM_PERIOD_CONTRACT_FIX_KO.md)
+
+2026-12-11 KST. Designer decision: retain the 1ms minimum declaration. End HQ03's 1/2/4/8/16/32/64/100ms declaration comparison; keep common declaration 10000 HNS. Existing product Device.cpp blob 3bb580dbe5bd34df10be5646dadb0342dda017b7, Base/RAW/DEFAULT three declaration values remain10000. Ultra/Low Latency FIX 7b933bdb447f37055ef82d9d49b01ed0c0976ecb unchanged. No product code/binary changes.
+
+Basis: [HQ03 result](HQ03_CONTRACT_SWEEP_RESULT.md), [independent review](HQ03_INDEPENDENT_REVIEW.md), [HQ02-B result](HQ02B_FRAME_SCREEN_RESULT.md). Fixed4800 frames, PCM8/8 PASS; no reproducible overall quality superiority from raised declaration established. HQ02-B 1ms jitter P99/max .587800/.659500ms, phase P-P .782800ms, abs ppm .801335; HQ03 16ms .587000/.635000ms, .895600ms, 6.093526ppm. Separate single60s runs do not establish causality or equivalence. Distinguish declared and Windows reported periods; observed minimum/default1.0204/10ms at 1ms declaration, host/format/API specific. Shared-mode compatibility unverified.
+
+Per designer selection, do not perform additional HQ04 1ms versus16ms declaration comparison. Preserve research packages/evidence. Next research focuses on long-run and actual concurrent DSD512 stability of leading 4800-frame candidate under1ms, with separate detailed plan and verification authorization. 4800 frames/19200B expanded capacity remains research candidate, not final product FIX. Media frames deferred. Independent review raw evidence reproduction and final product/mode approval HOLD; preserve fact integrated latency targets unmet. Designer contract decision does not replace independent product approval.
