@@ -1,4 +1,4 @@
-# Stage1 restricted evidence collection only; independent approval 01abe09e26e143e8384b15e15101d9dc4c67d75a. Reuse HQ04.
+# U01/C06 refinement candidate; prior field approval does not authorize changed source.
 [CmdletBinding()]
 param([ValidateSet(1,2,3)][int]$Stage=1,
  [string]$FrozenRun,[string]$PreviousRun,
@@ -6,17 +6,19 @@ param([ValidateSet(1,2,3)][int]$Stage=1,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate,[switch]$ConfirmUnloadedBaseline)
 $ErrorActionPreference='Stop'
 if($Stage -ne 1){throw 'REVIEW HOLD: Stage2/3 not authorized'}
+throw 'REVIEW HOLD: U01/C06 changed candidate requires independent pre-field approval. No build/install/run.'
 if(-not $ConfirmUnloadedBaseline){throw 'Stage1 only: stop external playback, games and browsing activity; confirm baseline'}
-$reviewSha='01abe09e26e143e8384b15e15101d9dc4c67d75a'
+$reviewSha='PENDING_U01_C06_INDEPENDENT_REVIEW'
+$refinementDirective='9b5c97f895db9c6df5c322c4899b476ac22c641b'
 $collectionState='NOT_STARTED_HOLD'
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
-$sourceSha='2c55c4da7c5d1da600f80c998bb9f4c9123b2fb7'
+$sourceSha='f9db0a61f6a49137d9bf96bfddc85d07f9eae78e'
 $r5Source='7b933bdb447f37055ef82d9d49b01ed0c0976ecb'
 $priorSource='f766e19df9a11219de8543c4594bd9d0513e76e5'
-$testerSource='2c55c4da7c5d1da600f80c998bb9f4c9123b2fb7'
+$testerSource='f9db0a61f6a49137d9bf96bfddc85d07f9eae78e'
 $priorSys='3D48A394E38B0C8BE21B6C2D16150AEAEE047936B5BA306F8441B4B826BD991E'
 $oldInfHash='1B791ACFB85D86ABD8B3918E2379F0B8EFDAD522F71FB76FB64BF935123EA3D0'
 $oldCatHash='9441B52FB2036F9918FEF9E7A5EF211E3B5B17ACBFFE15CC3DA953DBE8C95325'
@@ -275,7 +277,7 @@ try{
  $phase='USER_BUILD'
  $git=(Get-Command git.exe -ErrorAction Stop).Source
  $files=@(
-  @{Path='product/e02/tools/PcmStep04Test.cpp';Blob='c806f699c99c9a2d26dafb58dd5839f41db6e8f9'},
+  @{Path='product/e02/tools/PcmStep04Test.cpp';Blob='39020080957d44d3c49fd900e399be376ce4ba6b'},
   @{Path='product/e02/consumer/PcmClient.h';Blob='8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed'},
   @{Path='product/e02/audio/Acx/Samples/Shared/PcmContract.h';Blob='4635c4f17110a094595bc2a0a93dab2aa759f5d4'}
  )
@@ -314,7 +316,7 @@ exit /b %errorlevel%
  $os=Get-CimInstance Win32_OperatingSystem
  $cpu=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
  $plan=(& powercfg.exe /getactivescheme|Out-String).Trim()
- @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=1;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=240;PlannedNormal=45;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load='Stage1 unloaded evidence collection; independent review pending';FieldApproval=$true;FieldScope='STAGE1_EVIDENCE_ONLY';IndependentReview=$reviewSha}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
+ @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=1;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=240;PlannedNormal=45;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load='Stage1 unloaded evidence collection; independent review pending';FieldApproval=$false;FieldScope='STAGE1_U01_C06_PENDING_REVIEW';RefinementDirective=$refinementDirective;IndependentReview=$reviewSha}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
  $git=(Get-Command git.exe -ErrorAction Stop).Source
  $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
  $vs=& $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath|Select-Object -First 1
@@ -361,8 +363,8 @@ exit /b %errorlevel%
   @{Path='product/e02/audio/Acx/Samples/Common/SaveData.h';Base='8ef0b8429793b57961741ee1fb5ad30d2b60e512';Diagnostic='8ef0b8429793b57961741ee1fb5ad30d2b60e512'},
   @{Path='product/e02/audio/Acx/Samples/Common/SimPeakMeter.cpp';Base='0dfbd4e5c5e1cf55924d2844364550f17f7932cc';Diagnostic='0dfbd4e5c5e1cf55924d2844364550f17f7932cc'},
   @{Path='product/e02/audio/Acx/Samples/Common/SimPeakMeter.h';Base='7203f299c9d725561cc4040d18f6674aa127811b';Diagnostic='7203f299c9d725561cc4040d18f6674aa127811b'},
-  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.cpp';Base='65bc9dbd8e0b8dd21dae006647834a20384e57d1';Diagnostic='65bc9dbd8e0b8dd21dae006647834a20384e57d1'},
-  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.h';Base='b05501b05ee8c9c7bc64ed0639991cecdb9b12b7';Diagnostic='b05501b05ee8c9c7bc64ed0639991cecdb9b12b7'},
+  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.cpp';Base='65bc9dbd8e0b8dd21dae006647834a20384e57d1';Diagnostic='df3415d7b429a86ea05afa921677d39461d350e7'},
+  @{Path='product/e02/audio/Acx/Samples/Common/StreamEngine.h';Base='b05501b05ee8c9c7bc64ed0639991cecdb9b12b7';Diagnostic='ebbc8f4af0f57a3a98fc5626d70dc4625feb4764'},
   @{Path='product/e02/audio/Acx/Samples/Common/ToneGenerator.cpp';Base='fc30e3b282d3ff36bdeccf47ab255beef4fe1974';Diagnostic='fc30e3b282d3ff36bdeccf47ab255beef4fe1974'},
   @{Path='product/e02/audio/Acx/Samples/Common/ToneGenerator.h';Base='9de138f8371b18537b8adfbc0342d20ce50dc02c';Diagnostic='9de138f8371b18537b8adfbc0342d20ce50dc02c'},
   @{Path='product/e02/audio/Acx/Samples/Common/Trace_macros.h';Base='5291b39166c69de0eb620886175be6fbea95447d';Diagnostic='5291b39166c69de0eb620886175be6fbea95447d'},
@@ -377,7 +379,7 @@ exit /b %errorlevel%
   @{Path='product/e02/consumer/PcmReceiver.cpp';Base='763bd2865e5e4905100fde30d10f104951380c06';Diagnostic='763bd2865e5e4905100fde30d10f104951380c06'},
   @{Path='product/e02/provenance/E02_Acquisition_1ms.patch';Base='bb18dc26f5c8fbde287ccf99444b8fc67bc56a18';Diagnostic='bb18dc26f5c8fbde287ccf99444b8fc67bc56a18'},
   @{Path='product/e02/provenance/source_blobs.csv';Base='7bff2b546faddcda984b6f15097c68685670c320';Diagnostic='7bff2b546faddcda984b6f15097c68685670c320'},
-  @{Path='product/e02/tools/PcmStep04Test.cpp';Base='855cce69021fe14718e5a2682dda9122107f164e';Diagnostic='c806f699c99c9a2d26dafb58dd5839f41db6e8f9'}
+  @{Path='product/e02/tools/PcmStep04Test.cpp';Base='855cce69021fe14718e5a2682dda9122107f164e';Diagnostic='39020080957d44d3c49fd900e399be376ce4ba6b'}
  )
  foreach($f in $files){
   $dest=Join-Path $srcRoot $f.Path
@@ -643,6 +645,36 @@ exit /b %errorlevel%
     $continuity=($timingEvidence -and $clock.gaps_over_2T -eq '0' -and $clock.clock_gate -ceq 'PASS')
     $pass=($integrity -and $continuity -and $rc -eq 0)
     $caseResult=if($preArmReject){'FAIL_NEGOTIATION'}elseif(-not $pass){'FAIL_OR_HOLD_INTEGRITY_CONTINUITY'}elseif($seconds -lt 60){'SHORT_SCREEN_OK_LONG_RUN_NOT_APPROVED'}elseif($perf -eq 'PROPOSAL_EXCEEDED'){'PERFORMANCE_PROPOSAL_EXCEEDED'}elseif($perf -eq 'PROPOSAL_WITHIN'){'PERFORMANCE_PROPOSAL_WITHIN_REVIEW_PENDING'}else{'HOLD_PERFORMANCE_EVIDENCE'}
+    # Compare existing measured outputs only; do not recompute measurement or
+    # change quantile definitions. The 3s B results are observations, not 60s PASS.
+    $ultraGoal='NOT_APPLICABLE';$ultraGoalExceeded='';$ultraR2='NOT_APPLICABLE';$ultraR2Exceeded=''
+    $ultraMapped=[long][math]::Floor((52.0*$rate+24000)/48000)
+    if($frames -eq $ultraMapped){
+     $ultraGoal='HOLD_EVIDENCE';$ultraR2='HOLD_EVIDENCE'
+     if($timingEvidence){
+      $metricNames=@('T01_P50','T01_P99','T01_MAX','T12_P50','T12_P99','T12_MAX','T02_P50','T02_P99','T02_MAX','Jitter_P99','Jitter_MAX','AbsPPM','PhasePP')
+      $observed=@($d.T01.p50_ms,$d.T01.p99_ms,$d.T01.max_ms,$d.T12.p50_ms,$d.T12.p99_ms,$d.T12.max_ms,$d.T02.p50_ms,$d.T02.p99_ms,$d.T02.max_ms,$clock.jitter_p99_ms,$clock.jitter_max_ms,$clock.rate_error_ppm,$clock.phase_pp_ms)
+      $goalLimits=@(2.04,2.66,3.48,.036,.451,.758,2.09,2.78,3.51,.486,.953,9.25,4.02)
+      $r2Limits=@(3.1,3.5,4.1,.10,.50,1.0,3.2,4.0,5.1,.6,1.0,20,6)
+      $goalExceeded=@();$r2Exceeded=@();$valid=$true
+      for($k=0;$k -lt $metricNames.Count;$k++){
+       $v=0.0
+       if(-not [double]::TryParse([string]$observed[$k],[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$v) -or [double]::IsNaN($v) -or [double]::IsInfinity($v)){$valid=$false;continue}
+       if($k -eq 11){$v=[math]::Abs($v)}
+       if($v -lt 0){$valid=$false;continue}
+       if($v -gt $goalLimits[$k]){$goalExceeded+=$metricNames[$k]}
+       if($v -gt $r2Limits[$k]){$r2Exceeded+=$metricNames[$k]}
+      }
+      if(-not $integrity){$goalExceeded+='INTEGRITY';$r2Exceeded+='INTEGRITY'}
+      if(-not $continuity){$goalExceeded+='CONTINUITY';$r2Exceeded+='CONTINUITY'}
+      $ultraGoalExceeded=$goalExceeded -join '|';$ultraR2Exceeded=$r2Exceeded -join '|'
+      if($valid){
+       $prefix=if($seconds -lt 60){'SHORT_OBSERVATION_'}else{'LONG_OBSERVATION_'}
+       $ultraGoal=$prefix+$(if($goalExceeded.Count){'EXCEEDED'}else{'WITHIN_REVIEW_PENDING'})
+       $ultraR2=$prefix+$(if($r2Exceeded.Count){'EXCEEDED'}else{'WITHIN_REVIEW_PENDING'})
+      }
+     }
+    }
     $regression='NOT_APPLICABLE';$regressionDetails=''
     if($Stage -gt 1 -and $label -like 'A_*'){
      $regression='HOLD_BASELINE_OR_TIMING'
@@ -666,7 +698,7 @@ exit /b %errorlevel%
      }
     }
     $caseResults[$label]=[pscustomobject]@{ID=$label;Result=$caseResult;Reason=$perf;CleanupConfirmed=$clean;PreArmReject=$preArmReject}
-   $trials.Add([pscustomobject]@{TestId=$label;StartUtc=$startUtc;EndUtc=$endUtc;SessionId=$sessionId;Rate=$rate;ContainerBits=$bits;ValidBits=$valid;Encoding=$encoding;SessionUnique=$sessionOk;ContextMatch=$contextOk;RawEvidence=$rawOk;PerformanceProposal=$perf;RegressionProposal=$regression;RegressionDetails=$regressionDetails;CaseResult=$caseResult;IntegrityGate=$integrity;ContinuityGate=$continuity;TimingEvidence=$timingEvidence;CleanupConfirmed=$clean;PreArmReject=$preArmReject;PhasePPMs=$clock.phase_pp_ms;RateErrorPpm=$clock.rate_error_ppm;Intervals=$clock.intervals;T01P50=$d.T01.p50_ms;T01P99=$d.T01.p99_ms;T01Max=$d.T01.max_ms;T12P50=$d.T12.p50_ms;T12P99=$d.T12.p99_ms;T12Max=$d.T12.max_ms;T02P50=$d.T02.p50_ms;T02P99=$d.T02.p99_ms;T02Max=$d.T02.max_ms;DeclaredHns=10000;ReportedMinimumHns=$minHns;ReportedDefaultHns=$defaultHns;DevicePeriodValid=$periodValid;RequestedHns=$requestedHns;PeriodAdmissible=$periodOk;Frames=$frames;Trial=$i;ReceiverPriority=$priority;LoadThreads=$loadThreads;InternalWorkerResourceEvidence=$loadOk;ExternalLoadEvidence=$loadState;SecondsTarget=$seconds;NegotiatedFrames=$negotiated;TestExit=$rc;PcmGate=$pcmPass;ClockMeasured=$clockMeasured;MeasurementStatus=$clock.measurement_status;EffectiveHz=$clock.effective_rate_hz;DriftMs=$clock.drift_ms;SpanFrames=$clock.span_frames;ClockElapsedMs=$clock.elapsed_ms;ClockNominalMs=$clock.nominal_ms;JitterP50Ms=$clock.jitter_p50_ms;JitterP95Ms=$clock.jitter_p95_ms;JitterP99Ms=$clock.jitter_p99_ms;JitterMaxMs=$clock.jitter_max_ms;GapsOver2T=$clock.gaps_over_2T;Branch13=$faults;Branch53=$recoveries;Branch54=$spacing;Branch55=$repayments.Count;RepaidMs=$repayMs;Branch56=$rebaseRows.Count;Added56Ms=$rebaseMs;Branch57=$leadRows.Count;LastSampledLeadMs=$leadLastMs;Branch58=$guardRows.Count;ConsumerSchedulingConfirmed=$schedulingOk;DiagnosticEventsPresent=$diagnosticSeen;SlotObservationsPresent=$slotSeen;NormalScreenPass=$pass;RawDirectory=$label;ResourcesEvidence=(Join-Path $label 'Resources.csv');DelayEvidence=(Join-Path $label 'DelayMetrics.csv');ClockEvidence=(Join-Path $label 'Clock.csv')})
+   $trials.Add([pscustomobject]@{TestId=$label;StartUtc=$startUtc;EndUtc=$endUtc;SessionId=$sessionId;Rate=$rate;ContainerBits=$bits;ValidBits=$valid;Encoding=$encoding;SessionUnique=$sessionOk;ContextMatch=$contextOk;RawEvidence=$rawOk;PerformanceProposal=$perf;UltraR62Goal=$ultraGoal;UltraR62Exceeded=$ultraGoalExceeded;UltraR2Observation=$ultraR2;UltraR2Exceeded=$ultraR2Exceeded;RegressionProposal=$regression;RegressionDetails=$regressionDetails;CaseResult=$caseResult;IntegrityGate=$integrity;ContinuityGate=$continuity;TimingEvidence=$timingEvidence;CleanupConfirmed=$clean;PreArmReject=$preArmReject;PhasePPMs=$clock.phase_pp_ms;RateErrorPpm=$clock.rate_error_ppm;Intervals=$clock.intervals;T01P50=$d.T01.p50_ms;T01P99=$d.T01.p99_ms;T01Max=$d.T01.max_ms;T12P50=$d.T12.p50_ms;T12P99=$d.T12.p99_ms;T12Max=$d.T12.max_ms;T02P50=$d.T02.p50_ms;T02P99=$d.T02.p99_ms;T02Max=$d.T02.max_ms;DeclaredHns=10000;ReportedMinimumHns=$minHns;ReportedDefaultHns=$defaultHns;DevicePeriodValid=$periodValid;RequestedHns=$requestedHns;PeriodAdmissible=$periodOk;Frames=$frames;Trial=$i;ReceiverPriority=$priority;LoadThreads=$loadThreads;InternalWorkerResourceEvidence=$loadOk;ExternalLoadEvidence=$loadState;SecondsTarget=$seconds;NegotiatedFrames=$negotiated;TestExit=$rc;PcmGate=$pcmPass;ClockMeasured=$clockMeasured;MeasurementStatus=$clock.measurement_status;EffectiveHz=$clock.effective_rate_hz;DriftMs=$clock.drift_ms;SpanFrames=$clock.span_frames;ClockElapsedMs=$clock.elapsed_ms;ClockNominalMs=$clock.nominal_ms;JitterP50Ms=$clock.jitter_p50_ms;JitterP95Ms=$clock.jitter_p95_ms;JitterP99Ms=$clock.jitter_p99_ms;JitterMaxMs=$clock.jitter_max_ms;GapsOver2T=$clock.gaps_over_2T;Branch13=$faults;Branch53=$recoveries;Branch54=$spacing;Branch55=$repayments.Count;RepaidMs=$repayMs;Branch56=$rebaseRows.Count;Added56Ms=$rebaseMs;Branch57=$leadRows.Count;LastSampledLeadMs=$leadLastMs;Branch58=$guardRows.Count;ConsumerSchedulingConfirmed=$schedulingOk;DiagnosticEventsPresent=$diagnosticSeen;SlotObservationsPresent=$slotSeen;NormalScreenPass=$pass;RawDirectory=$label;ResourcesEvidence=(Join-Path $label 'Resources.csv');DelayEvidence=(Join-Path $label 'DelayMetrics.csv');ClockEvidence=(Join-Path $label 'Clock.csv')})
    $trials|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'Trials.csv')
    # Identity checked at group boundaries.
    Write-Host "FRAMES=$frames TRIAL=$i PCM=$pcmPass CLOCK_MEASURED=$clockMeasured BRANCH53=$recoveries BRANCH54=$spacing BRANCH55=$($repayments.Count) REPAID_MS=$repayMs BRANCH56=$($rebaseRows.Count) ADDED56_MS=$rebaseMs BRANCH57=$($leadRows.Count) LEAD_MS=$leadLastMs BRANCH58=$($guardRows.Count) PASS=$pass"
@@ -782,7 +814,7 @@ exit /b %errorlevel%
  $manifest=Join-Path $work 'FileHashes.csv'
  $zip=$work+'.zip'
  function Write-FinalEvidence([string]$archiveState){
-  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;IndependentReview=$reviewSha;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=45;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$true;FieldScope='STAGE1_EVIDENCE_ONLY';Stage2And3Authorized=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;IndependentReview=$reviewSha;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=45;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$false;FieldScope='STAGE1_U01_C06_PENDING_REVIEW';RefinementDirective=$refinementDirective;Stage2And3Authorized=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
   Get-ChildItem -LiteralPath $work -Recurse -File|Where-Object {$_.FullName -ne $manifest}|Sort-Object FullName|ForEach-Object {
    [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
   }|Export-Csv -NoTypeInformation -LiteralPath $manifest
