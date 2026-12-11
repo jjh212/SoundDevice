@@ -5,15 +5,15 @@ param([ValidateSet(1,2,3)][int]$Stage=1,
  [string]$ReviewedFrozenBuildIdentitySHA256,[string]$ReviewedPreviousStatusSHA256,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate)
 $ErrorActionPreference='Stop'
-throw 'REVIEW HOLD: mandatory EOS/active cancel/power/release evidence and pretest criteria incomplete; no build/install/run.'
+throw 'REVIEW HOLD: mandatory EOS/in-flight cancel/power/release evidence and pretest criteria incomplete; no build/install/run.'
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
-$sourceSha='23cb2db62b1b3050189684434ecc3b778bc15911'
+$sourceSha='2c55c4da7c5d1da600f80c998bb9f4c9123b2fb7'
 $r5Source='7b933bdb447f37055ef82d9d49b01ed0c0976ecb'
 $priorSource='f766e19df9a11219de8543c4594bd9d0513e76e5'
-$testerSource='23cb2db62b1b3050189684434ecc3b778bc15911'
+$testerSource='2c55c4da7c5d1da600f80c998bb9f4c9123b2fb7'
 $priorSys='3D48A394E38B0C8BE21B6C2D16150AEAEE047936B5BA306F8441B4B826BD991E'
 $oldInfHash='1B791ACFB85D86ABD8B3918E2379F0B8EFDAD522F71FB76FB64BF935123EA3D0'
 $oldCatHash='9441B52FB2036F9918FEF9E7A5EF211E3B5B17ACBFFE15CC3DA953DBE8C95325'
@@ -85,9 +85,10 @@ B39,384000,32,32,3,HighQuality,38400,307200,3
  $matrixText|Set-Content -LiteralPath (Join-Path $work 'NativeMatrix.csv') -Encoding UTF8
  $controls=@(
   @{ID='C05_C06_IDLE_C07';Arg='--confirm-isolated-control';File='ControlResult.txt';Gate='IDLE_PUBLIC_CONTROL_GATE=PASS'},
-  @{ID='C06_NO_CREDIT';Arg='--confirm-isolated-no-credit';File='NoCreditResult.txt';Gate='NO_CREDIT_EXACT_PREFIX_GATE=PASS'}
+  @{ID='C06_NO_CREDIT';Arg='--confirm-isolated-no-credit';File='NoCreditResult.txt';Gate='NO_CREDIT_EXACT_PREFIX_GATE=PASS'},
+  @{ID='C06_ACTIVE_CANCEL';Arg='--confirm-isolated-active-cancel';File='NoCreditResult.txt';Gate='ACTIVE_QUEUED_CANCEL_EXACT_PREFIX_GATE=PASS'}
  )
-$planIds=@($framePlan|ForEach-Object {"A_$_"})+@($matrix.test_id)+@('C01_RESTART_1','C01_RESTART_2')+@($controls.ID)+@('C02_FULL_EOS','C03_PARTIAL_EOS','C04_ZERO_EOS','C06_ACTIVE_CANCEL','C08_POWER_RELEASE','C09_PRIOR_DEFECTS')
+$planIds=@($framePlan|ForEach-Object {"A_$_"})+@($matrix.test_id)+@('C01_RESTART_1','C01_RESTART_2')+@($controls.ID)+@('C02_FULL_EOS','C03_PARTIAL_EOS','C04_ZERO_EOS','C06_INFLIGHT_CANCEL_RACE','C08_POWER_RELEASE','C09_PRIOR_DEFECTS')
 $planIds|ForEach-Object {[pscustomobject]@{ID=$_;State='PLANNED'}}|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'PlannedCases.csv')
 $caseResults=@{}
 $remainingSignal=123 # B39*3s + two C01 3s repeats; not a wall-clock estimate.
@@ -258,7 +259,7 @@ try{
  $phase='USER_BUILD'
  $git=(Get-Command git.exe -ErrorAction Stop).Source
  $files=@(
-  @{Path='product/e02/tools/PcmStep04Test.cpp';Blob='36b32f0aba02e39ea24608073a56e5b3ce2910d2'},
+  @{Path='product/e02/tools/PcmStep04Test.cpp';Blob='c806f699c99c9a2d26dafb58dd5839f41db6e8f9'},
   @{Path='product/e02/consumer/PcmClient.h';Blob='8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed'},
   @{Path='product/e02/audio/Acx/Samples/Shared/PcmContract.h';Blob='4635c4f17110a094595bc2a0a93dab2aa759f5d4'}
  )
@@ -360,7 +361,7 @@ exit /b %errorlevel%
   @{Path='product/e02/consumer/PcmReceiver.cpp';Base='763bd2865e5e4905100fde30d10f104951380c06';Diagnostic='763bd2865e5e4905100fde30d10f104951380c06'},
   @{Path='product/e02/provenance/E02_Acquisition_1ms.patch';Base='bb18dc26f5c8fbde287ccf99444b8fc67bc56a18';Diagnostic='bb18dc26f5c8fbde287ccf99444b8fc67bc56a18'},
   @{Path='product/e02/provenance/source_blobs.csv';Base='7bff2b546faddcda984b6f15097c68685670c320';Diagnostic='7bff2b546faddcda984b6f15097c68685670c320'},
-  @{Path='product/e02/tools/PcmStep04Test.cpp';Base='855cce69021fe14718e5a2682dda9122107f164e';Diagnostic='36b32f0aba02e39ea24608073a56e5b3ce2910d2'}
+  @{Path='product/e02/tools/PcmStep04Test.cpp';Base='855cce69021fe14718e5a2682dda9122107f164e';Diagnostic='c806f699c99c9a2d26dafb58dd5839f41db6e8f9'}
  )
  foreach($f in $files){
   $dest=Join-Path $srcRoot $f.Path
@@ -661,7 +662,7 @@ exit /b %errorlevel%
  $suppClock.Stop()
  AssertIdentity $newSys $newInfHash 'AfterSupplement'
  $phase='MANDATORY_REMAINDER_HOLD'
- throw 'HOLD: actual EOS C02-C04, active cancellation, C08 power/release, C09 closure, independent raw evidence and approved thresholds remain open'
+ throw 'HOLD: actual EOS C02-C04, in-flight cancellation race, C08 power/release, C09 closure, independent raw evidence and approved thresholds remain open'
 }catch{
   $stopReason=$_.Exception.Message
  $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'Failure.txt') -Encoding UTF8
