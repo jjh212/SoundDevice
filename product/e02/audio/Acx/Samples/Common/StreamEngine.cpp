@@ -774,6 +774,17 @@ CStreamEngine::ScheduleNextPass()
             }
         }
         delay = -(LONGLONG)(nextPacketTime - currentTime);
+        if (m_RebaseRenderDueAtArm)
+        {
+            // Pass the selected deadline to the relative timer without adding
+            // the time spent evaluating the spacing floor and repayment.
+            const ULONGLONG armTime = KSCONVERT_PERFORMANCE_TIME(
+                m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+            if (armTime >= currentTime && armTime < nextPacketTime)
+            {
+                delay = -(LONGLONG)(nextPacketTime - armTime);
+            }
+        }
     }
 
     // R5.2: compensate observed wake excess for Ultra and legacy 49; leave the R4
@@ -952,10 +963,11 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
             }
             allocation = min(allocation, MmGetMdlByteCount(mdl));
         }
-        // Cache only the added Ultra paths from the validated native format.
+        // Cache the timing paths selected by the validated native format and frame count.
         // The original R5.2 path is selected directly in ScheduleNextPass.
         m_R52LowFrameCandidate = false;
         m_R52WakeLeadAllowed = false;
+        m_RebaseRenderDueAtArm = false;
         const auto& f = m_PcmSource.format;
         const bool supportedRate = f.sampleRate == 44100 || f.sampleRate == 48000 ||
             f.sampleRate == 88200 || f.sampleRate == 96000 ||
@@ -971,12 +983,17 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
             f.avgBytesPerSec && m_PacketSize % f.blockAlign == 0)
         {
             const ULONG frames = m_PacketSize / f.blockAlign;
-            const ULONGLONG mapped = (52ull * f.sampleRate + 24000ull) / 48000ull;
+            const auto mappedFrames = [sampleRate = f.sampleRate](ULONGLONG framesAt48k)
+            {
+                return (framesAt48k * sampleRate + 24000ull) / 48000ull;
+            };
             const ULONGLONG period = (ULONGLONG)m_PacketSize * HNS_PER_SEC / f.avgBytesPerSec;
             const bool legacy48k16 = f.sampleRate == 48000 && f.encoding == 1 &&
                 f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
-            m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mapped;
+            m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mappedFrames(52);
             m_R52WakeLeadAllowed = m_R52LowFrameCandidate;
+            m_RebaseRenderDueAtArm =
+                frames == mappedFrames(72) || frames == mappedFrames(480) || frames == mappedFrames(4800);
         }
         PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
                            allocation, m_FirstPacketOffset);
@@ -993,6 +1010,7 @@ VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
     m_R52LowFrameCandidate = false;
     m_R52WakeLeadAllowed = false;
+    m_RebaseRenderDueAtArm = false;
     CStreamEngine::FreeRtPackets(Packets, PacketCount);
 }
 
