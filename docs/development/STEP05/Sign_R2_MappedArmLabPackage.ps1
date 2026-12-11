@@ -158,7 +158,7 @@ try {
         @('LabPackage/AudioCodec.sys',$sys), @('LabPackage/AudioCodec.inf',$inf), @('LabPackage/AudioCodec.cat',$cat)
     )
     foreach ($pair in $pairs) {
-        $matchesInZip = @($zip.Entries | Where-Object { ($_.FullName -replace '\\','/') -ceq $pair[0] })
+        $matchesInZip = @($zip.Entries | Where-Object { ($_.FullName -replace '\\','/') -ieq $pair[0] })
         $entry = $matchesInZip | Select-Object -First 1
         if ($matchesInZip.Count -ne 1 -or $entry.Length -ne (Get-Item -LiteralPath $pair[1]).Length) {
             throw "Missing or truncated lab ZIP entry: $($pair[0])"
