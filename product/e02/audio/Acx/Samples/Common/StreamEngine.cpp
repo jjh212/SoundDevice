@@ -587,11 +587,16 @@ CStreamEngine::s_EvtStreamPassCallback(
 #endif
             const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
                 This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
-            const ULONGLONG remaining = This->m_R5FloorHns > arm ? This->m_R5FloorHns-arm : 1;
-            const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
-            ASSERT(pending == FALSE);
-            UNREFERENCED_PARAMETER(pending);
-            return;
+            // Do not enqueue another timer if the existing floor has already
+            // elapsed during the guard's observation/trace path.
+            if (arm < This->m_R5FloorHns)
+            {
+                const ULONGLONG remaining = This->m_R5FloorHns - arm;
+                const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
+                ASSERT(pending == FALSE);
+                UNREFERENCED_PARAMETER(pending);
+                return;
+            }
         }
         This->m_R5FloorHns = 0;
     }
@@ -794,6 +799,22 @@ CStreamEngine::ScheduleNextPass()
         m_R5FloorHns = m_LastRenderNotifyHns + lowFrameFloor;
         m_R5WakeDueHns = arm + wait;
         delay = -(LONGLONG)wait;
+    }
+
+    // Keep the already selected deadline in QPC time for the tested
+    // 48k/16-bit non-Ultra render modes. WDF takes a relative interval:
+    // time spent since currentTime must not be added again at the arm.
+    // First RUN, capture, other native modes and the R5.2 lead path are unchanged.
+    if (m_DeferRenderCatchup && !lowFrameCandidate && bytesPerSecond == 192000 &&
+        (m_PacketSize == 288 || m_PacketSize == 1920 || m_PacketSize == 19200) &&
+        m_LastRenderNotifyHns && m_LastRenderNotifyHns >= m_StartTime &&
+        m_LastRenderNotifyHns <= currentTime && delay < 0)
+    {
+        const ULONGLONG target = currentTime + (ULONGLONG)(-delay);
+        const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
+            m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+        const ULONGLONG remaining = target > arm ? target - arm : 1;
+        delay = -(LONGLONG)remaining;
     }
 
     // Start the timer for our next pass! Note the timer isn't periodic.
