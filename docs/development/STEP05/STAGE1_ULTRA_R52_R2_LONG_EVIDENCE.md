@@ -1,0 +1,28 @@
+# STEP05·06·07 — U01-R2 long-run evidence supplement and independent review request
+[한국어](STAGE1_ULTRA_R52_R2_LONG_EVIDENCE_KO.md)
+
+[Directive](https://github.com/jjh212/SoundDevice/blob/fa84161637b5ca68612f29c97ea7e985d38b719b/docs/development/STEP05/STAGE1_ULTRA_R52_R2_LONG_REVIEW_KO.md). Existing trial, product, tester, runner and raw frozen. No new trial/build/sign/install. Overall HOLD.
+[Format map](STAGE1_ULTRA_R52_R2_LONG_FORMAT_MAP.csv) · [P1 gap projections](STAGE1_ULTRA_R52_R2_LONG_QPC.csv) · [A72 B53/B55 projections](STAGE1_ULTRA_R52_R2_LONG_B53.csv)
+[StreamEngine.cpp fixed source](https://github.com/jjh212/SoundDevice/blob/1cc792f2c234e2e0985143571127f1b17b3d6677/product/e02/audio/Acx/Samples/Common/StreamEngine.cpp#L674-L797) · [PcmDiagTimer detail encoding](https://github.com/jjh212/SoundDevice/blob/1cc792f2c234e2e0985143571127f1b17b3d6677/product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp#L520-L529)
+
+## 1. Verifier access
+| Private Library package (exact name) | Bytes | SHA256 |
+|---|---:|---|
+| U01_R2_Long_Verifier_Metadata.zip | 368099 | E953A4426B0C98A807D79EF4EA76C056DBBA0114C3E8894CA4B60EE2B84715D5 |
+| U01_R2_Long_Verifier_Trace.zip | 57818631 | 11035EDBC9D31FED2C2C506E20D1803DD8E0E0B9040E07BB818A5952CA9337CF |
+
+180s canonical ZIP 592027283B / AA9F1A04A42E9355236A25C10C50A81E06BD1B11D0E175CB68DF2B1BD0CC6D7A; 60s canonical ZIP 380663693B / 8EE6A35FBDD3285EE9B6AD93EEB6BBF2719D91845B360849B9E8C49D5D9DFABB.
+180s FileHashes.csv SHA256 9BA9B5DC8365F792B8991F86822EF86BAD9B7228AC881E2EB0CA591407A61AF1; Trials.csv FC383F9C9F437050263BF9822C9DDCB5D69D00350304E386D6ECA250A2CEB7E5; 60s Trials.csv 0293E7BD66965EEF402DB91FF8D1B80E7927D35776A2EBD390F2200474162CE0.
+
+Public repository: no private workstation paths/endpoint GUIDs/process information published. Two small packages uploaded to user private Library; both successfully rematerialized in implementer context, actual SHA256 matched, ZIP CRC passed. Verifier should locate exact names in private Library and materialize raw; independent context authorization not yet verified. No extra designer field work. Public projections are selected nonpersonal columns, not full original replacement.
+Metadata 569 original entries(including13 from 60s) + derived mapping,45-case PCM provenance ledger, README =572 entries. Both manifests/Trials/affected Context, 180s all45 Context/Clock/DelayMetrics/Results/Terminal/Negotiation/Resources etc, controls, identity/reuse/marker/restore/signature records. Trace14 original entries + README=15: entire A52/B05/A72 Boundary/P2_observations/Submissions/DelayObservations, A52 P2.bin and manifest. Only path separators normalized, original entry bytes preserved. Independent method: verify each length/SHA256 against corresponding original manifest; derived separate. Both original ZIP hashes rechecked; 180s994/994 manifest recheck no errors. Used existing restored ZIP this turn; mounted .002 length263045120B differs from previously reported277454709B. No claim of new split reconstruction; verified canonical ZIP used.
+Actual identity/reuse/marker/restore records included, not loaded-memory attestation. SYS/INF/CAT/EXE and P1 ETLs excluded from small packages. Prior implementer actual artifact hash check retained, not independent verifier binary rehash. A52 payload/seed/observations included to reproduce prior independent full check. Other44 independent regenerated payload comparison not performed; 45 Results/terminal/manifest and P1/P2 hash ledger supplied. No independent P1 ETL decode. If private Library access fails, public extracts permit arithmetic review only, raw HOLD.
+
+## 2. D-U01-R2-META-01
+Direct comparison of each 60s and 180s Trials45 rows and actual45 Context files: same11 IDs erroneous each,22 rows total, other34 each match ValidBits. Separate format map. CSV1 vs Context16/24/32; actual tester invocation and Context gate precede Ultra evaluation variable collision. No original CSV/runner edits. Future distinct variable and baseline provenance mapping only after separate approval. No correction/closure approval here.
+
+## 3. Three excursions and A72 B53
+10MHz QPC. QPC table selected original observation and submission columns. A52 22359→22360 2.1762ms(+9.533us),33735→33736 2.2863ms(+119.633us), B05 896→897 2.2211ms(+44.229us). Same generation pre-ReleaseBuffer precedes previous P1 by .9295/.9822/.9560ms. Not actual callback/ACX admission observation. First A52 P1→P2 .4639ms, second .0334ms, B05 .0510ms. Subsequent B54 extensions5453/6745/5191HNS, A52 subsequent B58 2237/2152HNS. Trace chronology does not establish B54/58 as cause of an already observed gap. B58 floor remainder, B54 reservation extension; sparse B50, no complete timer wake/notify-return/lock latency observations. No supply loss/late; root cause unresolved.
+A72 P1 42005→42006 2.4857ms <2T3ms. B53 seq252182 packet42007 QPC338954504699,46.8us after preceding P1, detail2567HNS(.2567ms). Source L683–715 non-low-frame overdue branch adds delay+positivePeriod to m_GlitchAdjust, period15000HNS at72/48k; event adds17567HNS=1.7567ms. Following B55 9×1875+692=17567HNS (separate projection). B56−B55 alone cannot imply negative debt: B53 addition matters. Not full internal debt attestation or proof of external scheduling cause. A72 screen PASS; max jitter1.0039ms still exceeds target.
+## 4. Status
+Reported PCM45/45,normal screen43/45,controls3/3,long R2 1/4,A52 R6.2 numeric4/13 within and9 exceeded, continuity separately failed. No threshold change. EOS C02/03/04,C06 in-flight,C08/C09,historical raw,driver-only/pool/MDL/leak OPEN/HOLD. Stage2/3 locked. Evidence supplement only; independent access/review and designer final decision pending. No recommendation for another trial or endless optimization.
