@@ -1,0 +1,29 @@
+# SUB06 결과 — PCM 무손실 PASS, 클럭 개선 FAIL
+[English](SUB06_PCM_RESULT.md) | 한국어
+
+2026-12-11 KST. 48k PCM16 stereo exclusive/event 44 frames 10초, 기존 tester 재사용, 7 credits, Pro Audio MMCSS. 유튜브 별도 출력, 부하 비통제, DSD512 동시 미시험. 후보 44 한정 floor 7500→6500HNS, 기타 소스 보존. 실제 빌드/시험서명/설치/복구 성공, 사용자 모드 재빌드 없음. 증분 빌드 명령을 사용했으나 로그상 공통/드라이버 여러 TU 재컴파일. 기존 제품 파일 및 live endpoint 복구 확인(loaded-memory attestation 아님). ZIP/바이너리 현장 보존, 공개 업로드 안 함.
+
+Runner e5c50a6d9bcce64b274b23351caa0097d8047e72; driver 406a45e1a1c1822656d1c790e7a4693153286e89; tester ee09f33690a12d34523383a774398e9b899d177d.
+ZIP STEP07_SUB06_PCM_20261211-125922_51ab2166.zip, 5719562 bytes, SHA256 E2E84DA3F0D46B928AC7D32E2092E9DDE07A26B8F02DB342B77166FF4F285CD4.
+Manifest SHA256 1600CCEC3B8593D55E196705979C19665FF5DB822A3AE82B0FA78D4E01092DA8.
+BuildIdentity 97136EE237F180ECB7863F6C1A5CC1ACC0814DCE31668F804628237146A8A6A7; RunStatus 48E7BBA4456DC0C7DCB62F76D4E8B7DB4298BF5EC513E1BF78635A7C67E077F6; SourceBlobs 7F53B491C8FEF4D1468577CFA223B07DB4891DA6CF974BDB4027EC4CE16D1A3D; Trials 96F21FC9DCC55CE5A452F139D2309D295309D84713B8A8BAFA0554BE3DA0135C.
+Signed SYS 94D9262D73ADC5B74DEF5EE8B280986E742CEC0D2D1F1841E5E704C7CDEB0259; unsigned SYS 1B4BEA26160532D2E91B4AD8A00C7C54243D214AE7B8558FCC036F23CF8E32F5; INF 3655F89F217165D38DC3D5CB5C9818DB3ADE57D17F81C558AC0FAB71A4502FFE; CAT 5389D4E80C212ECB8A61076108A68E75B8A06A6BA732A6580E63E23C6FAF6CBB; tester DDDC1A3D8B560AD74869DF93CF2F6ABBCACE0D2496035AF41A9DCC843898C31E.
+
+|Metric|SUB05 F44|SUB06 F44|
+|---|---:|---:|
+|Floor HNS|7500|6500|
+|Exact frames|480084|480084|
+|Effective Hz|43139.7387164|43044.4371716|
+|Drift ms|1126.5194|1151.1516|
+|Jitter P99/max ms|.309033333333/.679733333333|.239833333333/.653633333333|
+|Gaps >2T|0|0|
+|B56 added ms|1126.729|1153.5397|
+|B55 repaid ms|.6441|2.6293|
+|T01 P50/P99/max ms|2.0077/2.3150/2.8052|1.7576/2.1534/2.7732|
+|T12 P50/P99/max ms|.0057/.04533/.4824|.2898/.54526/.7618|
+|T02 P50/P99/max ms|2.0154/2.3627/2.8763|2.0228/2.4964/2.9788|
+|Process CPU % (one core)|1.9468|6.5179|
+
+Manifest 64/64 크기/해시 일치, manifest만 추가. P2.bin 독립 검사: 10911 records, record_seq 및 first_frame 연속, 480000 합성 token 및 zero tail 84 전수 일치. 현장 P1/P2 exact 보고; P1 ETL 별도 독립 디코드 미수행. B13=0, B40/41=4/3, ETW lost/malformed=0, terminal5/3, accepted=published, pending/inflight=0. T01/T02는 제출 QPC와 P1/P2 observations를 480000 signal frames에 매핑, frame-weighted percentile; T12 10911 records, QPC 10MHz. CPU는 최초/최종 Resources 차분, 커널 단독 아님. Peak working set 14462976, private max 5234688 bytes, 장기 누수 미판정.
+
+B54=9217, B55=84, B56=1608, B58=6803; B58 잔여 median .1434ms, max .1884ms. 공급 간격 평균 1.02219944994ms. B56−B55=1150.9104ms로 실측 drift와 근접. 지터 개선에도 공급률, drift, T12 악화. 48k 목표 미달; 0.65ms 후보 미채택, SUB05 보존. 단일 비통제 실행으로 인과관계 확정 불가. 계획대로 추가 floor 하향 시험 금지. 후속은 기존 클럭/타이머 및 재예약 경계의 원인 분석부터 수행하고 무근거 신규 파라미터 변경 금지. 통합 05~07 승인 및 포맷/부하/수명주기 검증 미완. 제품 소스 변경 없음.
