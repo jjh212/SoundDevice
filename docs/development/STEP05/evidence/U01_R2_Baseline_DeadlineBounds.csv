@@ -1,0 +1,4 @@
+case,packet,rate_hz,frames,observed_gap_ms,pre_release_margin_ms,branches_between_previous_two_p1,branches_between_gap_p1,post_b54_delay_ms,post_b54_extension_hns,failed_p1_lateness_min_ms,failed_p1_lateness_max_ms,previous_p1_lateness_min_ms,previous_p1_lateness_max_ms
+A52,22360,48000,52,2.1762,0.9295,0,0,0.0435,5453,0.8351,0.8787,-0.2578,-0.2141
+A52,33736,48000,52,2.2863,0.9822,0,0,0.0075,6745,1.0003,1.0079,-0.2027,-0.1950
+B05,897,44100,48,2.2211,0.9560,0,0,0.0101,5191,0.8474,0.8576,-0.2853,-0.2750
