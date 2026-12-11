@@ -57,12 +57,23 @@ try{
  Checked $sign @('remove','/s',$sys) 'StripRollbackCopy.log'
  $unsigned=Hash $oldCompare
  if((Hash $sys) -ine $unsigned){throw 'Unsigned comparison mismatch before signing'}
- if((Get-AuthenticodeSignature -LiteralPath $sys).Status -ne 'NotSigned'){throw 'Rollback copy still signed'}
+ # Check the PE embedded certificate directory, not catalog-based signature discovery.
+ $fs=[IO.File]::OpenRead($sys);$reader=New-Object IO.BinaryReader($fs)
+ try{
+  if($reader.ReadUInt16() -ne 0x5a4d){throw 'Invalid DOS header'}
+  $fs.Position=0x3c;$pe=[long]$reader.ReadUInt32()
+  if($pe -lt 0x40 -or $pe+176 -gt $fs.Length){throw 'Invalid PE header'}
+  $fs.Position=$pe;if($reader.ReadUInt32() -ne 0x4550){throw 'Invalid PE signature'}
+  $fs.Position=$pe+24;if($reader.ReadUInt16() -ne 0x20b){throw 'Expected PE32+'}
+  $fs.Position=$pe+24+144
+  if($reader.ReadUInt32() -ne 0 -or $reader.ReadUInt32() -ne 0){throw 'Embedded certificate directory still present'}
+ }finally{$reader.Dispose()}
  $phase='ISSUE'
  $cert=New-SelfSignedCertificate -Type CodeSigningCert -Subject ('CN=DSDPCM Isolated Lab '+(Get-Date -Format yyyyMMdd-HHmmss)) -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddDays(7)
  $thumb=$cert.Thumbprint
  if(-not $cert.HasPrivateKey -or $thumb -eq $oldThumb -or (Get-Date).AddMinutes(60) -ge $cert.NotAfter){throw 'New signer identity or validity mismatch'}
- if(-not ($cert.EnhancedKeyUsageList.ObjectId.Value -contains '1.3.6.1.5.5.7.3.3')){throw 'Code signing EKU missing'}
+ $eku=@($cert.Extensions|Where-Object {$_.Oid.Value -eq '2.5.29.37'})
+ if($eku.Count -ne 1 -or -not ($eku[0].EnhancedKeyUsages.Value -contains '1.3.6.1.5.5.7.3.3')){throw 'Code signing EKU missing'}
  $phase='APPROVED_PUBLIC_TRUST'
  $public=Join-Path $work 'LabSigner.cer'
  Export-Certificate -Cert $cert -FilePath $public -Type CERT|Out-Null
