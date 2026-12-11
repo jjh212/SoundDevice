@@ -30,15 +30,15 @@ Environment:
 #include "device.tmh"
 #endif
 
-// SoundDeviceLab: experimental render-only 1 ms minimum; no PCM transformation.
+// SoundDeviceLab: HQ03 experimental render-only 2 ms minimum; no PCM transformation.
 static const DEVPROPKEY SdLabPacketKey = {{0x9404f781,0x7191,0x409b,{0x8b,0x0b,0x80,0xbf,0x6e,0xc2,0x29,0xae}},2};
 static struct {
     KSAUDIO_PACKETSIZE_CONSTRAINTS2 Base;
     KSAUDIO_PACKETSIZE_PROCESSINGMODE_CONSTRAINT Additional[1];
 } SdLabPacketConstraints = {
-    {10000, FILE_BYTE_ALIGNMENT, 0, 2,
-        {{STATIC_AUDIO_SIGNALPROCESSINGMODE_RAW, 0, 10000}}},
-    {{STATIC_AUDIO_SIGNALPROCESSINGMODE_DEFAULT, 0, 10000}}
+    {20000, FILE_BYTE_ALIGNMENT, 0, 2,
+        {{STATIC_AUDIO_SIGNALPROCESSINGMODE_RAW, 0, 20000}},
+    {{STATIC_AUDIO_SIGNALPROCESSINGMODE_DEFAULT, 0, 20000}}
 };
 UNICODE_STRING g_RegistryPath = { 0 };      // This is used to store the registry settings path for the driver
 
