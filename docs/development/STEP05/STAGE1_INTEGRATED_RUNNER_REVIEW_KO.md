@@ -1,0 +1,14 @@
+# STEP05·06·07 — 통합 실행기 중간 독립 검토 및 잔여 구현 지시
+[English](STAGE1_INTEGRATED_RUNNER_REVIEW.md)
+
+2026-12-11 KST. [후보 실행기](https://github.com/jjh212/SoundDevice/blob/b259e27e224beb8c8bd7a1b21db6fbfd95fc8759/docs/development/STEP05/Run_Integrated_60_180_180.ps1) blob dec58d419c157425a0e692d7835493b8df5c94ca, [구현 보고](https://github.com/jjh212/SoundDevice/blob/3d4f937c7a999cb93f11eb68101a4a90fad74305/docs/development/STEP05/STAGE1_INTEGRATED_RUNNER_PROGRESS_KO.md). 기존 [재사용 승인](STAGE1_MEASUREMENT_REUSE_REVIEW_KO.md) 유지. 연구 후보와 23cb2db62b1b3050189684434ecc3b778bc15911의 비절단 재귀 tree 비교 결과 product/e02 44/44 동일; 실행기 diagnostic source map 44/44 일치. HQ04 runner blob 0be732b9c0a8b810766822dafa85cd85760d6c55 확인. 내장 CSV와 확정 STAGE1_NATIVE_FORMAT_MATRIX.csv 39/39 내용 동일(줄끝/외부 공백 제외). 재사용 적합, 새 제품 코드 없음.
+
+## 필수 수정/잔여만
+- R-01: 522~531,581~588. 현재 첫 성능 제안 미충족/협상 실패/diagnostic 실패에서 throw하여 A4/B39/C 잔여 전체가 중단된다. 설계자 최신 결정은 전체 승인 범위 시험 후 선정, 미충족도 비교 자료로 확보. 성능 제안 초과는 PCM 무결성/실행 안전 gate와 분리 기록; 안전하게 종료되고 identity/terminal/복구 확인된 독립 시험의 경우 다음 시험 진행. 협상 거부도 명확한 정상 거부·안전 정리 확인 시 해당 행 FAIL/HOLD 기록 후 진행. 안전/신원/실제 fault 정리 불능·deadline에서는 즉시 중단. 성능 목표 미달을 PASS로 바꾸지 않음. 모든 A/B/C ID 사전 목록 및 미실행 사유 기록(현재 matrix는 A 뒤 생성, 조기 실패 시 B 전체 누락, control 미실행 행 일부 없음). 최종 stage PASS는 모든 필수 gate 충족 및 실제 독립 검토. 
+- R-02: 495~517 B SHORT_FORMAT은 3초 integrity/negotiation/continuity 판정이지 장기 성능 통과 아님. 실제 공급률/clock drift/intervals 및 T01/T12/T02/phase/resource 증거 검토 연결. bit-perfect만으로 realtime 보장 금지. R2 성능 수치는 제안, 기존 관측과 차이(예 HQ04 jitter P99 480=.6393,4800=.6770 >.6) 표시 후 F-04 사전 기준 최종 확인. 성능 비교를 위한 값 기록과 최종 합격 판단 분리, 승인 없는 완화 금지.
+- R-03: 577~605 stopwatch 및 시나리오 전 reserve 연결은 적합한 초안. 실제 117초 signal+123초 기타 가용; 1초 reserve/동기 Logged 호출은 실측 소요 상한 아님. 실제 경과, 남은 mandatory, 종료/정리 고려; cap 초과시 HOLD, 무리한 kill 금지. 안전 종료 우선, 새 시나리오 시작 금지. 240초 달성 미검증.
+- R-04: 실제 EOS C02~04, active cancel, C08 power/release, C09 prior defect 및 C01 동일 조건 반복 재시작/new epoch/seq0 증거 완결. 기존 API/측정기 재사용; 가짜 EOS 금지. C05/C06 idle/C07/no-credit 연결만으로 전체 C 통과 아님.
+- R-05: 362~406 동일 binary reuse 분기, stage order/identity checks 적합한 초안. 현재 전역 throw8, stage2/3 throw406, remainder throw609 및 stageState HOLD 고정, PASS 경로 미완. 실제 1차 무부하, 2차 YouTube+web, 3차 foobar+oxmuseEngine→DSD512 DAC+web evidence 및 승인된 frozen/preceding status identity 연결. 464~465 load_threads=0/resource_valid는 외부 부하 증거 아님. 421 INTERACTIVE_LOAD=True 로그도 실제 상태로 수정. Stage2/3 rebuild/sign 금지. 독립 채택/승인 전 잠금 보존.
+- R-06: F-05 raw/manifest 및 독립 재현, 정상/오류별 대응표 완결. 기존 P1 ETL/P2 원자료 활용. 649 status 작성 뒤 660 ZIP 실패시 exit만 바뀌는 잠재 불일치 제거. 12GiB/60분 signer margin 보수 제안: 기존 성공 preflight 범위와 실제 필요성 확인, 임의 보안 변경 금지. signer 만료/복구 조건 미충족시 HOLD; 2/3 재서명 금지.
+ 
+현장 실행 HOLD 유지. 전체 계획/포맷/4모드/1ms/60·180·180/240초 변경 없음. 울트라·저지연 공유 48k 정책은 실측 후 설계자가 결정, 현행 40/32 유지. 중간 대응표/새 연구 반복 금지. 미충족 구현만 완료하여 완성 소스/runner 및 필수 기준 제출. 구현자 구현/테스트→검증자 분석·브리핑→설계자 채택. 검증자는 제품 코드/runner 변경 없음; Windows parser/build/install/실측 미수행.
