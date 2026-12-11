@@ -790,8 +790,14 @@ CStreamEngine::ScheduleNextPass()
             m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
         const ULONGLONG lead = m_R5WakeLeadHns;
         const ULONGLONG remaining = target > arm ? target-arm : 1;
-        const ULONGLONG wait = remaining > lead ? remaining-lead : 1;
+        ULONGLONG wait = remaining > lead ? remaining-lead : 1;
         m_R5FloorHns = m_LastRenderNotifyHns + lowFrameFloor;
+        // Do not deliberately reserve a wake before a known processing floor.
+        // An early callback can only log and re-arm; that second dispatch adds
+        // exposure to scheduling delay under load. Keep the existing callback
+        // guard/re-arm for actual early wakes, and retain lead above the floor.
+        const ULONGLONG floorWait = m_R5FloorHns > arm ? m_R5FloorHns-arm : 1;
+        if (wait < floorWait) wait = floorWait;
         m_R5WakeDueHns = arm + wait;
         delay = -(LONGLONG)wait;
     }
