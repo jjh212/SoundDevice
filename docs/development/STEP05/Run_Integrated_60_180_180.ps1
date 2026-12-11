@@ -37,6 +37,60 @@ $stageState='HOLD';$controlCount=0;$suppClock=$null;$testerHash=$null;$loadState
 $sessions=New-Object 'System.Collections.Generic.HashSet[uint64]'
 $supplement=New-Object 'System.Collections.Generic.List[object]'
 $lowest=0;$passedSeconds=0
+$stopReason='NOT_STARTED'
+ $matrixText=@'
+test_id,rate_hz,container_bits,valid_bits,encoding,mode,target_frames,payload_bytes,seconds
+B01,44100,16,16,1,Ultra,48,192,3
+B02,44100,24,24,1,LowLatency,66,396,3
+B03,44100,32,24,1,Media,441,3528,3
+B04,44100,32,32,1,HighQuality,4410,35280,3
+B05,44100,32,32,3,Ultra,48,384,3
+B06,48000,24,24,1,Ultra,52,312,3
+B07,48000,32,24,1,LowLatency,72,576,3
+B08,48000,32,32,1,Media,480,3840,3
+B09,48000,32,32,3,HighQuality,4800,38400,3
+B10,88200,16,16,1,Media,882,3528,3
+B11,88200,24,24,1,HighQuality,8820,52920,3
+B12,88200,32,24,1,Ultra,96,768,3
+B13,88200,32,32,1,LowLatency,132,1056,3
+B14,88200,32,32,3,Media,882,7056,3
+B15,96000,16,16,1,HighQuality,9600,38400,3
+B16,96000,24,24,1,Ultra,104,624,3
+B17,96000,32,24,1,LowLatency,144,1152,3
+B18,96000,32,32,1,Media,960,7680,3
+B19,96000,32,32,3,HighQuality,9600,76800,3
+B20,176400,16,16,1,Ultra,191,764,3
+B21,176400,24,24,1,LowLatency,265,1590,3
+B22,176400,32,24,1,Media,1764,14112,3
+B23,176400,32,32,1,HighQuality,17640,141120,3
+B24,176400,32,32,3,Ultra,191,1528,3
+B25,192000,16,16,1,LowLatency,288,1152,3
+B26,192000,24,24,1,Media,1920,11520,3
+B27,192000,32,24,1,HighQuality,19200,153600,3
+B28,192000,32,32,1,Ultra,208,1664,3
+B29,192000,32,32,3,LowLatency,288,2304,3
+B30,352800,16,16,1,Media,3528,14112,3
+B31,352800,24,24,1,HighQuality,35280,211680,3
+B32,352800,32,24,1,Ultra,382,3056,3
+B33,352800,32,32,1,LowLatency,529,4232,3
+B34,352800,32,32,3,Media,3528,28224,3
+B35,384000,16,16,1,Ultra,416,1664,3
+B36,384000,24,24,1,LowLatency,576,3456,3
+B37,384000,32,24,1,Media,3840,30720,3
+B38,384000,32,32,1,HighQuality,38400,307200,3
+B39,384000,32,32,3,HighQuality,38400,307200,3
+'@
+ $matrix=@($matrixText|ConvertFrom-Csv)
+ if($matrix.Count -ne 39 -or @($matrix.test_id|Sort-Object -Unique).Count -ne 39){throw 'B matrix identity invalid'}
+ $matrixText|Set-Content -LiteralPath (Join-Path $work 'NativeMatrix.csv') -Encoding UTF8
+ $controls=@(
+  @{ID='C05_C06_IDLE_C07';Arg='--confirm-isolated-control';File='ControlResult.txt';Gate='IDLE_PUBLIC_CONTROL_GATE=PASS'},
+  @{ID='C06_NO_CREDIT';Arg='--confirm-isolated-no-credit';File='NoCreditResult.txt';Gate='NO_CREDIT_EXACT_PREFIX_GATE=PASS'}
+ )
+$planIds=@($framePlan|ForEach-Object {"A_$_"})+@($matrix.test_id)+@('C01_RESTART_1','C01_RESTART_2')+@($controls.ID)+@('C02_FULL_EOS','C03_PARTIAL_EOS','C04_ZERO_EOS','C06_ACTIVE_CANCEL','C08_POWER_RELEASE','C09_PRIOR_DEFECTS')
+$planIds|ForEach-Object {[pscustomobject]@{ID=$_;State='PLANNED'}}|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'PlannedCases.csv')
+$caseResults=@{}
+$remainingSignal=123 # B39*3s + two C01 3s repeats; not a wall-clock estimate.
 function Hash([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
 function Logged([string]$exe,[string[]]$argsList,[string]$log){
  $saved=$ErrorActionPreference
@@ -242,7 +296,7 @@ exit /b %errorlevel%
  $os=Get-CimInstance Win32_OperatingSystem
  $cpu=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
  $plan=(& powercfg.exe /getactivescheme|Out-String).Trim()
- @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=1;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=240;PlannedNormal=43;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load='Normal baseline, actual environment review pending';FieldApproval=$false}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
+ @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=1;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=240;PlannedNormal=45;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load='Normal baseline, actual environment review pending';FieldApproval=$false}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
  $git=(Get-Command git.exe -ErrorAction Stop).Source
  $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
  $vs=& $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath|Select-Object -First 1
@@ -418,7 +472,7 @@ exit /b %errorlevel%
    $script:phase=$label;++$script:attempted
    if((Hash $exe) -ne $testerHash){throw 'Tester bytes changed'}
    $dir=Join-Path $work $label
-   Write-Host "FRAMES=$frames TRIAL=$i/$($durationPlan.Count) PRIORITY=$priority LOAD_THREADS=$loadThreads SECONDS=$seconds INTERACTIVE_LOAD=True"
+   Write-Host "FRAMES=$frames TRIAL=$i/$($durationPlan.Count) PRIORITY=$priority LOAD_THREADS=$loadThreads SECONDS=$seconds STAGE=$Stage EXTERNAL_LOAD_EVIDENCE=$loadState"
    $savedPriority=[Environment]::GetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY','Process')
    try{
     [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY',$priority,'Process')
@@ -434,7 +488,7 @@ exit /b %errorlevel%
    $pcmPass=$false
    if(Test-Path -LiteralPath $result -PathType Leaf){
     $lines=Get-Content -LiteralPath $result
-    $pcmPass=($rc -eq 0 -and $lines -ccontains 'P1_P2_AND_SYNTHETIC_SIGNAL=PASS')
+    $pcmPass=($lines -ccontains 'P1_P2_AND_SYNTHETIC_SIGNAL=PASS')
    }
    $boundary=Join-Path $dir 'Boundary.csv'
    $rows=@()
@@ -492,15 +546,27 @@ exit /b %errorlevel%
     $p=Join-Path $dir $name
     if(-not(Test-Path -LiteralPath $p -PathType Leaf) -or (Get-Item -LiteralPath $p).Length -le 0){$rawOk=$false}
    }
-   $perf='SHORT_FORMAT'
+    $perf='SHORT_FORMAT_NOT_LONG_RUN_APPROVAL'
+    $delay=@();$d=@{};$timingEvidence=$false
+    if($rawOk -and $clockMeasured){
+     $delay=@(Import-Csv -LiteralPath (Join-Path $dir 'DelayMetrics.csv'))
+     foreach($z in $delay){if($d.ContainsKey($z.metric)){throw 'Duplicate delay metric'};$d[$z.metric]=$z}
+     $timingEvidence=($delay.Count -eq 3 -and $d.ContainsKey('T01') -and $d.ContainsKey('T12') -and $d.ContainsKey('T02') -and @($delay|Where-Object {$_.measurement_status -cne 'MEASURED'}).Count -eq 0)
+     foreach($v0 in @($clock.effective_rate_hz,$clock.drift_ms,$clock.rate_error_ppm,$clock.phase_pp_ms,$clock.intervals,$clock.jitter_p99_ms,$clock.jitter_max_ms,$d.T01.p50_ms,$d.T01.p99_ms,$d.T01.max_ms,$d.T12.p50_ms,$d.T12.p99_ms,$d.T12.max_ms,$d.T02.p50_ms,$d.T02.p99_ms,$d.T02.max_ms)){
+      $v=0.0
+      if(-not [double]::TryParse([string]$v0,[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$v) -or [double]::IsNaN($v) -or [double]::IsInfinity($v)){$timingEvidence=$false}
+     }
+     if($timingEvidence -and ([double]$clock.effective_rate_hz -le 0 -or [long]$clock.intervals -le 0)){$timingEvidence=$false}
+    }
    if($seconds -ge 60){
     $perf='HOLD'
     # R2 proposals only; not final accepted performance thresholds.
     $limits=(@{52=@(3.1,3.5,4.1,3.2,4.0,5.1,20,6);72=@(3.1,3.5,4.1,3.2,4.0,5.1,20,6);480=@(20.1,20.5,21.1,20.2,21,22.1,5,2);4800=@(200.1,200.5,201.1,200.2,201,202.1,5,2)})[$frames]
-    if($rawOk -and $clockMeasured){
-     $delay=@(Import-Csv -LiteralPath (Join-Path $dir 'DelayMetrics.csv'))
-     $d=@{};foreach($z in $delay){if($d.ContainsKey($z.metric)){throw 'Duplicate delay metric'};$d[$z.metric]=$z}
-     if($delay.Count -eq 3 -and $d.ContainsKey('T01') -and $d.ContainsKey('T12') -and $d.ContainsKey('T02') -and @($delay|Where-Object {$_.measurement_status -cne 'MEASURED'}).Count -eq 0){
+     if($timingEvidence){
+      if($true){
+
+
+
       $values=@($d.T01.p50_ms,$d.T01.p99_ms,$d.T01.max_ms,$d.T02.p50_ms,$d.T02.p99_ms,$d.T02.max_ms,$clock.rate_error_ppm,$clock.phase_pp_ms,$d.T12.p50_ms,$d.T12.p99_ms,$d.T12.max_ms,$clock.jitter_p99_ms,$clock.jitter_max_ms)
       $allLimits=@($limits)+@(.10,.50,1.0,.6,1.0)
       $perfOk=$true
@@ -514,83 +580,120 @@ exit /b %errorlevel%
      }
     }
    }
-   $pass=($contextOk -and $sessionOk -and $rawOk -and ($perf -in @('PROPOSAL_WITHIN','SHORT_FORMAT')) -and $clockMeasured -and $clock.gaps_over_2T -eq '0' -and $clock.clock_gate -ceq 'PASS' -and $negotiated -eq $frames -and $pcmPass -and $diagnosticSeen -and $faults -eq 0 -and $clockMeasured -and $periodOk)
-   $trials.Add([pscustomobject]@{TestId=$label;Rate=$rate;ContainerBits=$bits;ValidBits=$valid;Encoding=$encoding;SessionUnique=$sessionOk;ContextMatch=$contextOk;RawEvidence=$rawOk;PerformanceProposal=$perf;DeclaredHns=10000;ReportedMinimumHns=$minHns;ReportedDefaultHns=$defaultHns;DevicePeriodValid=$periodOk;Frames=$frames;Trial=$i;ReceiverPriority=$priority;LoadThreads=$loadThreads;LoadEvidenceConfirmed=$loadOk;SecondsTarget=$seconds;NegotiatedFrames=$negotiated;TestExit=$rc;PcmGate=$pcmPass;ClockMeasured=$clockMeasured;MeasurementStatus=$clock.measurement_status;EffectiveHz=$clock.effective_rate_hz;DriftMs=$clock.drift_ms;JitterP99Ms=$clock.jitter_p99_ms;JitterMaxMs=$clock.jitter_max_ms;GapsOver2T=$clock.gaps_over_2T;Branch13=$faults;Branch53=$recoveries;Branch54=$spacing;Branch55=$repayments.Count;RepaidMs=$repayMs;Branch56=$rebaseRows.Count;Added56Ms=$rebaseMs;Branch57=$leadRows.Count;LastSampledLeadMs=$leadLastMs;Branch58=$guardRows.Count;ConsumerSchedulingConfirmed=$schedulingOk;DiagnosticEventsPresent=$diagnosticSeen;SlotObservationsPresent=$slotSeen;Pass=$pass})
+    # Actual v1 terminal evidence, not the performance proposal, controls continuation.
+    $clean=$false;$preArmReject=$false
+    $terminalFile=Join-Path $dir 'TerminalStatus.bin'
+    if(Test-Path -LiteralPath $terminalFile -PathType Leaf){
+     $tb=[IO.File]::ReadAllBytes($terminalFile)
+     if($tb.Length -eq 104 -and [BitConverter]::ToUInt32($tb,0) -eq 1 -and [BitConverter]::ToUInt32($tb,4) -eq 104){
+      $state=[BitConverter]::ToUInt32($tb,16);$reason=[BitConverter]::ToUInt32($tb,20)
+      $clean=($state -eq 5 -and $reason -in @(2,3) -and [BitConverter]::ToUInt64($tb,8) -gt 0 -and [BitConverter]::ToUInt64($tb,24) -eq [BitConverter]::ToUInt64($tb,40) -and [BitConverter]::ToUInt64($tb,32) -eq [BitConverter]::ToUInt64($tb,48) -and [BitConverter]::ToUInt64($tb,64) -eq 0 -and [BitConverter]::ToUInt32($tb,72) -eq 0 -and [BitConverter]::ToUInt32($tb,76) -eq 0 -and [BitConverter]::ToUInt64($tb,80) -gt 0 -and [BitConverter]::ToUInt32($tb,96) -eq 0 -and [BitConverter]::ToUInt32($tb,100) -eq 0)
+     }
+    }
+    # Known pre-ARM rejection only; no terminal, caps or trace may exist.
+    $failureFile=Join-Path $dir 'Failure.txt'
+    if($rc -eq 2 -and -not (Test-Path -LiteralPath $terminalFile) -and -not (Test-Path -LiteralPath (Join-Path $dir 'Caps.bin')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'P1.etl')) -and (Test-Path -LiteralPath $failureFile)){
+     $f=Get-Content -LiteralPath $failureFile -Raw
+     $preArmReject=($f -match '(?i)^HOLD_OR_FAIL: (exact (extensible|PCM) format unsupported|Initialize exclusive/event) HRESULT=0x88890008\s*$' -or $f -match '^HOLD_OR_FAIL: exact requested frames not negotiated\s*$')
+    }
+    $integrity=($contextOk -and $sessionOk -and $rawOk -and $negotiated -eq $frames -and $pcmPass -and $diagnosticSeen -and $faults -eq 0 -and $periodOk -and $clean)
+    $continuity=($timingEvidence -and $clock.gaps_over_2T -eq '0' -and $clock.clock_gate -ceq 'PASS')
+    $pass=($integrity -and $continuity -and $rc -eq 0)
+    $caseResult=if($preArmReject){'FAIL_NEGOTIATION'}elseif(-not $pass){'FAIL_OR_HOLD_INTEGRITY_CONTINUITY'}elseif($seconds -lt 60){'SHORT_SCREEN_OK_LONG_RUN_NOT_APPROVED'}elseif($perf -eq 'PROPOSAL_EXCEEDED'){'PERFORMANCE_PROPOSAL_EXCEEDED'}elseif($perf -eq 'PROPOSAL_WITHIN'){'PERFORMANCE_PROPOSAL_WITHIN_REVIEW_PENDING'}else{'HOLD_PERFORMANCE_EVIDENCE'}
+    $caseResults[$label]=[pscustomobject]@{ID=$label;Result=$caseResult;Reason=$perf;CleanupConfirmed=$clean;PreArmReject=$preArmReject}
+   $trials.Add([pscustomobject]@{TestId=$label;Rate=$rate;ContainerBits=$bits;ValidBits=$valid;Encoding=$encoding;SessionUnique=$sessionOk;ContextMatch=$contextOk;RawEvidence=$rawOk;PerformanceProposal=$perf;CaseResult=$caseResult;IntegrityGate=$integrity;ContinuityGate=$continuity;TimingEvidence=$timingEvidence;CleanupConfirmed=$clean;PreArmReject=$preArmReject;PhasePPMs=$clock.phase_pp_ms;RateErrorPpm=$clock.rate_error_ppm;Intervals=$clock.intervals;T01P50=$d.T01.p50_ms;T01P99=$d.T01.p99_ms;T01Max=$d.T01.max_ms;T12P50=$d.T12.p50_ms;T12P99=$d.T12.p99_ms;T12Max=$d.T12.max_ms;T02P50=$d.T02.p50_ms;T02P99=$d.T02.p99_ms;T02Max=$d.T02.max_ms;DeclaredHns=10000;ReportedMinimumHns=$minHns;ReportedDefaultHns=$defaultHns;DevicePeriodValid=$periodOk;Frames=$frames;Trial=$i;ReceiverPriority=$priority;LoadThreads=$loadThreads;InternalWorkerResourceEvidence=$loadOk;ExternalLoadEvidence=$loadState;SecondsTarget=$seconds;NegotiatedFrames=$negotiated;TestExit=$rc;PcmGate=$pcmPass;ClockMeasured=$clockMeasured;MeasurementStatus=$clock.measurement_status;EffectiveHz=$clock.effective_rate_hz;DriftMs=$clock.drift_ms;JitterP99Ms=$clock.jitter_p99_ms;JitterMaxMs=$clock.jitter_max_ms;GapsOver2T=$clock.gaps_over_2T;Branch13=$faults;Branch53=$recoveries;Branch54=$spacing;Branch55=$repayments.Count;RepaidMs=$repayMs;Branch56=$rebaseRows.Count;Added56Ms=$rebaseMs;Branch57=$leadRows.Count;LastSampledLeadMs=$leadLastMs;Branch58=$guardRows.Count;ConsumerSchedulingConfirmed=$schedulingOk;DiagnosticEventsPresent=$diagnosticSeen;SlotObservationsPresent=$slotSeen;NormalScreenPass=$pass})
    $trials|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'Trials.csv')
    # Identity checked at group boundaries.
    Write-Host "FRAMES=$frames TRIAL=$i PCM=$pcmPass CLOCK_MEASURED=$clockMeasured BRANCH53=$recoveries BRANCH54=$spacing BRANCH55=$($repayments.Count) REPAID_MS=$repayMs BRANCH56=$($rebaseRows.Count) ADDED56_MS=$rebaseMs BRANCH57=$($leadRows.Count) LEAD_MS=$leadLastMs BRANCH58=$($guardRows.Count) PASS=$pass"
-   if(-not $pass){
-    if($negotiated -ne $frames){throw "Negotiation not confirmed for $frames frames; stop frame screen"}
-    if(-not $pcmPass){throw "PCM failure at $label; stop frame screen"}
-    throw "Diagnostic gate not met at $label; stop frame screen"
-   }
-   ++$script:completed;$script:passedSeconds+=$seconds
+    if(-not ($clean -or $preArmReject)){throw "Unsafe or unknown cleanup at $label; no next trial"}
+    if(-not $pass){
+     AssertIdentity $newSys $newInfHash ("AfterFailed_"+$label)
+     $null=Probe ("AfterFailed_"+$label+"_Endpoint")
+    }
+    if($pass){++$script:completed;$script:passedSeconds+=$seconds}
+
+
+
+
+
  }
  AssertIdentity $newSys $newInfHash 'BeforeA'
  foreach($frames in $framePlan){Invoke-NormalTrial ('A_'+$frames) 48000 16 16 1 $durationPlan[0] $frames}
  AssertIdentity $newSys $newInfHash 'AfterA'
- $matrixText=@'
-test_id,rate_hz,container_bits,valid_bits,encoding,mode,target_frames,payload_bytes,seconds
-B01,44100,16,16,1,Ultra,48,192,3
-B02,44100,24,24,1,LowLatency,66,396,3
-B03,44100,32,24,1,Media,441,3528,3
-B04,44100,32,32,1,HighQuality,4410,35280,3
-B05,44100,32,32,3,Ultra,48,384,3
-B06,48000,24,24,1,Ultra,52,312,3
-B07,48000,32,24,1,LowLatency,72,576,3
-B08,48000,32,32,1,Media,480,3840,3
-B09,48000,32,32,3,HighQuality,4800,38400,3
-B10,88200,16,16,1,Media,882,3528,3
-B11,88200,24,24,1,HighQuality,8820,52920,3
-B12,88200,32,24,1,Ultra,96,768,3
-B13,88200,32,32,1,LowLatency,132,1056,3
-B14,88200,32,32,3,Media,882,7056,3
-B15,96000,16,16,1,HighQuality,9600,38400,3
-B16,96000,24,24,1,Ultra,104,624,3
-B17,96000,32,24,1,LowLatency,144,1152,3
-B18,96000,32,32,1,Media,960,7680,3
-B19,96000,32,32,3,HighQuality,9600,76800,3
-B20,176400,16,16,1,Ultra,191,764,3
-B21,176400,24,24,1,LowLatency,265,1590,3
-B22,176400,32,24,1,Media,1764,14112,3
-B23,176400,32,32,1,HighQuality,17640,141120,3
-B24,176400,32,32,3,Ultra,191,1528,3
-B25,192000,16,16,1,LowLatency,288,1152,3
-B26,192000,24,24,1,Media,1920,11520,3
-B27,192000,32,24,1,HighQuality,19200,153600,3
-B28,192000,32,32,1,Ultra,208,1664,3
-B29,192000,32,32,3,LowLatency,288,2304,3
-B30,352800,16,16,1,Media,3528,14112,3
-B31,352800,24,24,1,HighQuality,35280,211680,3
-B32,352800,32,24,1,Ultra,382,3056,3
-B33,352800,32,32,1,LowLatency,529,4232,3
-B34,352800,32,32,3,Media,3528,28224,3
-B35,384000,16,16,1,Ultra,416,1664,3
-B36,384000,24,24,1,LowLatency,576,3456,3
-B37,384000,32,24,1,Media,3840,30720,3
-B38,384000,32,32,1,HighQuality,38400,307200,3
-B39,384000,32,32,3,HighQuality,38400,307200,3
-'@
- $matrix=@($matrixText|ConvertFrom-Csv)
- if($matrix.Count -ne 39 -or @($matrix.test_id|Sort-Object -Unique).Count -ne 39){throw 'B matrix identity invalid'}
- $matrixText|Set-Content -LiteralPath (Join-Path $work 'NativeMatrix.csv') -Encoding UTF8
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
  $suppClock=[Diagnostics.Stopwatch]::StartNew()
  function AssertSupplementBudget([int]$reserve){
   if($suppClock.Elapsed.TotalSeconds+$reserve -gt 240){throw 'HOLD: supplemental deadline; no new scenario; safe recovery'}
  }
  foreach($case in $matrix){
-  AssertSupplementBudget ([int]$case.seconds+1)
+   AssertSupplementBudget ([int]$case.seconds)
+   if($suppClock.Elapsed.TotalSeconds+$remainingSignal -gt 240){throw 'HOLD: remaining mandatory signal alone exceeds supplemental budget'}
   $sw=[Diagnostics.Stopwatch]::StartNew();$outcome='HOLD_OR_FAIL'
   try{
    Invoke-NormalTrial $case.test_id ([int]$case.rate_hz) ([int]$case.container_bits) ([int]$case.valid_bits) ([int]$case.encoding) ([int]$case.seconds) ([int]$case.target_frames)
    if($suppClock.Elapsed.TotalSeconds -gt 240){throw 'HOLD: safe completion exceeded supplemental budget'}
-   $outcome='PASS'
+    $outcome=$caseResults[$case.test_id].Result
+    $remainingSignal-=[int]$case.seconds
   }finally{$supplement.Add([pscustomobject]@{ID=$case.test_id;ElapsedSeconds=$sw.Elapsed.TotalSeconds;TotalSeconds=$suppClock.Elapsed.TotalSeconds;Result=$outcome})}
  }
- $controls=@(
-  @{ID='C05_C06_IDLE_C07';Arg='--confirm-isolated-control';File='ControlResult.txt';Gate='IDLE_PUBLIC_CONTROL_GATE=PASS'},
-  @{ID='C06_NO_CREDIT';Arg='--confirm-isolated-no-credit';File='NoCreditResult.txt';Gate='NO_CREDIT_EXACT_PREFIX_GATE=PASS'}
- )
+  # Same condition repeated using existing tester, new session and zero sequence checks.
+  foreach($id in @('C01_RESTART_1','C01_RESTART_2')){
+   AssertSupplementBudget 3
+   if($suppClock.Elapsed.TotalSeconds+$remainingSignal -gt 240){throw 'HOLD: remaining mandatory signal exceeds supplemental budget'}
+   $sw=[Diagnostics.Stopwatch]::StartNew();$outcome='HOLD_OR_FAIL'
+   try{
+    Invoke-NormalTrial $id 48000 16 16 1 3 72
+    if($suppClock.Elapsed.TotalSeconds -gt 240){throw 'HOLD: safe completion exceeded supplemental budget'}
+    $outcome=$caseResults[$id].Result;$remainingSignal-=3
+   }finally{$supplement.Add([pscustomobject]@{ID=$id;ElapsedSeconds=$sw.Elapsed.TotalSeconds;TotalSeconds=$suppClock.Elapsed.TotalSeconds;Result=$outcome})}
+  }
+
+
+
  foreach($control in $controls){
   AssertSupplementBudget 1
   $phase=$control.ID;$sw=[Diagnostics.Stopwatch]::StartNew();$outcome='HOLD_OR_FAIL'
@@ -600,7 +703,8 @@ B39,384000,32,32,3,HighQuality,38400,307200,3
    $rc=Logged $exe @($dir,$control.Arg,$instance) (Join-Path $work ($phase+'_Console.log'))
    if($rc -ne 0 -or -not ((Get-Content -LiteralPath (Join-Path $dir $control.File)) -ccontains $control.Gate)){throw 'Control evidence missing or failed'}
    if($suppClock.Elapsed.TotalSeconds -gt 240){throw 'HOLD: safe completion exceeded supplemental budget'}
-   $outcome='PASS';++$controlCount
+    $outcome='CONTROL_SCREEN_OK';++$controlCount
+    $caseResults[$phase]=[pscustomobject]@{ID=$phase;Result=$outcome;Reason='Existing direct control gate; independent review pending';CleanupConfirmed=$true;PreArmReject=$false}
   }finally{$supplement.Add([pscustomobject]@{ID=$phase;ElapsedSeconds=$sw.Elapsed.TotalSeconds;TotalSeconds=$suppClock.Elapsed.TotalSeconds;Result=$outcome})}
  }
  $suppClock.Stop()
@@ -608,6 +712,7 @@ B39,384000,32,32,3,HighQuality,38400,307200,3
  $phase='MANDATORY_REMAINDER_HOLD'
  throw 'HOLD: actual EOS C02-C04, active cancellation, C08 power/release, C09 closure, independent raw evidence and approved thresholds remain open'
 }catch{
+  $stopReason=$_.Exception.Message
  $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'Failure.txt') -Encoding UTF8
  Write-Warning "$phase : $($_.Exception.Message)"
  $code=2
@@ -635,18 +740,28 @@ B39,384000,32,32,3,HighQuality,38400,307200,3
   }
  }
  if($suppClock){$suppClock.Stop()}
- if($matrix){
-  foreach($case in $matrix){
-   if(-not @($supplement|Where-Object {$_.ID -ceq $case.test_id}).Count){
-    $supplement.Add([pscustomobject]@{ID=$case.test_id;ElapsedSeconds=0;TotalSeconds=$null;Result='NOT_RUN_HOLD'})
+  foreach($id in $planIds){
+   if(-not $caseResults.ContainsKey($id)){
+    $record=@($supplement|Where-Object {$_.ID -ceq $id})
+    $result=if($record.Count){$record[0].Result}else{'NOT_RUN_HOLD'}
+    $caseResults[$id]=[pscustomobject]@{ID=$id;Result=$result;Reason=$stopReason;CleanupConfirmed=$false;PreArmReject=$false}
+   }
+   if($id -notlike 'A_*' -and -not @($supplement|Where-Object {$_.ID -ceq $id}).Count){
+    $supplement.Add([pscustomobject]@{ID=$id;ElapsedSeconds=0;TotalSeconds=$null;Result=$caseResults[$id].Result})
    }
   }
- }
- foreach($id in @('C02_FULL_EOS','C03_PARTIAL_EOS','C04_ZERO_EOS','C06_ACTIVE_CANCEL','C08_POWER_RELEASE','C09_PRIOR_DEFECTS')){
-  $supplement.Add([pscustomobject]@{ID=$id;ElapsedSeconds=0;TotalSeconds=$null;Result='NOT_RUN_HOLD'})
- }
+  $planIds|ForEach-Object {$caseResults[$_]}|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'AllCaseResults.csv')
+
+
+
+
+
+
+
+
+
  $supplement|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'SupplementResults.csv')
- @{Stage=$Stage;Phase=$phase;StageState=$stageState;LoadState=$loadState;ExitCode=$code;PlannedNormal=43;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+ @{Stage=$Stage;Phase=$phase;StageState=$stageState;LoadState=$loadState;ExitCode=$code;PlannedNormal=45;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$false}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
  $manifest=Join-Path $work 'FileHashes.csv'
  Get-ChildItem -LiteralPath $work -Recurse -File|Where-Object {$_.FullName -ne $manifest}|Sort-Object FullName|ForEach-Object {
   [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
@@ -658,7 +773,7 @@ B39,384000,32,32,3,HighQuality,38400,307200,3
   Write-Host "EVIDENCE_ZIP=$zip"
   Write-Host "EVIDENCE_ZIP_SHA256=$(Hash $zip)"
  }catch{$code=2;Write-Warning "ZIP_FAILED_RAW_RETAINED=$work : $($_.Exception.Message)"}
- Write-Host "STEP07_INTEGRATED_EXIT=$code STAGE=$Stage NORMAL=$completed/43 CONTROLS=$controlCount STATE=$stageState RECOVERY=$recovery"
+ Write-Host "STEP07_INTEGRATED_EXIT=$code STAGE=$Stage NORMAL=$completed/45 CONTROLS=$controlCount STATE=$stageState RECOVERY=$recovery"
  Write-Host "RESULT_FOLDER=$work"
 }
 exit $code
