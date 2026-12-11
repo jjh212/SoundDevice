@@ -790,36 +790,10 @@ CStreamEngine::ScheduleNextPass()
             m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
         const ULONGLONG lead = m_R5WakeLeadHns;
         const ULONGLONG remaining = target > arm ? target-arm : 1;
-        ULONGLONG wait = remaining > lead ? remaining-lead : 1;
+        const ULONGLONG wait = remaining > lead ? remaining-lead : 1;
         m_R5FloorHns = m_LastRenderNotifyHns + lowFrameFloor;
-        // Do not deliberately reserve a wake before a known processing floor.
-        // An early callback can only log and re-arm; that second dispatch adds
-        // exposure to scheduling delay under load. Keep the existing callback
-        // guard/re-arm for actual early wakes, and retain lead above the floor.
-        const ULONGLONG floorWait = m_R5FloorHns > arm ? m_R5FloorHns-arm : 1;
-        if (wait < floorWait) wait = floorWait;
         m_R5WakeDueHns = arm + wait;
         delay = -(LONGLONG)wait;
-    }
-
-    // Keep the already selected deadline in QPC time for the tested
-    // 48k/16-bit non-Ultra render modes and B25 (192k/16-bit LowLatency).
-    // WDF takes a relative interval: do not add elapsed scheduling work again.
-    // Block alignment separates B25 from 96k/32-bit at the same byte rate.
-    // First RUN, capture, other native modes and the R5.2 lead path are unchanged.
-    if (m_DeferRenderCatchup && !lowFrameCandidate &&
-        ((bytesPerSecond == 192000 &&
-          (m_PacketSize == 288 || m_PacketSize == 1920 || m_PacketSize == 19200)) ||
-         (bytesPerSecond == 768000 && m_PacketSize == 1152 &&
-          AcxDataFormatGetBlockAlign(m_StreamFormat) == 4)) &&
-        m_LastRenderNotifyHns && m_LastRenderNotifyHns >= m_StartTime &&
-        m_LastRenderNotifyHns <= currentTime && delay < 0)
-    {
-        const ULONGLONG target = currentTime + (ULONGLONG)(-delay);
-        const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
-            m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
-        const ULONGLONG remaining = target > arm ? target - arm : 1;
-        delay = -(LONGLONG)remaining;
     }
 
     // Start the timer for our next pass! Note the timer isn't periodic.
