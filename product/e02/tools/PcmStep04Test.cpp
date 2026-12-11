@@ -618,12 +618,12 @@ static void runNoCredit(IMMDevice* dev,const fs::path& dir,bool activeCancel=fal
         save(dir/L"CancelBeforeStatus.bin",&cancelBefore,sizeof(cancelBefore));
         save(dir/L"CancelAfterStatus.bin",&cancelAfter,sizeof(cancelAfter));
         std::ofstream evidence(dir/L"ActiveCancel.txt");
-        evidence<<"cancel_error="<<cancelTarget->error<<"\\ncancel_bytes="<<cancelTarget->bytes
-                <<"\\nactual_running_queued_cancel="<<cancelObserved<<"\\n";
+        evidence<<"cancel_error="<<cancelTarget->error<<"\ncancel_bytes="<<cancelTarget->bytes
+                <<"\nactual_running_queued_cancel="<<cancelObserved<<"\n";
         if(cancelError){
             try {std::rethrow_exception(cancelError);}
-            catch(const std::exception& e){evidence<<"observer_failure="<<e.what()<<'\\n';}
-            catch(...){evidence<<"observer_failure=unknown\\n";}
+            catch(const std::exception& e){evidence<<"observer_failure="<<e.what()<<'\n';}
+            catch(...){evidence<<"observer_failure=unknown\n";}
         }
         requireControl(bool(evidence),"active cancel evidence write");
     }
