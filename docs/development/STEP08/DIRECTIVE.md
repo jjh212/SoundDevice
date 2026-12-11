@@ -33,6 +33,17 @@ Apply designer-approved policy in [overall directive §4.1–4.3](../../IMPLEMEN
 - Record actual sustained P1→P2 supply, actual mode, accuracy/continuity, supply period and latency at evidenced boundaries for supported apps/formats. Separate shared latency from exclusive performance and assess low-latency feasibility for rhythm games. Reuse valid STEP05 instrumentation/evidence; without app-original/timing evidence, mark T01/T02 and app-original identity unverified. Do not substitute nominal periods for measured latency.
 - Do not execute/bypass anti-cheat games in test-signing state or protected content. If a game or TIDAL actual environment meets a prohibited condition, record non-execution reason and verify only the equivalent route with a permitted independent test program/unprotected signal. Never mark the target app verified on that basis. No standalone UI development or unapproved ABI changes.
 
+### PCM capture format and bit-perfect adjudication — designer decision
+Preserve the existing top-level PCM format selection policy and clarify the STEP08 verification boundary.
+
+| Mode | Bit depth/sample rate authority | Bit-perfect comparison reference |
+|---|---|---|
+| Windows Shared | Windows DSDPCM(Sound-Device) endpoint default format | Actual Windows Audio Engine mixer-output PCM supplied to that endpoint |
+| Application Shared | Same Sound Device endpoint default format | Actual Windows Audio Engine mixer-output PCM supplied to that endpoint |
+| Application Exclusive | Actual application output and negotiated native PCM format | Actual PCM emitted by the application to Sound Device |
+
+The two shared modes differ only in routing. Windows mixing/format conversion between application original and mixer output is not a Sound Device error; do not claim app-original bit perfection in shared mode. Exclusive does not force endpoint default format and captures actual app-emitted PCM bit-perfect. Distinguish source before app-internal DSP/volume from actual app output. Preserve negotiated sample rate, container/valid bits, integer/float, channels and order. No Sound Device SRC, bit-depth conversion, volume adjustment, dithering or arbitrary format conversion. Exact P1→P2 payload identity mandatory (zero modification/loss/duplication/order errors); judge P0→P1 bit perfection only with actual mode-specific comparison reference above. Mark insufficient evidence unverified and configured/actual format mismatch HOLD with cause. No change to supported scope, protection policy, ABI or mode performance targets. Not STEP08 start authorization or instruction to modify ongoing STEP05–07.
+
 ## Prohibitions
 No protected-content bypass, anti-cheat game testing in test-signing state, high-latency loopback fallback, mandatory particular mode or unauthorized system changes. Retain the common prohibitions and preservation rules of the overall directive.
 
