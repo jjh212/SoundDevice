@@ -744,12 +744,76 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
               << " exact_matched=" << matched << " gate=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
     return pass;
 }
+// Reuse actual P0 submit and P1/P2 records, not nominal delay or
+// sum of percentiles. T01/T02 weighted by actual signal frames; T12
+// per observed record, including explicit tails. "Higher" quantile.
+struct WeightedDelay { double ms; uint64_t weight; };
+static double delayQuantile(std::vector<WeightedDelay>& v,double p) {
+    if(v.empty()) throw std::runtime_error("empty delay distribution");
+    std::sort(v.begin(),v.end(),[](const auto& a,const auto& b){return a.ms<b.ms;});
+    uint64_t count=0;
+    for(const auto& row:v) count+=row.weight;
+    if(!count) throw std::runtime_error("zero delay distribution weight");
+    const uint64_t index=static_cast<uint64_t>(std::ceil(p*double(count-1)));
+    uint64_t sum=0;
+    for(const auto& row:v) {sum+=row.weight;if(sum>index)return row.ms;}
+    throw std::runtime_error("delay distribution rank");
+}
+static void writeDelayMetrics(const std::vector<Submit>& subs,const std::vector<uint8_t>& p2,
+                              UINT32 signalFrames,const fs::path& dir) {
+    std::map<uint64_t,Submit> signal;
+    for(const auto& sub:subs) if(sub.count) {
+        if(!signal.emplace(sub.first,sub).second) throw std::runtime_error("duplicate P0 signal mapping");
+    }
+    std::vector<WeightedDelay> t01,t12,t02;
+    std::ofstream rows(dir/L"DelayObservations.csv");
+    rows<<"record_seq,first_frame,signal_weight,p0_submit_qpc,p1_qpc,p2_qpc,t01_ms,t12_ms,t02_ms\n";
+    rows<<std::setprecision(12);
+    uint64_t weighted=0;size_t offset=0;
+    while(offset<p2.size()) {
+        if(p2.size()-offset<sizeof(uint64_t)+sizeof(sdpcm::Record)) throw std::runtime_error("truncated delay observation");
+        uint64_t observed=0;sdpcm::Record h{};
+        std::memcpy(&observed,p2.data()+offset,sizeof(observed));offset+=sizeof(observed);
+        std::memcpy(&h,p2.data()+offset,sizeof(h));offset+=sizeof(h);
+        if(h.payload_bytes>p2.size()-offset||h.qpc_frequency!=uint64_t(freq)||observed<h.p1_qpc)
+            throw std::runtime_error("delay observation QPC/bounds");
+        const double d12=1000.0*double(observed-h.p1_qpc)/double(freq);
+        t12.push_back({d12,1});
+        if(h.first_frame<signalFrames) {
+            auto it=signal.find(h.first_frame);
+            if(it==signal.end()||!it->second.count||it->second.count>h.frame_count||
+               it->second.t<=0||h.p1_qpc<uint64_t(it->second.t))
+                throw std::runtime_error("P0/P1 frame mapping/QPC mismatch");
+            const auto w=it->second.count;const uint64_t p0=it->second.t;
+            const double d01=1000.0*double(h.p1_qpc-p0)/double(freq);
+            const double d02=1000.0*double(observed-p0)/double(freq);
+            t01.push_back({d01,w});t02.push_back({d02,w});weighted+=w;signal.erase(it);
+            rows<<h.record_seq<<','<<h.first_frame<<','<<w<<','<<p0<<','<<h.p1_qpc<<','<<observed<<','
+                <<d01<<','<<d12<<','<<d02<<'\n';
+        } else {
+            rows<<h.record_seq<<','<<h.first_frame<<",0,,"<<h.p1_qpc<<','<<observed<<",,"<<d12<<",\n";
+        }
+        offset+=h.payload_bytes;
+    }
+    if(!rows||!signal.empty()||weighted!=signalFrames||t01.empty()||t12.empty())
+        throw std::runtime_error("incomplete P0/P1/P2 delay mapping");
+    std::ofstream report(dir/L"DelayMetrics.csv");
+    report<<"metric,measurement_status,records,weight,p50_ms,p99_ms,max_ms\n"<<std::setprecision(12);
+    auto write=[&](const char* name,std::vector<WeightedDelay>& v,uint64_t w) {
+        const double med=delayQuantile(v,.5),p99=delayQuantile(v,.99),mx=delayQuantile(v,1);
+        report<<name<<",MEASURED,"<<v.size()<<','<<w<<','<<med<<','<<p99<<','<<mx<<'\n';
+    };
+    write("T01",t01,weighted);write("T12",t12,t12.size());write("T02",t02,weighted);
+    if(!report) throw std::runtime_error("delay metrics write failed");
+}
+
 int wmain(int argc, wchar_t** argv) {
     const bool probe=argc==4 && std::wstring(argv[2])==L"--identify-only";
     const bool controls=argc==4 && std::wstring(argv[2])==L"--confirm-isolated-control";
     const bool noCredit=argc==4 && std::wstring(argv[2])==L"--confirm-isolated-no-credit";
     if ((argc!=4 && argc!=10 && argc!=11) || (!probe && !controls && !noCredit && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
         std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads [requestedFrames]]\n"
+                     "Idle public ABI: --confirm-isolated-control ADAPTER_INSTANCE_ID; intentional no-credit: --confirm-isolated-no-credit ADAPTER_INSTANCE_ID\n"
                      "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
                      "Close all other audio sources. No driver install or system change is performed here.\n";
         return 2;
@@ -1007,6 +1071,8 @@ int wmain(int argc, wchar_t** argv) {
         bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError && !terminalError,statusValid);
         // R1 descent: measure clock on full signal packets, without applying
         // any historical timing acceptance limits. PCM gate stays independent.
+        if(pass) writeDelayMetrics(subs,p2,total,dir);
+        const bool unexpectedSubmissionFault=std::any_of(p1.boundary.begin(),p1.boundary.end(),[](const auto& row){return row[2]==13;});
         bool clockGate=!RequestedFrames;
         if(RequestedFrames) {
             uint64_t firstQ=0,lastQ=0,firstFrame=0,lastFrame=0,intervals=0,gaps=0,bad=0;
@@ -1054,7 +1120,8 @@ int wmain(int argc, wchar_t** argv) {
         if (terminalError) std::rethrow_exception(terminalError);
         if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
         if(!resourceValid)throw std::runtime_error("resource counters incomplete; PCM raw evidence retained");
-        exitCode=pass&&clockGate?0:1;
+        if(unexpectedSubmissionFault) std::cerr<<"Unexpected branch13 in normal supply\n";
+        exitCode=pass&&clockGate&&!unexpectedSubmissionFault?0:1;
     } catch (const std::exception& e) {
         if (created) {
             std::ofstream error(dir/L"Failure.txt");
