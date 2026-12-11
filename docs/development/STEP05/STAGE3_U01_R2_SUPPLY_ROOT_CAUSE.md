@@ -1,0 +1,36 @@
+# STEP05·06·07 — D-U01-R2-S3-01 first divergence and minimal correction candidate
+[한국어](STAGE3_U01_R2_SUPPLY_ROOT_CAUSE_KO.md)
+
+## Objective and status
+[Independent directive](https://github.com/jjh212/SoundDevice/blob/45b9f8dda1063822d2ab299a7ee807994f5e22a8/docs/development/STEP05/STAGE3_U01_R2_HIGH_LOAD_REVIEW.md). Existing evidence first. **First observed divergence: missing submission callback, then attempted consumption of unregistered generation.** Root cause in application/OS/notification remains unknown. Candidate below is a design proposal, not implemented, built or field-tested. Preserve frozen product/tester/runner and STEP08 directives.
+
+## Direct evidence review
+Stage3 ZIP SHA256 34A5A9B254F6E03D9EFC847DB15F61B934F76B7D13EFDAC1791B4FBE635F507B, manifest78/78 lengths and hashes matched, only manifest extra. Actual SYS/INF/CAT/EXE and runner matched approved hashes. Direct comparison of all8,256,040 A52 P2 tokens found zero errors. Stage2 stored split ZIP payload589779284B SHA256 47154D60F0E35F0FBB0BA4EDF269C3BBD4B871E811AB06C6702ADA9A965FE534 matched; inspected A52 submissions/observations/boundary directly. Stage1 full ZIP absent from current workspace; use existing result and independent review. No independent P1 ETL decode or OS thread/ISR/DPC scheduling trace.
+Stage3 Boundary.csv SHA256 86543D0CACCFE737C88065BA73ACD39A6BF985BC02497CCCB2265423A47E96D4, Submissions.csv B352F486164328C76D5FC513E6DEC8BD8B80E835F35723306CAE087EE2EE0097, P2_observations.csv 850F1091BDC2D9FCC6F623E7947FC50F29B012044CCA6EC8E73183DEF2F70F7A, TerminalStatus.bin E99D922F29BFBDEF7132826B230BA878F616CF4D5D2A95224F1DDF2B8E72EF42. Boundary32396 rows, malformed/lost0 recorded. [Derived QPC table](evidence/S3_158770_timeline.csv); original unchanged.
+
+## First divergence (10MHz QPC)
+Stage3 B50(158768) QPC419654920418 is relative zero.
+| ms | Observed event |
+|---:|---|
+| -.9293 | 158769 P0 pre-ReleaseBuffer QPC, recorded after successful return |
+| -.9078 / -.9075 | B01 submission entry / B02 valid generation158769 registered |
+| -.0395 | B30 valid current158768 |
+| 0 | B50 notify158768 returned success, current158769 |
+| .9798 | B30 valid current158769; no submission record for next generation158770 |
+| 1.0318 | B50 notify158769 returned success, current158770 |
+| 1.9853 | B31 158770 slot0 invalid, old generation158768, STATUS_DATA_ERROR |
+
+[PcmDelivery.cpp L441–480](https://github.com/jjh212/SoundDevice/blob/1cc792f2c234e2e0985143571127f1b17b3d6677/product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp#L441-L480): ordinary B01/02/30/50 first24 and last32 on fault retained. Actual fault flush seq984928–984960 consecutive33 rows. Missing B01/02 for158770 cannot be explained by ordinary trace omission in that window. Last submission158769, total158770 rows/8256040 frames. No B11/12/13/16. Last B54(158763) 6.0611ms before relative zero; no B53–58 in final window. B50 is post-return trace, not evidence of app event receipt/execution. B50→B30 .9798ms exceeds existing750us floor; B50(158769)→B31 .9535ms. Last two P1→P2 delays .0467/.0682ms; no evidence of receiver credit exhaustion or P2 copy failure. Terminal StateFault/ReasonSubmissionInvalid, missing Unknown; combined producer error lacks actual wait return/abort timestamp. Producer MMCSS registration return unchecked in existing tester ([L1005,L1021–1028](https://github.com/jjh212/SoundDevice/blob/f9db0a61f6a49137d9bf96bfddc85d07f9eae78e/product/e02/tools/PcmStep04Test.cpp#L1005-L1028)). Exact wait location, whether ACX attempted callback, app ReleaseBuffer invocation/return unobserved. No attribution to OS/app scheduling.
+
+## Normal comparison and frozen path
+Stage2 same generation: P1 158768 QPC396206731923 → P0 pre-release158770 396206735410 (+.3487ms) → P1 158769 396206740979 (P0 leads by .5569ms) → P1 158770 396206751915; valid PCM. Stage1 reported A52 min/median pre-release to previous P1 margin .1596/.9497ms, completed. Stage3 successful submissions margin min/median .2428/.9945ms, missing submission excluded.
+Frozen [R5.2](https://github.com/jjh212/SoundDevice/blob/7b933bdb447f37055ef82d9d49b01ed0c0976ecb/product/e02/audio/Acx/Samples/Common/StreamEngine.cpp) and [U01-R2](https://github.com/jjh212/SoundDevice/blob/1cc792f2c234e2e0985143571127f1b17b3d6677/product/e02/audio/Acx/Samples/Common/StreamEngine.cpp#L606-L637) retain same 48k16/52 legacy750us notify floor and ProcessPacket→current increment→notify→ScheduleNextPass. PcmDelivery ahead/delta and PcmPublish valid-slot conditions identical. No evidence attributing failure to U01-R2 extension. Floor guarantees minimum spacing, not registration of next generation.
+
+## Minimal correction candidate C-S3-01 (design only, not implemented)
+Evaluate **conditional submission grace in existing low-frame timer path before consuming/advancing current k=158769**, when next k+1=158770 is not registered. [SetRenderPacket L1059–1086](https://github.com/jjh212/SoundDevice/blob/1cc792f2c234e2e0985143571127f1b17b3d6677/product/e02/audio/Acx/Samples/Common/StreamEngine.cpp#L1059-L1086) and PcmSubmit reject ahead=0 during RUN as late. Once current advances to158770, legal submission opportunity is lost, so simply waiting/retrying at B31 is inappropriate.
+- Candidate scope: StreamEngine.cpp existing low-frame timer/completion boundary and PcmDelivery internal read-only readiness predicate (internal header if necessary). Under gLock check source/epoch, running, two slots, valid current and exact next registration. Registered path unchanged. Normal steady-state active render only; preserve preroll/EOS/stop/pause/release/protection/fault/control contracts. Static review of ACX notification dependencies, current/next generation and lifecycle races is a prerequisite.
+- Only for missing next generation, preserve packet number/slot and recheck with existing one-shot timer within bounded remaining budget. No early consumption/notification/increment; respect current spacing/clock/debt and 2T ceiling. Do not choose an arbitrary new latency constant. Confirm remaining budget against existing 2T and performance contracts with reviewer; overshoot is FAIL. Resume existing path only on actual valid registration; preserve original protective behavior/verdict on expiry or ineligible state. Never wait/notify/rearm with lock held. Reject candidate if EOS/control/race review fails.
+- No evidence yet that it would rescue this failure. Long or absent submission may still fail; grace may worsen T01/T02/jitter/phase. Do not choose unconditional floor increase, 72-frame change, late acceptance, stale data, silence insertion, timeout extension, relaxed gate or tester MMCSS priority change. Given unresolved root cause, submit candidate design without editing frozen source.
+- After approval, minimal separate candidate, Stage1 regression check then sequential Stage2/3 approval. Same high-load A52 full180s supply, PCM exact100%, late/interruption/>2T0, existing performance and normal closure/recovery all required. Existing signer expiry2026-12-12 03:20:06 KST and60-minute margin; no workaround outside legitimate signing. No additional instrument/build/field test.
+
+**Status:** direct failure boundary localized; root cause and correction effectiveness unconfirmed; overall HOLD. Request independent review of C-S3-01 design and minimal scope.
