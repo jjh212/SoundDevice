@@ -1,0 +1,6 @@
+# R5.4 — 52 frames 기상 보정 구간 선별
+[English](R54_CLOCK.md) | 한국어
+
+2026-12-11 KST. 울트라/저지연 기준 52 frames, Bit-perfect 절대조건 유지. R5.3 원자료 ZIP SHA256 294DA3A04E62AC6317368B22AFE70D1FD11E3E289A503D222D8350D5CEC43ED9. Boundary.csv B55 10974건 중 734건(6.69%)이 T/8 상한 .1354ms 도달, 중앙값 .0668ms. B57 54개 샘플 중앙값 .2600ms, max .3072ms. P2_observations의 first_frame<2880000, P1 QPC gap의 절대 명목편차; B58 current와 acx_packet 결합. B58 발생 10392개 P99 .3788207ms/max .5999667ms, 미발생 44992 유효 간격 P99 .5043297ms/max .9905667ms(선형 보간). 단일 비통제 관측, 인과 확정 불가. B55 상한 확대 또는 재예약 제거 근거 부족. SUB07 실패 보존.
+
+후보 e1f5869da2c78bacf0e3bd56ab6ed94db3256c5b: R5.3 3250과 R5.2 4000 HNS의 중간값 3625를 52-frame 208-byte 분기에만 적용. R5.3 대비 cap 수치 한 곳 및 주석 변경, guard 7500HNS/EWMA/T/8/PCM/ABI/기존 보호 불변. 기존 두 후보의 실측 상충(클럭/위상 vs 최대 지터)을 근거로 한 단일 선별, 선형 개선 가정 금지. 기존 R5.2/R5.3 동결. 동일 48k PCM16 stereo exclusive/event 60초 1회, 기존 tester c7957b34036a04395123fe29b1f2ed7ff64913f0/7 credits/MMCSS, 별도 유튜브 출력 비통제 부하 기록. 절대조건: 전체 P1/P2 및 합성 입력 일치, format/metadata/sequence 정확, 변형·누락·추가·중복·역순·슬롯 충돌 0, 정상 종료, ETW 손실/증거 부족 시 FAIL/HOLD. R5.3 목표 및 기존 통합 기준 유지. R5.3 cache 복제/44 blobs 대조, 기존 signer 및 복구 gate 유지. 실제 빌드/실행 미확인. 단일 결과로 최종 채택 금지; 동등 반복 비교 필요. 실패 시 추가 중간값 무한 선별 금지.
