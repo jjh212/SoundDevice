@@ -47,6 +47,8 @@ static UINT32 FS=48000, ALIGN=4, Seconds=3;
 static USHORT ContainerBits=16, ValidBits=16;
 static UINT32 Encoding=1, LoadThreads=0;
 static bool Require72=true;
+static UINT32 RequestedFrames=0;
+static REFERENCE_TIME RequestedHns=15000;
 static UINT32 parseUInt(const wchar_t* s) {
     wchar_t* end=nullptr;
     unsigned long v=std::wcstoul(s,&end,10);
@@ -62,11 +64,17 @@ static void configure(int argc,wchar_t** argv) {
         !((Encoding==1 && ((bits==16&&valid==16)||(bits==24&&valid==24)||
                            (bits==32&&(valid==24||valid==32)))) ||
           (Encoding==3&&bits==32&&valid==32)) ||
-        (Seconds!=3&&Seconds!=60&&Seconds!=180)||LoadThreads>1)
+        (Seconds!=3&&Seconds!=10&&Seconds!=60&&Seconds!=180)||LoadThreads>1)
         throw std::runtime_error("unsupported synthetic test configuration");
     ContainerBits=static_cast<USHORT>(bits);ValidBits=static_cast<USHORT>(valid);
     ALIGN=2u*ContainerBits/8u;
     Require72=(FS==48000&&ContainerBits==16&&ValidBits==16&&Encoding==1);
+    if(argc==11) {
+        RequestedFrames=parseUInt(argv[10]);
+        if(!Require72 || (RequestedFrames!=72&&RequestedFrames!=68&&RequestedFrames!=64&&RequestedFrames!=60&&RequestedFrames!=56&&RequestedFrames!=52&&RequestedFrames!=49&&RequestedFrames!=48&&RequestedFrames!=144&&RequestedFrames!=384) || (Seconds!=10&&Seconds!=60) || (LoadThreads!=0 && RequestedFrames!=52))
+            throw std::runtime_error("invalid descent configuration");
+        RequestedHns=(REFERENCE_TIME)llround(10000000.0*RequestedFrames/FS);
+    }
 }
 const GUID G1={0xd5014711,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x01}};
 const GUID G2={0xd5014712,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x02}};
@@ -302,7 +310,7 @@ static ComPtr<IMMDevice> selectEndpoint(const wchar_t* adapter, const fs::path& 
 static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
                     const sdpcm::Status& status, uint64_t lost,
                     UINT32 signalFrames, uint32_t seed, uint64_t submittedFrames,
-                    const fs::path& directory, bool executionOk) {
+                    const fs::path& directory, bool executionOk, bool statusValid) {
     uint64_t matched=0, modified=0, missing=0, extra=0, metadata=0;
     uint64_t p1Frames=0, p2Frames=0, p2Records=0, sequenceErrors=0, p0Bad=0;
     uint64_t duplicateRecords=0, outOfOrderRecords=0, gapRecords=0;
@@ -354,7 +362,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
                 extra+=h.frame_count-common;
             }
         }
-        if (h.sample_rate_hz!=FS || h.block_align!=ALIGN || h.channels!=2 ||
+        if ((RequestedFrames && h.frame_count!=RequestedFrames) || h.sample_rate_hz!=FS || h.block_align!=ALIGN || h.channels!=2 ||
             h.container_bits!=ContainerBits || h.valid_bits!=ValidBits || h.encoding!=Encoding ||
             h.avg_bytes_per_sec!=FS*ALIGN || h.qpc_frequency!=uint64_t(freq)) ++p0Bad;
         else for (uint32_t i=0;i<h.frame_count;++i) {
@@ -375,7 +383,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
     if (!timing) throw std::runtime_error("timing output failed");
     // P1/P2 comparison never trims any record or frame. P0 separately checks the
     // R20 deterministic signal and at most two explicit source-submitted zero tails.
-    bool pass=executionOk && sdclient::exactNormal(status) && !status.pending_requests && !status.in_flight_requests && p1Frames>0 &&
+    bool pass=executionOk && statusValid && sdclient::exactNormal(status) && !status.pending_requests && !status.in_flight_requests && p1Frames>0 &&
         !duplicateRecords && !outOfOrderRecords && !gapRecords &&
         !lost && !p1.malformed && !modified && !missing && !extra && !metadata &&
         !sequenceErrors && !p0Bad && matched==p1Frames && matched==p2Frames &&
@@ -391,13 +399,15 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
            << "\nduplicate_records=" << duplicateRecords << "\nout_of_order_records=" << outOfOrderRecords
            << "\nsequence_gap_records=" << gapRecords << "\nexecution_ok=" << executionOk
            << "\nP0_signal_or_tail_errors=" << p0Bad << "\nETW_lost=" << lost
-           << "\nmalformed_events=" << p1.malformed << "\nterminal_state=" << status.state
+           << "\nmalformed_events=" << p1.malformed << "\nterminal_status_valid=" << statusValid;
+    if (statusValid) report << "\nterminal_state=" << status.state
            << "\nterminal_reason=" << status.reason << "\naccepted_records=" << status.accepted_records
            << "\naccepted_frames=" << status.accepted_frames << "\npublished_records=" << status.published_records
            << "\npublished_frames=" << status.published_frames << "\nfirst_missing_frame=" << status.first_missing_frame
            << "\nstatus_missing_frames=" << status.missing_frames
-           << "\npending_requests=" << status.pending_requests << "\nin_flight_requests=" << status.in_flight_requests
-           << "\nP1_P2_AND_SYNTHETIC_SIGNAL=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
+           << "\npending_requests=" << status.pending_requests << "\nin_flight_requests=" << status.in_flight_requests;
+    else report << "\nterminal_state=UNAVAILABLE";
+    report << "\nP1_P2_AND_SYNTHETIC_SIGNAL=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
     if (!report) throw std::runtime_error("result output failed");
     std::cout << "P1_frames=" << p1Frames << " P2_frames=" << p2Frames
               << " exact_matched=" << matched << " gate=" << (pass?"PASS":"HOLD_OR_FAIL") << '\n';
@@ -405,8 +415,8 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
 }
 int wmain(int argc, wchar_t** argv) {
     const bool probe=argc==4 && std::wstring(argv[2])==L"--identify-only";
-    if ((argc!=4 && argc!=10) || (!probe && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
-        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads]\n"
+    if ((argc!=4 && argc!=10 && argc!=11) || (!probe && std::wstring(argv[2])!=L"--confirm-isolated-synthetic") || !argv[3][0]) {
+        std::cerr << "Usage: PcmStep04Test.exe NEW_OUTPUT_DIRECTORY --confirm-isolated-synthetic ADAPTER_INSTANCE_ID [rate containerBits validBits encoding seconds loadThreads [requestedFrames]]\n"
                      "Only an approved isolated test host with the separately built synthetic-trace driver.\n"
                      "Close all other audio sources. No driver install or system change is performed here.\n";
         return 2;
@@ -429,8 +439,10 @@ int wmain(int argc, wchar_t** argv) {
             CoUninitialize();
             return 0;
         }
-        auto o=open(d.Get(),15000); // R20 72 frames @ 48k; not a global product requirement
-        if (Require72 && o.n!=72) throw std::runtime_error("R20-equivalent negotiated 72 frames not confirmed");
+        { std::ofstream out(dir/L"Negotiation.txt"); out<<"requested_frames="<<(RequestedFrames?RequestedFrames:72)<<"\nrequested_100ns="<<RequestedHns<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
+        auto o=open(d.Get(),RequestedHns);
+        { std::ofstream out(dir/L"Negotiation.txt",std::ios::app); out<<"negotiated_frames="<<o.n<<'\n'; if(!out)throw std::runtime_error("negotiation evidence write failed"); }
+        if (Require72 && o.n!=(RequestedFrames?RequestedFrames:72)) throw std::runtime_error("exact requested frames not negotiated");
         Handle e;
         e.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);
         if (!e.h) win(GetLastError(),"CreateEvent render");
@@ -440,7 +452,9 @@ int wmain(int argc, wchar_t** argv) {
                             reinterpret_cast<void**>(render.GetAddressOf())),"GetService render");
         Trace trace(G2,dir/L"P1.etl");
         sdclient::Client consumer;
-        consumer.prepare();
+        // R5.1: keep the published cap and one in-flight accounting headroom.
+        consumer.prepare(7);
+        const unsigned actualCredits=static_cast<unsigned>(std::min<uint64_t>(7, std::min<uint64_t>(consumer.caps().max_pending_requests, consumer.caps().max_retained_output_bytes/(sizeof(sdpcm::Record)+consumer.caps().max_payload_bytes))-1));
         consumer.arm();
         const UINT32 total=FS*Seconds;
         const uint32_t seed=0xa5a5a5a5u ^ 0x01020305u;
@@ -477,6 +491,33 @@ int wmain(int argc, wchar_t** argv) {
             while(!loadStop.load(std::memory_order_relaxed))
                 for(unsigned i=0;i<4096;++i) value=value*6364136223846793005ull+1;
         });
+        // Elevate only the receiver thread using the same MMCSS class as the producer.
+        // Register before source RUN; failure is explicit, not a silently different load test.
+        struct ReceiverMmcss {
+            HANDLE handle=nullptr;
+            ~ReceiverMmcss(){if(handle) AvRevertMmThreadCharacteristics(handle);}
+        } receiverMmcss;
+        DWORD receiverTask=0;
+        receiverMmcss.handle=AvSetMmThreadCharacteristicsW(L"Pro Audio", &receiverTask);
+        if(!receiverMmcss.handle) win(GetLastError(),"receiver MMCSS Pro Audio");
+        // R6.1: controlled receiver-only relative priority; no timing boundary change.
+        wchar_t priorityText[16]{};
+        const DWORD priorityLen=GetEnvironmentVariableW(L"SDPCM_R61_RECEIVER_PRIORITY",priorityText,16);
+        if(!priorityLen || priorityLen>=16)
+            throw std::runtime_error("R6.1 receiver priority must be NORMAL or HIGH");
+        const std::wstring priorityName(priorityText);
+        if(priorityName!=L"NORMAL" && priorityName!=L"HIGH")
+            throw std::runtime_error("R6.1 invalid receiver priority");
+        const bool receiverHigh=priorityName==L"HIGH";
+        if(!AvSetMmThreadPriority(receiverMmcss.handle,receiverHigh?AVRT_PRIORITY_HIGH:AVRT_PRIORITY_NORMAL))
+            win(GetLastError(),"receiver MMCSS relative priority");
+        {
+            std::ofstream out(dir/L"ConsumerScheduling.txt");
+            out<<"requested_credits=7\n"; 
+            out<<"actual_credits="<<actualCredits<<"\nreceiver_mmcss=Pro Audio\nreceiver_mmcss_registered=1\n";
+            out<<"receiver_relative_priority="<<(receiverHigh?"HIGH":"NORMAL")<<"\nreceiver_priority_applied=1\n";
+            if(!out) throw std::runtime_error("consumer scheduling evidence write failed");
+        }
         std::atomic<bool> done{false}, abort{false};
         std::exception_ptr producerError;
         std::thread producer([&] {
@@ -542,8 +583,32 @@ int wmain(int argc, wchar_t** argv) {
         loadStop.store(true);if(load.joinable())load.join();
         sdpcm::Status terminal{};
         bool statusValid=false;
+        std::exception_ptr terminalError;
         try { terminal=consumer.stopAndDrain(receive); statusValid=true; }
-        catch (...) { if (!readError) readError=std::current_exception(); }
+        catch (...) { terminalError=std::current_exception(); }
+        // Evidence only; preserve original error, do not retry or bypass STOP.
+        {
+            std::ofstream errors(dir/L"ExecutionErrors.txt");
+            auto describe=[&](const char* stage, const std::exception_ptr& error) {
+                errors<<stage<<'=';
+                if(!error) errors<<"NONE";
+                else {
+                    try { std::rethrow_exception(error); }
+                    catch(const std::exception& e) { errors<<e.what(); }
+                    catch(...) { errors<<"NON_STD_EXCEPTION"; }
+                }
+                errors<<'\n';
+            };
+            describe("producer",producerError);
+            describe("receiver",readError);
+            describe("stop_and_drain",terminalError);
+            errors<<"terminal_status_valid="<<statusValid<<'\n';
+            if(!errors) throw std::runtime_error("exception evidence write failed");
+        }
+        if(receiverMmcss.handle) {
+            if(!AvRevertMmThreadCharacteristics(receiverMmcss.handle)) resourceValid=false;
+            else receiverMmcss.handle=nullptr;
+        }
         resource.push_back(snapshot());
         trace.stop();
         {
@@ -562,13 +627,13 @@ int wmain(int argc, wchar_t** argv) {
         if (!sf) throw std::runtime_error("submission output failed");
         sf.close();
         std::ofstream context(dir/L"Context.txt");
-        context<<"sample_rate="<<FS<<"\nchannels=2\ncontainer_bits="<<ContainerBits<<"\nvalid_bits="<<ValidBits<<"\nencoding="<<Encoding<<"\nseconds="<<Seconds<<"\nload_threads="<<LoadThreads<<"\nrequested_100ns=15000\nnegotiated_frames="<<o.n
+        context<<"sample_rate="<<FS<<"\nchannels=2\ncontainer_bits="<<ContainerBits<<"\nvalid_bits="<<ValidBits<<"\nencoding="<<Encoding<<"\nseconds="<<Seconds<<"\nload_threads="<<LoadThreads<<"\nrequested_100ns="<<RequestedHns<<"\nnegotiated_frames="<<o.n
                <<"\nqpc_frequency="<<freq<<"\nsession_id="<<consumer.caps().session_id
                <<"\nmax_payload="<<consumer.caps().max_payload_bytes
                <<"\nmax_requests="<<consumer.caps().max_pending_requests
                <<"\ntrace_lost="<<trace.lost<<"\nresource_counters_valid="<<resourceValid<<"\naborted_requests="<<consumer.aborted()<<'\n';
         context.close();
-        if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
+        // Decode native trace even if STOP/drain failed. Terminal gate remains mandatory.
         auto p1=loadP1(dir/L"P1.etl",consumer.caps().session_id);
         {
             std::ofstream out(dir/L"Boundary.csv");
@@ -581,9 +646,51 @@ int wmain(int argc, wchar_t** argv) {
             std::ofstream summary(dir/L"BoundaryStatus.txt");
             summary<<"events="<<p1.boundary.size()<<"\nmalformed="<<p1.boundaryMalformed<<"\ntrace_lost="<<trace.lost<<'\n';
         }
-        bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError);
+        bool pass=compare(p1,p2,terminal,trace.lost,total,seed,uint64_t(subs.size())*o.n,dir,!producerError && !readError && !terminalError,statusValid);
+        // R1 descent: measure clock on full signal packets, without applying
+        // any historical timing acceptance limits. PCM gate stays independent.
+        if(RequestedFrames) {
+            uint64_t firstQ=0,lastQ=0,firstFrame=0,lastFrame=0,intervals=0,gaps=0,bad=0;
+            double minGap=0,maxGap=0,sumGap=0;
+            std::vector<double> absJitter;
+            const double nominal=1000.0*RequestedFrames/FS;
+            for(const auto& kv:p1.records) {
+                const auto& h=kv.second.header;
+                if(h.first_frame>=total || h.frame_count>total-h.first_frame) continue;
+                if(h.frame_count!=RequestedFrames || h.qpc_frequency!=uint64_t(freq)) { ++bad; continue; }
+                if(!firstQ) {firstQ=h.p1_qpc;firstFrame=h.first_frame;}
+                else {
+                    if(h.p1_qpc<=lastQ || h.first_frame!=lastFrame+RequestedFrames) ++bad;
+                    else {
+                        double gap=1000.0*double(h.p1_qpc-lastQ)/double(freq);
+                        if(!intervals || gap<minGap) minGap=gap;
+                        if(gap>maxGap) maxGap=gap;
+                        // Descriptive statistic only, not a gate.
+                        if(gap>2*nominal) ++gaps;
+                        sumGap+=gap;
+                        absJitter.push_back(std::abs(gap-nominal));
+                        ++intervals;
+                    }
+                }
+                lastQ=h.p1_qpc;lastFrame=h.first_frame;
+            }
+            bool valid=!bad && intervals>0 && lastQ>firstQ && lastFrame>firstFrame;
+            double elapsed=valid?1000.0*double(lastQ-firstQ)/double(freq):0;
+            double spanNominal=valid?1000.0*double(lastFrame-firstFrame)/FS:0;
+            double drift=elapsed-spanNominal;
+            double rate=valid?1000.0*double(lastFrame-firstFrame)/elapsed:0;
+            std::sort(absJitter.begin(),absJitter.end());
+            auto quantile=[&](double p){return absJitter.empty()?0.0:absJitter[std::min(absJitter.size()-1,static_cast<size_t>(p*absJitter.size()))];};
+            std::ofstream clock(dir/L"Clock.csv");
+            clock<<"frames,seconds,pcm_gate,measurement_status,span_frames,elapsed_ms,nominal_ms,drift_ms,effective_rate_hz,rate_error_ppm,min_gap_ms,max_gap_ms,mean_gap_ms,jitter_p50_ms,jitter_p95_ms,jitter_p99_ms,jitter_max_ms,gaps_over_2T,intervals,bad\n"<<std::setprecision(12)
+                 <<RequestedFrames<<','<<Seconds<<','<<(pass?"PASS":"FAIL")<<','<<(valid?"MEASURED":"INSUFFICIENT")<<','<<(valid?lastFrame-firstFrame:0)<<','<<elapsed<<','<<spanNominal<<','<<drift<<','<<rate<<','<<(valid?(rate/FS-1)*1e6:0)<<','<<minGap<<','<<maxGap<<','<<(intervals?sumGap/intervals:0)<<','<<quantile(.5)<<','<<quantile(.95)<<','<<quantile(.99)<<','<<(absJitter.empty()?0.0:absJitter.back())<<','<<gaps<<','<<intervals<<','<<bad<<'\n';
+            if(!clock)throw std::runtime_error("clock measurement evidence write failed");
+            std::cout<<"CLOCK_MEASUREMENT="<<(valid?"MEASURED":"INSUFFICIENT")<<" effective_rate_hz="<<rate<<" drift_ms="<<drift<<" gaps_over_2T="<<gaps<<'\n';
+        }
         if (producerError) std::rethrow_exception(producerError);
         if (readError) std::rethrow_exception(readError);
+        if (terminalError) std::rethrow_exception(terminalError);
+        if (!statusValid) throw std::runtime_error("terminal state unavailable; raw evidence retained");
         if(!resourceValid)throw std::runtime_error("resource counters incomplete; PCM raw evidence retained");
         exitCode=pass?0:1;
     } catch (const std::exception& e) {
