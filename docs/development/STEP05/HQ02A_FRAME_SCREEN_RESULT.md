@@ -1,0 +1,25 @@
+# HQ02-A result — fixed 1ms contract, 384–3072, 4/4 PCM PASS
+[한국어](HQ02A_FRAME_SCREEN_RESULT_KO.md)
+
+2026-12-11 KST. [Plan](https://github.com/jjh212/SoundDevice/blob/035dfd224871e893a1958906c123de88b3d76726/docs/development/STEP05/HQ02A_FRAME_SCREEN.md).
+Source e0b9e9ebbd33460e63fedf8132e70c8dba7345f7; runner 035dfd224871e893a1958906c123de88b3d76726. ZIP STEP07_HQ02A_FrameScreen_20261211-145948_25841a6b.zip, 96697686 bytes, SHA256 641C1A32C20802FD61293F0FA288386EC79873158E2AB5298616CC842068128D. Manifest E8ACF19CD3A3069541242469990275BB9494326132E16A8FFEB8668157656F0B, 122/122 size/hash match, only manifest extra. BuildIdentity D2B429FA3F6BC482873451B88C53A4127D17A0D313A60B16B7A1A3456DA17E76; RunStatus F38B8E9BF2B9DC665DB5392D89ECBA72DC1B5273BE0A7F5F26FFFE876491A550; Context 885EFF3BC7674555CFDC3D4BBE3EEF357DE34D73AC0F9EABB1FBF415573AAE10; SourceBlobs C768AA3D644F3271678E85AB50AF1334FE66634255DB06811229513721304643; TesterSourceBlobs D23AD3990407ED96AD714F3D68EEC9A412493C3105E4AF3B93ABF04AA92F3FE1; Trials 999E5D5C8CB83250EEAB5B02627BDE4BA480D0EA59F228B9EB2EFEA9B2812DEB. Signed SYS 25C14EE58EDF839F812F8C433360E8F92C858C53C11BB19A53E3AADA182C4BA8; unsigned SYS (build identity) A30FFF6608CB1753B6EBEF4225AB49F754F4E3DD180B1D0FB643EFF4FAC26FFC; INF 81ECDD6869F092D1133A837FAADC5A7373060B632CCE631F9970799F93A22765; CAT 070CF88A4ECD79EC2361FFC8954CF4B9B91221ADD18FC1BE6D4927472B9BBAA7; tester 563C61DD8F60FF3DB6E595DF955EB4C287979D62FDB5F333F58513D50F30E345.
+
+48k PCM16 stereo exclusive/event, 60s×4, NORMAL/7 credits/worker0. 1ms declaration Device.cpp blob 3bb580dbe5bd34df10be5646dadb0342dda017b7 unchanged, StreamEngine.cpp 65bc9dbd8e0b8dd21dae006647834a20384e57d1 unchanged. Only PcmDelivery/tester allowlists changed. Existing 16KiB contract. Original file/live endpoint recovery reported, not loaded-memory attestation. Independently compared ZIP P2 tokens 11527296/11527296 (2880000 signal each +384/768/1536/4608 zeros), sequence/first-frame and P1/P2 QPC match CSV. Field P1/P2/synthetic gate 4/4; modified/missing/extra/metadata/sequence/duplicate/out-of-order/gap/ETW loss/malformed/P0 mismatch/status missing/pending/inflight all0; terminal5/3, accepted=published. No independent P1 ETL decoding. B13/53/54/55/56/57/58 all0.
+
+| Frames | Exact frames | Records | Full-signal intervals | Effective Hz | Drift ms | ppm | Phase P-P ms | Jitter P50/P95/P99/Max ms | >2T |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
+|384|2880384|7501|7499|47999.7713306|.285800|-4.76394583382|1.428300|.165700/.478900/.667500/1.402300|0|
+|768|2880768|3751|3749|47999.9139772|.107500|-1.79214136009|1.151700|.171800/.509000/.678000/1.147700|0|
+|1536|2881536|1876|1874|48000.2804712|-.350400|5.84315047103|.971100|.188300/.493400/.638100/.829100|0|
+|3072|2884608|939|936|47999.9354969|.080500|-1.34381496764|1.067600|.174800/.529400/.717300/.843400|0|
+
+|Frames|T01 P50/P99/Max ms|T12 P50/P99/Max ms|T02 P50/P99/Max ms|Tester CPU % one-core|System busy %|Peak WS B|Max observed private B|
+|---:|---|---|---|---:|---:|---:|---:|
+|384|15.926900/16.497600/17.122300|.048200/.451200/.590400|15.986100/16.591200/17.401000|1.013689987|9.969588272|23703552|14548992|
+|768|31.915800/32.557400/32.827100|.054600/.433300/.796400|31.980700/32.659600/33.084800|.675554699|8.627858628|23265280|14102528|
+|1536|63.893800/64.554500/64.830900|.060300/.433500/.599900|63.973700/64.595700/64.901300|.571522021|8.021869562|23023616|13971456|
+|3072|127.887200/128.509500/128.768000|.064100/.442100/.480800|127.959400/128.638000/129.147900|.233561502|9.477043629|22970368|14053376|
+
+QPC10MHz; phase range over full-signal packet P1 timestamps relative nominal. T01/T02 signal-frame weighted, T12 all records, higher percentile. Six decimals in ms are formatting, not physical ns accuracy. CPU tester process one-core equivalent, not driver-only. Actual total thread wake counts unmeasured. External load uncontrolled, single ordered run, differing sample counts; concurrent DSD512 untested. Zero digital residual means synthetic PCM values exact, not physical DAC noise/jitter.
+
+Disposition: 1536 best P99/max/phase, 3072 best absolute drift/ppm and tester CPU. No continuing P99/max/phase improvement from1536 to3072: first convergence candidate1536, clock/resource candidate3072. All P99 above implementer screening aspiration .6ms; 384/768 also above max1ms. Do not elevate PCM PASS to performance approval. Single60s and endpoint drift cannot finalize selection. Authorized 4800 exploration retained: HQ02-B keeps 1ms declaration, requires19200B payload; review 16KiB expansion, retained output budget/consumer/ETW boundaries. Propose 3072 comparator and4800 each60s under same expanded capacity, include1536 only if needed. HQ03 after HQ02: raise declared minimum only with same actual frames/payload/credits/test conditions, record live GetDevicePeriod/negotiation. Select after180s and DSD512 load verification. Media deferred, Ultra/Low Latency FIX unchanged. HQ02-B/HQ03 not yet implemented or executed. Integrated approval incomplete. Keep raw data on field host/upload; record only identity hashes and normalized metrics in public repository.
