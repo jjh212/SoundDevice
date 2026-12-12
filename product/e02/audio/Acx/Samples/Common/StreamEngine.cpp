@@ -1059,6 +1059,10 @@ PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength)
 {
     PAGED_CODE();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    // Observe callback entry before current snapshot and before PcmSubmit's gLock.
+    InterlockedExchange64(&m_PcmSource.diagnosticRenderEntry, (LONG64)((1ull << 32) | Packet));
+#endif
     // The acquisition/ACX result belongs to the existing E02 renderer.
     // A consumer-side admission fault must not change that result.
     const ULONG currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);

@@ -48,3 +48,11 @@ PCM/종료/복구, 32/32, 실제 기간, 후속 P 측정값, 실패/중단/미�
 
 ## 검증자 판정 및 후속 지시
 미접수/미판정. 검증 요청 후 실제 증거에 근거해 기록하고 후속 지시서 링크 연결.
+
+## P01-D01 원인 경계 관측 준비 (2026-12-12)
+
+- 기준 1cc792f2; [3차 원인 증거](https://github.com/jjh212/SoundDevice/blob/c2e5962867d50041afd9e66cdfeb541cd6888e55/docs/development/STEP05/STAGE3_U01_R2_SUPPLY_ROOT_CAUSE_KO.md), [C-S3-01 반례](https://github.com/jjh212/SoundDevice/blob/c2e5962867d50041afd9e66cdfeb541cd6888e55/docs/development/STEP05/STAGE3_U01_R2_C_S3_01_FEASIBILITY_KO.md) 재사용. 원본 ZIP 직접 접근 불가; 기존 파생 결과를 신규 원자료 검수로 주장하지 않음.
+- B31 generation 158770에서 slot invalid, B01/02 및 성공 후 기록하는 producer submission 부재. B01은 gLock 및 synthetic 관측 후, producer CSV는 성공 반환 후 기록되므로 실제 callback 미진입과 지연된 등록을 구분하지 못함. C-S3-02 실증 전 적용 금지.
+- P01-D01은 **진단 빌드 전용**, 제품 해결 후보가 아님. PcmSource에 8-byte aligned atomic stamp 두 개, SetRenderPacket 진입 및 PcmSubmit gLock 직후에 raw generation 기록, 슬롯 reset 시 초기화, B31 직전 기존 26-word boundary event B59/B60으로 마지막 entry/lock generation(flags), 관측 여부(eos_bytes 0/1) 기록. B31 flush 재사용. 정상 P1/P2, ABI, 프레임, 타이머, EOS, fault 판정, 시험기 EXE 변경 없음. 비진단 빌드에서 추가 코드 제외.
+- 동일 source/epoch의 fault snapshot에서 B59=실패 generation, B60=이전 generation이면 callback 진입 후 gLock 이전 경계의 경쟁 가능성을 지지; B59/60 모두 실패 generation이면 등록/관측 경계 분석; 둘 다 이전이면 callback 미진입 가능성이나 producer wake/ReleaseBuffer/ACX 전달은 기존 기록만으로 확정 불가. 마지막 관측만 저장하므로 동시 callback, reset, wrap 모호성 및 계측 오버헤드 인정. B59/60은 진단 자료로만 사용. 실패 미재현이면 미판정.
+- [증분 빌드 실행기](Build_P01_Diagnostic.ps1): 기존 B01 빌드 흐름 및 44개 source map 재사용, 3개 변경 blob만 교체, 기존 시험기 보존. 별도 서명/설치 없음. 실제 Windows 빌드·서명·현장 시험 미수행. 진단은 해당 문제 원인 분리에 필요한 범위만; P01 합격 시험 32×30초를 대체하지 않는다. 별도 180초 관문 없음. 진단 후보를 동결 합격 제품으로 사용하지 않는다.

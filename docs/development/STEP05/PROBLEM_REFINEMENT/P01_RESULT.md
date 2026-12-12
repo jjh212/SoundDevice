@@ -48,3 +48,11 @@ PCM/termination/recovery, 32/32, actual duration, later P metrics, failure/inter
 
 ## Verifier decision and follow-up directive
 Not received/not judged. Record on request using actual evidence and link resulting directive.
+
+## P01-D01 fault-boundary observation preparation (2026-12-12)
+
+- Baseline 1cc792f2; reuse [Stage 3 causal evidence](https://github.com/jjh212/SoundDevice/blob/c2e5962867d50041afd9e66cdfeb541cd6888e55/docs/development/STEP05/STAGE3_U01_R2_SUPPLY_ROOT_CAUSE.md) and [C-S3-01 counterexample](https://github.com/jjh212/SoundDevice/blob/c2e5962867d50041afd9e66cdfeb541cd6888e55/docs/development/STEP05/STAGE3_U01_R2_C_S3_01_FEASIBILITY.md). Original ZIP not directly accessible; no new raw verification claimed.
+- B31 generation 158770 has an invalid slot and no B01/02 or successful producer submission record. B01 follows gLock and synthetic observation; producer CSV follows successful return, so absent callback cannot be distinguished from delayed registration. Do not apply C-S3-02 before evidence.
+- P01-D01 is **diagnostic-build only**, not a product fix. Add two aligned atomic stamps per PcmSource at SetRenderPacket entry and immediately after PcmSubmit acquires gLock; reset with slots. Existing 26-word B59/B60 events immediately before B31 carry last raw entry/lock generation in flags and observation presence in eos_bytes (0/1). Reuse B31 flush. No changes to normal P1/P2, ABI, frames, timer, EOS, fault verdict or tester EXE. Excluded in non-diagnostic builds.
+- Within the same source/epoch fault snapshot, B59 matching failed generation and B60 previous supports a race between callback entry and gLock; both matching calls for registration/observation analysis; both previous supports no observed callback entry but cannot establish producer wake/ReleaseBuffer/ACX delivery from existing records. Last snapshots alone have concurrency, reset, wrap and instrumentation overhead limitations. Diagnostic evidence only; no reproduction means unresolved.
+- [Incremental build runner](Build_P01_Diagnostic.ps1) reuses B01 build flow and 44-source map, replaces only 3 blobs and preserves tester. No signing or installation. Windows build/sign/field test not performed. Diagnostic does not substitute for the 32×30s P01 acceptance turn; no added 180s gate. Never freeze diagnostic candidate as an accepted product.
