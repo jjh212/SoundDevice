@@ -333,27 +333,22 @@ function Assert-FunctionalSettings($before,$after) {
  }
 }
 function Confirm-RecoveryPCM {
- if((Hash $exe) -cne $testerHash){throw 'Recovery tester identity lost'}
+ if((Hash $recoveryExe) -cne $recoveryTesterHash){throw 'STEP04 recovery tester identity lost'}
  $d=Join-Path $work 'RecoveryPCM'
- $saved=[Environment]::GetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY','Process')
- try{
-  [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY','NORMAL','Process')
-  Checked $exe @($d,'--confirm-isolated-synthetic',$instance,'48000','16','16','1','3','0','72') (Join-Path $work 'RecoveryPCM_Console.log')
- }finally{[Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY',$saved,'Process')}
+ $pause=Read-Host 'Pause all other audio sources for the existing STEP04 3-second recovery check. Enter PAUSED after confirming, or ABORT'
+ if($pause -cne 'PAUSED'){throw 'HOLD: isolated recovery PCM condition not confirmed'}
+ Checked $recoveryExe @($d,'--confirm-isolated-synthetic',$instance) (Join-Path $work 'RecoveryPCM_Console.log')
  $ctx=Get-Content -LiteralPath (Join-Path $d 'Context.txt')
- foreach($line in @('sample_rate=48000','container_bits=16','valid_bits=16','encoding=1','channels=2')){
+ foreach($line in @('sample_rate=48000','pcm=16bit_stereo','requested_100ns=15000','negotiated_frames=72')){
   if($ctx -cnotcontains $line){throw 'Recovery PCM context mismatch'}
  }
- if((Get-Content -LiteralPath (Join-Path $d 'Negotiation.txt')) -cnotcontains 'negotiated_frames=72' -or
-    (Get-Content -LiteralPath (Join-Path $d 'Results.txt')) -cnotcontains 'P1_P2_AND_SYNTHETIC_SIGNAL=PASS'){throw 'Recovery PCM equality/negotiation failed'}
- foreach($name in @('P1.etl','P2.bin','P2_observations.csv','TerminalStatus.bin','Boundary.csv','Clock.csv')){
+ if((Get-Content -LiteralPath (Join-Path $d 'Results.txt')) -cnotcontains 'P1_P2_AND_SYNTHETIC_SIGNAL=PASS'){throw 'Recovery PCM equality failed'}
+ foreach($name in @('P1.etl','P2.bin','P2_observations.csv','Submissions.csv','TerminalStatus.bin','Boundary.csv','Results.txt')){
   $p=Join-Path $d $name
   if(-not(Test-Path -LiteralPath $p -PathType Leaf) -or (Get-Item -LiteralPath $p).Length -le 0){throw "Recovery PCM evidence missing: $name"}
  }
  $br=@(Import-Csv -LiteralPath (Join-Path $d 'Boundary.csv'))
  if(@($br|Where-Object {$_.branch -in @('11','13','31')}).Count){throw 'Recovery PCM supply fault'}
- $clock=@(Import-Csv -LiteralPath (Join-Path $d 'Clock.csv'))
- if($clock.Count -ne 1 -or $clock[0].clock_gate -cne 'PASS' -or $clock[0].gaps_over_2T -ne '0'){throw 'Recovery PCM continuity failed'}
  $sid=@($ctx|Where-Object {$_ -match '^session_id=[0-9]+$'})
  if($sid.Count -ne 1){throw 'Recovery session identity missing'}
  $session=[uint64]($sid[0].Split('=')[1])
@@ -416,6 +411,28 @@ try{
  Copy-Item -LiteralPath (Join-Path $priorRun 'TesterSourceBlobs.csv') -Destination $work
  if((Hash $exe) -cne $testerHash -or (Hash (Join-Path $work 'TesterSourceBlobs.csv')) -cne '75F8D91E92227537F6188AF97FD00390F58D1BB780774BEB8C0431B9D5A18EDC'){throw 'Frozen tester or source map mismatch'}
  $userReused=$true
+ # The actual rollback is the re-signed STEP04 synthetic image, not the R2 diagnostic image.
+ # The R2 tester hard-requires the 307200-byte ABI cap, so recover with the exact STEP04 successful tester.
+ $recoveryTesterHash='0E39F701AEC16EF161861D4BC9F2A27BF4C0D2E00FA5AEA5B99BA31CD98A30D1'
+ $recoveryRun=Join-Path $root 'STEP04_20261210-221703_1bb195da'
+ $recoveryExe=Join-Path $work 'RecoveryStep04Test.exe'
+ $legacy=Join-Path $recoveryRun 'UserTools\PcmStep04Test.exe'
+ if(Test-Path -LiteralPath $legacy -PathType Leaf){
+  if((Hash $legacy) -cne $recoveryTesterHash){throw 'STEP04 recovery tester hash mismatch'}
+  Copy-Item -LiteralPath $legacy -Destination $recoveryExe
+ }else{
+  $archives=@(($recoveryRun+'.zip'),(Join-Path $env:USERPROFILE 'Downloads\STEP04_20261210-221703_1bb195da.zip'))|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf}
+  $archive=@($archives|Where-Object {(Hash $_) -ieq '0C18252BF05F23C8353C7082B6BB5CDAF5F22E4BBD6493B1DDCCDBC576A22868'}|Select-Object -First 1)
+  if($archive.Count -ne 1){throw 'HOLD: exact existing STEP04 recovery tester or archive unavailable; no installation'}
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $az=[IO.Compression.ZipFile]::OpenRead($archive[0])
+  try{
+   $entry=@($az.Entries|Where-Object {($_.FullName -replace '\\','/') -ieq 'UserTools/PcmStep04Test.exe'})
+   if($entry.Count -ne 1){throw 'STEP04 recovery tester archive member missing'}
+   [IO.Compression.ZipFileExtensions]::ExtractToFile($entry[0],$recoveryExe,$false)
+  }finally{$az.Dispose()}
+ }
+ if((Hash $recoveryExe) -cne $recoveryTesterHash){throw 'STEP04 recovery tester bytes mismatch'}
  $zip=Join-Path $env:USERPROFILE 'Downloads\SoundDevice_MappedArm_20261212-053044_ffc2d863_LabSigned.zip'
  $zipHash='8E685DAB84170867C9CA22A3F85CBF8888B06DD490898F099F12262179B9EF31'
  if((Hash $zip) -cne $zipHash -or (Get-Item -LiteralPath $zip).Length -ne 40363){throw 'Verified signed candidate ZIP identity mismatch'}
@@ -459,7 +476,7 @@ try{
   }
  }
  $driverReused=$true
- $provenance=[ordered]@{Candidate=$sourceSha;SignedZipSHA256=$zipHash;OriginalFailedRun=$priorRun;OriginalRollbackEvidenceSHA256=$recoveryEvidenceHash;TesterSource=$testerSource;TesterSHA256=$testerHash;DesignApproval=$designApproval;ImplementationAuthority=$authority;IndependentVerificationPending=$true;ReusedDriver=$true;ReusedTester=$true}
+ $provenance=[ordered]@{Candidate=$sourceSha;SignedZipSHA256=$zipHash;OriginalFailedRun=$priorRun;OriginalRollbackEvidenceSHA256=$recoveryEvidenceHash;TesterSource=$testerSource;TesterSHA256=$testerHash;RecoveryTesterSource='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5';RecoveryTesterSHA256=$recoveryTesterHash;DesignApproval=$designApproval;ImplementationAuthority=$authority;IndependentVerificationPending=$true;ReusedDriver=$true;ReusedTester=$true}
  $provenance|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'LongReuseProvenance.json') -Encoding UTF8
  $buildRoot=$null;$buildLogHash=$null;$buildBinLogHash=$null
  $approvalMarker=Join-Path $root ('U01_R2_Stability_'+$sourceSha+'_S'+$Stage+'.used')
@@ -480,6 +497,7 @@ try{
  if($newInfHash -ieq $restoreInf){throw 'Candidate and rollback INF identity collision'}
  $beforeSettings=Read-Settings 'BeforeFunctionalSettings' $beforeEndpoint
  $beforeSettingsHash=Hash (Join-Path $work 'BeforeFunctionalSettings.json')
+ if($beforeSettings.AllowExclusive -cne 'ON'){throw 'HOLD: exclusive PCM must be allowed for the approved test; no installation'}
  $phase='ROLLBACK_STORE_VERIFY'
  AssertIdentity $beforeSys $beforeInf 'BeforeStaging'
  # Staging only, with no /install or device update.
@@ -532,7 +550,7 @@ try{
  if((Get-Date).AddMinutes(60) -ge $cert.NotAfter -or -not(Test-Path -LiteralPath "Cert:\LocalMachine\TrustedPublisher\$thumb")){throw 'Existing signer/trust gate failed immediately before update'}
  AssertIdentity $beforeSys $beforeInf 'PreUpdate'
  @{State='UPDATE_ABOUT_TO_BE_ATTEMPTED';Adapter=$instance;RollbackPackage=$rollbackCopy;BeforeSys=$beforeSys;BeforeInf=$beforeInf;OriginalSys=$priorSys;OriginalInf=$oldInfHash;OriginalCat=$oldCatHash;RestoreSys=$restoreSys;RestoreInf=$restoreInf;RestoreCat=$restoreCat;RollbackPublishedInf=$stagedInf;OriginalEndpoint=$beforeEndpoint;Devcon=$devcon}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'RecoveryPlan.json') -Encoding UTF8
- if((Hash (Join-Path $work 'BeforeFunctionalSettings.json')) -cne $beforeSettingsHash){throw 'Functional baseline changed'}
+ if((Hash (Join-Path $work 'BeforeFunctionalSettings.json')) -cne $beforeSettingsHash -or (Hash $recoveryExe) -cne $recoveryTesterHash){throw 'Functional baseline or recovery tester changed'}
  Consume-Stage
  if(-not (Test-Path -LiteralPath (Join-Path $work 'SingleExecutionAuthority.json'))){throw 'Stage marker missing'}
  if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -ne $restoreSys -or (Hash (Join-Path $rollbackCopy 'AudioCodec.inf')) -ne $restoreInf -or (Hash (Join-Path $rollbackCopy 'AudioCodec.cat')) -ne $restoreCat){throw 'Recovery package changed before update'}
@@ -846,17 +864,19 @@ try{
     $restoredEndpoint=Probe 'RestoredEndpoint'
     Write-Host 'Restore the intended baseline using normal Windows Sound settings and the relevant app settings. Do not edit the registry or force device removal.'
     $beforeSettings|ConvertTo-Json -Depth 6|Out-Host
+    Write-Host 'Before the recovery PCM check, restore Sound Device default format and exclusive permissions using normal Windows settings.'
+    Confirm-RecoveryPCM
+    Write-Host 'Resume the original browser playback on the original physical DAC and restore the default roles and app route.'
     $afterSettings=Read-Settings 'RestoredFunctionalSettings' $restoredEndpoint
     if((Hash (Join-Path $work 'BeforeFunctionalSettings.json')) -cne $beforeSettingsHash){throw 'Functional baseline changed'}
     Assert-FunctionalSettings $beforeSettings $afterSettings
-    Confirm-RecoveryPCM
     AssertIdentity $restoreSys $restoreInf 'AfterFunctionalPCM'
     AssertStagedRollback
     $finalEndpoint=Probe 'AfterFunctionalPCMEndpoint'
     if($finalEndpoint.EndpointId -ine $restoredEndpoint.EndpointId){throw 'Endpoint changed during recovery PCM verification'}
     $finalRoles=Read-Roles $finalEndpoint.EndpointId
     for($i=0;$i -lt 3;$i++){if($finalRoles.Normalized[$i] -ine $beforeSettings.DefaultRoles.Normalized[$i]){throw 'Default role changed during recovery PCM check'}}
-    @{DesignApproval=$designApproval;HistoricalEndpoint=$report.PriorEvidence.OriginalEndpoint;Before=$beforeEndpoint.EndpointId;Candidate=$(if($diagnosticEndpoint){$diagnosticEndpoint.EndpointId}else{$null});Restored=$restoredEndpoint.EndpointId;Final=$finalEndpoint.EndpointId;OriginalHistoricalRecoveryProven=$false;BeforeSettingsSHA256=$beforeSettingsHash;AfterSettingsSHA256=(Hash (Join-Path $work 'RestoredFunctionalSettings.json'));PCMExactAndClean=$true;DefaultRolesMatch=$true;OperatorAppRouteMatch=$true;IndependentVerificationPending=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'FunctionalRecoveryEvidence.json') -Encoding UTF8
+    @{DesignApproval=$designApproval;HistoricalEndpoint=$report.PriorEvidence.OriginalEndpoint;Before=$beforeEndpoint.EndpointId;Candidate=$(if($diagnosticEndpoint){$diagnosticEndpoint.EndpointId}else{$null});Restored=$restoredEndpoint.EndpointId;Final=$finalEndpoint.EndpointId;OriginalHistoricalRecoveryProven=$false;BeforeSettingsSHA256=$beforeSettingsHash;AfterSettingsSHA256=(Hash (Join-Path $work 'RestoredFunctionalSettings.json'));RecoveryTesterSHA256=$recoveryTesterHash;PCMExactAndClean=$true;DefaultRolesMatch=$true;OperatorAppRouteMatch=$true;IndependentVerificationPending=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'FunctionalRecoveryEvidence.json') -Encoding UTF8
     $recovery=$recoveryExpected
   }catch{
    if($recovery -ne 'DRIVER_FILE_RESTORED_ENDPOINT_HOLD'){$recovery='HOLD'}
