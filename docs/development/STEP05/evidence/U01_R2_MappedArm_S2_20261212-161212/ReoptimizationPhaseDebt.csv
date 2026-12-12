@@ -1,0 +1,8 @@
+Quantity,Record,ValueMs
+PhaseMaximum,82892,4.231333333
+DebtAtPhaseMaximum,82892,3.9233
+PhaseMinimum,148703,-0.885966667
+DebtAtPhaseMinimum,148703,0
+DebtMaximum,82877,3.9654
+PhasePeakToPeak,,5.1173
+PhaseMinusObservedDebtPeakToPeak,,2.1037

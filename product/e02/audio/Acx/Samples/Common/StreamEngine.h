@@ -249,7 +249,6 @@ protected:
     bool                m_DeferRenderCatchup = false; // render-only overdue recovery candidate
     bool                m_R52LowFrameCandidate = false; // added Ultra formats only, set outside RT
     bool                m_R52WakeLeadAllowed = false; // added Ultra only; legacy wake condition is direct
-    bool                m_RebaseRenderDueAtArm = false; // mapped non-Ultra render modes, set outside RT
     ULONGLONG           m_LastRenderNotifyHns = 0; // R2: last returned completion notification in this RUN
     ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
     ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time
