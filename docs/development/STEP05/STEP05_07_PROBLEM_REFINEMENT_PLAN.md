@@ -14,6 +14,16 @@ This reorganizes the sequence and scope of individual technical experiments, not
 
 These principles govern the timing of follow-up directives and the scope of experiments and verification in this plan.
 
+## 0.1 Experimental direction — preserve successful methods and accumulate lessons from failure (designer-mandated, 2026-12-12 KST)
+
+**Experiments accumulate successful methods and learn from failures to narrow the solution space. Source code may be reverted; technical knowledge must not be lost.**
+
+- Freeze the last passing product as the original baseline. For P02, the P01-passing product `1cc792f2c234e2e0985143571127f1b17b3d6677` is the original; P02-C01 is the failed candidate. Rejecting C01 means rejecting its source changes, not discarding experimental lessons or evidence. C02 and later candidates use the original's successful methods and all relevant valid prior failure experience.
+- Before designing a candidate, compare the changes, hypotheses, measurements and timelines of relevant past successes and failures. Distinguish established facts, supported or refuted hypotheses, and unresolved causes. Do not repeat failed methods or conditions without evidence or arbitrarily tune compensation constants. If substantive new evidence justifies revisiting a failed hypothesis, explain the difference and expected effect.
+- The starting evidence for P02 is the [P01 baseline and C01 measurement comparison](PROBLEM_REFINEMENT/P02_RESULT.md) and [independent C01 decision](PROBLEM_REFINEMENT/P02_C01_INDEPENDENT_REVIEW_C02_DIRECTIVE.md). P01 met P02 targets in 19/32 combinations; C01 met them in 13/32 and was rejected, while PCM and P01 remained 32/32. There is no basis for reapplying the C01 guard re-arm and long-mode fresh-arm compensation wholesale. Distinguish U phase/recovery problems from M/HQ start/end phase variation; the cause of L misses remains unresolved. External environments were not controlled to equivalence, so do not attribute every difference directly to C01 changes. Learn also from relevant prior clamp, MappedArm and B01 failures recorded in §2.
+- Each candidate identifies paths excluded by prior experience, remaining hypotheses, and the boundary targeted by the minimum change. Analyze which hypotheses are supported or refuted and how far the cause and modification scope have narrowed, carrying these lessons into the next candidate. If additional experiments yield neither learning nor a narrower search space, there is no reason to continue the same exploration. Reassess the direction using new evidence.
+- The implementer concisely records lessons and grounds for subsequent decisions in the existing results and verification request. After receiving the request, the verifier assesses results, changes, target attainment, preservation of successful methods and use of failure experience. Do not introduce separate documents, interim approvals or additional test gates. Narrowing the solution space does not mean reducing the prescribed 32-combination test matrix; existing acceptance criteria, tester, safety/recovery contract and P sequence remain unchanged.
+
 ## 1. Objective
 **Pass STEP05–07 through refinement and correction.**
 
