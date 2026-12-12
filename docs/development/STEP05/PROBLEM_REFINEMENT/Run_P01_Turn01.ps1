@@ -1,4 +1,4 @@
-# P01 regular turn: 32 x 30 seconds; baseline 1cc792f2, independent P01 gate.
+# P01 regular turn: exact baseline SYS reuse; unique lab INF DriverVer avoids stale store binding.
 [CmdletBinding()]
 param([ValidateSet(2)][int]$Stage=2,
  [Parameter(Mandatory=$true)][string]$ExpectedRunnerSHA256,
@@ -416,13 +416,13 @@ try{
  Copy-Item -LiteralPath (Join-Path $originDir 'SourceBlobs.csv') -Destination $work
  if(@(Import-Csv -LiteralPath (Join-Path $work 'SourceBlobs.csv')).Count -ne 44){throw 'Baseline source map count mismatch'}
  CopyExactPackage (Join-Path $originDir 'Diagnostic') $package @($originalSys,$newInfHash,$originalCat)
- $candidateThumb=$null;$validOriginal=$true
- foreach($ext in @('sys','cat')){
-  $sig=Get-AuthenticodeSignature -LiteralPath (Join-Path $package ('AudioCodec.'+$ext))
-  if($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate -or (Get-Date).AddMinutes(60) -ge $sig.SignerCertificate.NotAfter -or (Get-Date) -lt $sig.SignerCertificate.NotBefore){$validOriginal=$false;continue}
-  if(-not $candidateThumb){$candidateThumb=$sig.SignerCertificate.Thumbprint}
-  if($sig.SignerCertificate.Thumbprint -ine $candidateThumb -or -not(Test-Path -LiteralPath "Cert:\LocalMachine\Root\$candidateThumb") -or -not(Test-Path -LiteralPath "Cert:\LocalMachine\TrustedPublisher\$candidateThumb")){$validOriginal=$false}
- }
+ $candidateThumb=$thumb
+ # Previous attempt signed the correct baseline core but identical INF caused oem102 reuse.
+ $signedOrigin=Join-Path $root 'STEP07_P01_Turn01_20261212-214539_ff43b1aa'
+ $signedReceipt=Join-Path $signedOrigin 'BaselineReuseIdentity.json'
+ if((Hash $signedReceipt) -cne '1ED7A766C7AE13923570CA1FC69ADBC301BB974F3E23E8FC7A25F18AE6470DDA' -or
+    (Hash (Join-Path $signedOrigin 'Diagnostic\AudioCodec.sys')) -cne '8BD56EB227B6A0B1998866656BE531EE368C1D849E957E4626DF26EFDBF19450'){throw 'Previously verified baseline signed SYS identity mismatch'}
+ Copy-Item -LiteralPath $signedReceipt -Destination (Join-Path $work 'PriorBaselineReuseIdentity.json')
  function Get-SignedCore([string]$path){
   $b=[IO.File]::ReadAllBytes($path)
   if($b.Length -lt 64 -or [BitConverter]::ToUInt16($b,0) -ne 0x5a4d){throw 'Invalid PE header'}
@@ -436,20 +436,36 @@ try{
  }
  $sysPath=Join-Path $package 'AudioCodec.sys';$catPath=Join-Path $package 'AudioCodec.cat'
  $coreBefore=Get-SignedCore $sysPath
- if(-not $validOriginal){
-  $driverSignAttempted=$true;$candidateThumb=$thumb
-  $inf2cat=Get-ChildItem -LiteralPath (Join-Path $kits "bin\$ver") -Filter Inf2Cat.exe -Recurse -File | Select-Object -First 1 -ExpandProperty FullName
-  if(-not $inf2cat){throw 'Existing Inf2Cat unavailable'}
-  Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,$sysPath) (Join-Path $work 'BaselineReSignSys.log')
-  Remove-Item -LiteralPath $catPath -Force
-  Checked $inf2cat @("/driver:$package",'/os:10_25H2_X64','/uselocaltime') (Join-Path $work 'BaselineInf2Cat.log')
-  Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,$catPath) (Join-Path $work 'BaselineReSignCat.log')
-  $signed=$true
- }
+ if($coreBefore.Bytes -ne 57856 -or $coreBefore.SHA256 -cne '30D6EDE86DFA683E1144401B55ABC96C71AC90C496E43A8728B68F22839B7D6A'){throw 'Original baseline normalized image mismatch'}
+ Copy-Item -LiteralPath (Join-Path $signedOrigin 'Diagnostic\AudioCodec.sys') -Destination $sysPath -Force
  $coreAfter=Get-SignedCore $sysPath
- if($coreBefore.Bytes -ne $coreAfter.Bytes -or $coreBefore.SHA256 -cne $coreAfter.SHA256 -or (Hash (Join-Path $package 'AudioCodec.inf')) -cne $newInfHash){throw 'Baseline core or INF changed'}
+ if($coreBefore.Bytes -ne $coreAfter.Bytes -or $coreBefore.SHA256 -cne $coreAfter.SHA256 -or (Hash $sysPath) -cne '8BD56EB227B6A0B1998866656BE531EE368C1D849E957E4626DF26EFDBF19450'){throw 'Previously signed baseline core mismatch'}
+ # Change only the lab package DriverVer, not product source or any installation rule.
+ $infPath=Join-Path $package 'AudioCodec.inf'
+ $originalInfHash=$newInfHash
+ if((Hash $infPath) -cne $originalInfHash){throw 'Baseline INF source mismatch'}
+ $originalBytes=[IO.File]::ReadAllBytes($infPath)
+ if(@($originalBytes|Where-Object {$_ -gt 127}).Count -ne 0){throw 'Unexpected INF encoding'}
+ $oldInfText=[Text.Encoding]::ASCII.GetString($originalBytes)
+ $oldLine='DriverVer = 12/11/2026,21.26.38.673'
+ if([regex]::Matches($oldInfText,'(?m)^DriverVer[ \t]*=[^\r\n]*').Count -ne 1 -or -not $oldInfText.Contains($oldLine)){throw 'Unexpected baseline DriverVer'}
+ $now=Get-Date
+ $newLine='DriverVer = '+$now.ToString('MM/dd/yyyy',[Globalization.CultureInfo]::InvariantCulture)+','+$now.ToString('HH.mm.ss.fff',[Globalization.CultureInfo]::InvariantCulture)
+ $newInfText=$oldInfText.Replace($oldLine,$newLine)
+ if($newLine -ceq $oldLine -or $newInfText.Replace($newLine,$oldLine) -cne $oldInfText){throw 'INF differs beyond DriverVer'}
+ [IO.File]::WriteAllBytes($infPath,[Text.Encoding]::ASCII.GetBytes($newInfText))
+ $newInfHash=Hash $infPath
+ if($newInfHash -eq $originalInfHash -or $newInfHash -eq $restoreInf){throw 'Lab INF identity collision'}
+ $driverSignAttempted=$true
+ $inf2cat=Get-ChildItem -LiteralPath (Join-Path $kits "bin\$ver") -Filter Inf2Cat.exe -Recurse -File | Select-Object -First 1 -ExpandProperty FullName
+ if(-not $inf2cat){throw 'Existing Inf2Cat unavailable'}
+ Remove-Item -LiteralPath $catPath -Force
+ Checked $inf2cat @("/driver:$package",'/os:10_25H2_X64','/uselocaltime') (Join-Path $work 'BaselineInf2Cat.log')
+ Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,$catPath) (Join-Path $work 'BaselineReSignCat.log')
+ $signed=$true
  $newSys=Hash $sysPath;$newCatHash=Hash $catPath
- @{Baseline=$sourceSha;OriginalSYS=$originalSys;OriginalCAT=$originalCat;ActualSYS=$newSys;ActualCAT=$newCatHash;INF=$newInfHash;CoreBefore=$coreBefore;CoreAfter=$coreAfter;ReSigned=$signed;CandidateSigner=$candidateThumb;RollbackSigner=$thumb;NoProductRebuild=$true}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $work 'BaselineReuseIdentity.json') -Encoding UTF8
+ if($newSys -cne '8BD56EB227B6A0B1998866656BE531EE368C1D849E957E4626DF26EFDBF19450' -or (Hash $infPath) -cne $newInfHash){throw 'Package changed during catalog generation'}
+ @{Baseline=$sourceSha;OriginalSYS=$originalSys;OriginalCAT=$originalCat;ActualSYS=$newSys;ActualCAT=$newCatHash;OriginalINF=$originalInfHash;INF=$newInfHash;OriginalDriverVer=$oldLine;ActualDriverVer=$newLine;INFDriverVerOnly=$true;CoreBefore=$coreBefore;CoreAfter=$coreAfter;ReSignedSYS=$false;ReSignedCAT=$true;CandidateSigner=$candidateThumb;RollbackSigner=$thumb;NoProductRebuild=$true}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $work 'BaselineReuseIdentity.json') -Encoding UTF8
  foreach($pkg in @($package,$rollbackCopy)){
   $label=if($pkg -eq $package){'Baseline'}else{'Rollback'}
   $expectedThumb=if($pkg -eq $package){$candidateThumb}else{$thumb}
@@ -540,6 +556,12 @@ try{
  $updateAttempted=$true;$recovery='REQUIRED'
  Checked $devcon @('update',(Join-Path $package 'AudioCodec.inf'),$hardware) (Join-Path $work 'Update.log')
  WaitIdentity $newSys $newInfHash 'DiagnosticInstalled'
+ $installedInf=[string](Prop $instance 'DEVPKEY_Device_DriverInfPath')
+ $candidateStore=@(Get-WindowsDriver -Online -All | Where-Object {$_.Driver -ieq $installedInf})
+ if($candidateStore.Count -ne 1 -or -not $candidateStore[0].OriginalFileName){throw 'Unique candidate store binding missing'}
+ $candidateStoreDir=Split-Path -Parent $candidateStore[0].OriginalFileName
+ if((Hash (Join-Path $candidateStoreDir 'AudioCodec.sys')) -cne $newSys -or (Hash (Join-Path $candidateStoreDir 'AudioCodec.inf')) -cne $newInfHash -or (Hash (Join-Path $candidateStoreDir 'AudioCodec.cat')) -cne $newCatHash){throw 'Candidate DriverStore file identity mismatch'}
+ @{PublishedInf=$installedInf;StoreDirectory=$candidateStoreDir;SYS=$newSys;INF=$newInfHash;CAT=$newCatHash}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'CandidateStoreIdentity.json') -Encoding UTF8
  $diagnosticEndpoint=Probe 'DiagnosticEndpoint'
  Save-UsageContext 'CandidateExternalLoad'
  # Existing HQ04 trial body, format and gate connections only.
@@ -549,7 +571,7 @@ try{
     $caseResults[$label]=[pscustomobject]@{ID=$label;Result='STARTED_HOLD';Reason='Completion evidence not yet recorded';CleanupConfirmed=$false;PreArmReject=$false}
    if((Hash $exe) -ne $testerHash){throw 'Tester bytes changed'}
    $dir=Join-Path $work $label
-   Write-Host "FRAMES=$frames TRIAL=$i/$($durationPlan.Count) PRIORITY=$priority LOAD_THREADS=$loadThreads SECONDS=$seconds STAGE=$Stage EXTERNAL_LOAD_EVIDENCE=$loadState"
+   Write-Host "FRAMES=$frames TRIAL=$i/32 PRIORITY=$priority LOAD_THREADS=$loadThreads SECONDS=$seconds STAGE=$Stage EXTERNAL_LOAD_EVIDENCE=$loadState"
    $savedPriority=[Environment]::GetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY','Process')
    try{
     [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY',$priority,'Process')

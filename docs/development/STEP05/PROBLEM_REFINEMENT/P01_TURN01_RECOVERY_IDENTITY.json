@@ -1,0 +1,11 @@
+{
+  "PublishedInf": "oem104.inf",
+  "ServiceState": "Running",
+  "InstalledSysSHA256": "423B0D835D128C24CB6F4B5A08F9CF18A5C3127B4D7AE00322534CF0E1EFC0CB",
+  "InstalledInfSHA256": "F712D708FC787F1A700E6387062CA0969D9D04A2502ACC6526469F4824B53DED",
+  "PCMExactAndClean": true,
+  "DefaultRolesMatch": true,
+  "AppRouteIndependentlyVerified": false,
+  "ExclusivePriorityVerified": false,
+  "MatchedFrames": 144072
+}
