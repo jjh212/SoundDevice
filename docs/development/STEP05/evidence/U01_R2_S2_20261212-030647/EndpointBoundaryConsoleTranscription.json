@@ -1,0 +1,42 @@
+{
+  "EvidenceManifestSHA256": "E58E4EBE9C54FF9DE8DDECCA57147323FB0173B98FB16D9027C3948B5204394A",
+  "Observations": [
+    {
+      "Label": "BeforeEndpoint",
+      "EndpointId": "{0.0.0.00000000}.{690a1ba6-c779-42bb-9a53-acd1e2563c37}",
+      "SHA256": "158C8462A16BF80D0D386E44A67888F2C4154C4AD659807BCED834EF2C824827"
+    },
+    {
+      "Label": "AfterStagingEndpoint",
+      "EndpointId": "{0.0.0.00000000}.{690a1ba6-c779-42bb-9a53-acd1e2563c37}",
+      "SHA256": "158C8462A16BF80D0D386E44A67888F2C4154C4AD659807BCED834EF2C824827"
+    },
+    {
+      "Label": "DiagnosticEndpoint",
+      "EndpointId": "{0.0.0.00000000}.{8a392678-623c-4a1e-9385-34bd0b427eb8}",
+      "SHA256": "0B3131D3044085A6E3E574E641EE34BE423D97E9B574E333ADE4B7D977E35D20"
+    },
+    {
+      "Label": "RestoredEndpoint",
+      "EndpointId": "{0.0.0.00000000}.{372faa0a-b579-472d-9701-c0b90083d497}",
+      "SHA256": "E5CDAB8A034A57A561F74E524C0FB52FD64F28B126D6B4485F1100F402CB9FF5"
+    }
+  ],
+  "Changes": [
+    {
+      "From": "AfterStagingEndpoint",
+      "To": "DiagnosticEndpoint"
+    },
+    {
+      "From": "DiagnosticEndpoint",
+      "To": "RestoredEndpoint"
+    }
+  ],
+  "FirstObservedChange": {
+    "From": "AfterStagingEndpoint",
+    "To": "DiagnosticEndpoint"
+  },
+  "SetupApiArchivedEntries": [],
+  "Scope": "Archived observations only; no direct cause or route restoration claim",
+  "DeviceChanged": false
+}
