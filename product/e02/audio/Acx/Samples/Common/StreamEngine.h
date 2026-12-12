@@ -253,25 +253,6 @@ protected:
     ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
     ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time
     ULONGLONG           m_R5WakeLeadHns = 0; // bounded wake-excess estimate
-
-    // P02-C02: native packet-period timer only for validated 10/100ms PCM16 render.
-    ULONG               m_P02CandidateMs = 0; // allocation-derived, PASSIVE
-    ULONG               m_P02PeriodicMs = 0; // actual configured timer period
-    KSPIN_LOCK          m_P02ArmLock;
-    volatile LONG       m_P02Enabled = 0;
-    volatile LONG       m_P02CallbackActive = 0;
-    ULONGLONG           m_P02DueHns = 0; // selected deadline, not an OS expiry observation
-
-    __drv_maxIRQL(PASSIVE_LEVEL)
-    PAGED_CODE_SEG
-    NTSTATUS ConfigureNotificationTimer(ULONG periodMs);
-
-    __drv_maxIRQL(DISPATCH_LEVEL)
-    VOID ArmPeriodicDeadline(ULONGLONG deadline, bool forceRestart);
-
-    __drv_maxIRQL(PASSIVE_LEVEL)
-    PAGED_CODE_SEG
-    VOID StopNotificationTimer();
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;
