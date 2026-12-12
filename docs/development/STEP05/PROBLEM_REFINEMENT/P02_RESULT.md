@@ -155,3 +155,48 @@ Designer console Get-PSDrive: C 11.95GiB, D 385.38GiB. Implementer decision: kee
 
 ### 15s exploration — repeated F076_48000 incomplete correction
 D migration run 20261213-031856_dade8e47: 129 verified files copied, resumed 1/80 and finalized 33/80. F076_48000 attempt1 PCM 720100/720100 exact PASS, drift +0.139667ms, >2T0, INCOMPLETE, self-recovery PASS. Resume 20261213-033703_f921b4c6 reused 33/80; attempt2 same PCM PASS, drift +0.524167ms, >2T0, INCOMPLETE, self-recovery PASS. Console evidence only; two raw attempts/Result.json not received. Direct frozen 1cc792f2 PcmDelivery.cpp ObserveSyntheticSlots review: B40/41 only emitted for 48k PCM16 stereo two packets and frame whitelist 72,68,64,60,56,52,49,48,144,384,768,1536,3072,4800,480,1200,2400,3600. Runner mistakenly required B40/41 on all 48k PCM16, impossible for 76–96f. Align slotRequired with original whitelist, preserve all other B50/scheduling/resources/PCM/negotiation/terminal/ETW/normal exit checks. Print failed predicates and slot applicability/presence on further incomplete results. Preserve 33 markers/contract and both earlier attempts, resume unfinished cases only. No product/tester/formula/threshold change. Other failed predicates unknown without raw evidence; field behavior unverified. Submit after full exploration.
+
+## 2026-12-13 — P01 baseline 60–96f / 15-second integrated search field record (verifier)
+
+**Disposition: data collection complete; optimal frames not selected; no regular P Series PASS.** Per designer instruction, the verifier records the submitted evidence without requiring a separate implementer report. Objective is stable bit-perfect minimum-latency acquisition as the replacement for VB-CABLE. Previous candidate recommendations were withdrawn; no new selection or implementation directive is issued.
+
+### Identity and conditions
+- Authority: eba200f5900223d4b9bf29cf7e0eb69a3b10d231; final runner revision 3a637b51fa703c08e4f0fda9f8b30be986c50b35, blob a64f4309dd74b1e4694dcc12b53e1921c3e55ef4.
+- Product: 1cc792f2c234e2e0985143571127f1b17b3d6677. SYS SHA256 8BD56EB227B6A0B1998866656BE531EE368C1D849E957E4626DF26EFDBF19450; INF 0BCDBFDBD9B3B2A7F5769BCEAE2BEC054A0D4D9960AC5055A16782D9A28C8B0B; CAT 30BE1BE7F2DD68F0EB50EECB9F845A82C08284296CC79B6D8CF1E3C0405A258E (ExperimentContract/RunStatus). Five included candidate SYS files directly hashed and matched.
+- Tester source 5039909e6c825c74fbffade5cf269afc9003c974; blob 3e5723b8c8b109d50965b55290264251808614c7; EXE SHA256 C4E7E0B8BC20A2CB319F7575122460C79BBB0CFF165D1DE669416A89CF59C722 (included EXE directly hashed). Frozen source 637af9e72fbe23c1374cc9c8f3d969055d920351 / frozen EXE 43D8EC3D10696472615BA6570844339DBF1AC09E6D61B130CD4704EAAD4E1EB1. Contract SHA256 878FD866BAFFE0D9741E80BFB91F0DACF8349F673FAD2B250F83E1AB25C3EF90.
+- Review: P02_PeriodExplore15_20261213-034434_bd891965_Review.zip, SHA256 789D288FD7101530F8E2658A0371C92DED521D4811E1C4E6800066DE2DA2176E. Original raw ZIP: P02_PeriodExplore15_20261213-034434_bd891965.zip, 1780126251 bytes, reported SHA256 8F54770E7DF28936E9996A5E0DDCBA59647F8670C3E18F9DE217323A3AE71F48.
+- Uploaded volume set: P02_PeriodExplore15_20261213-040514.7z.001–005, first four 419430400 bytes each; last 76954166 bytes. Transfer.json describes differently named .zip.7z parts, first four same sizes, last 102404853 bytes.
+- 60–96f/4f reference at 48kHz, eight rates × 15s, PCM16 stereo integer exclusive/event, 1ms declaration, NORMAL/Pro Audio/7 credits, zero internal load, no prescribed external load. **P01 successful baseline algorithm only. C01, C02, C03 not applied. P01–P06 are evaluation items, not applied refinement algorithms.** RunStatus records no driver rebuild or signing. All final 80 results show expected R3_ONE_SHOT and R52Observed=false. P01/C02 source comparison shows identical 72f R3 deadline/debt recovery block; C02 periodic branch is limited to 10/100ms. Tester copy change is 15s and mapping admission extension. These facts do not establish entire C02 binary identity or effects of applying its refinement.
+
+### Field results
+[Derived metrics for 80 cases](P02_PERIOD_EXPLORE15_METRICS.csv), transcribed from Review Trials.csv with up to six decimal places; not a replacement for the source. ID identifies reference frames and actual Hz, Frames negotiated frames. Jitter/phase/T01/T12/T02 in ms, CPU one-core-equivalent %, memory bytes. Last seven flag digits in order P01,P02,P03,P04U,P04L,P05U,P05L (1 meets, 0 misses). P02 common abs ppm≤20 and phase P-P≤2ms. P04/P05 compare existing U/L limits separately, no new P05 target. P06 observed resources, no numeric gate. Table reports per-reference counts and worst values across eight rates.
+
+| 48k ref | ppm | phase | P01 | P02 | P03 | P04 U/L | P05 U/L | P01–05 U/L | worst abs ppm | worst phase ms | jitter P99/max ms | T01 P50/P99/max ms | T02 P50/P99/max ms | CPU max % |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 60 | 5/8 | 0/8 | 8/8 | 0/8 | 7/8 | 0/0 | 0/2 | 0/0 | 29.491 | 3.606 | 0.720/1.468 | 2.499/3.175/4.288 | 2.527/3.272/4.342 | 6.510 |
+| 64 | 8/8 | 4/8 | 8/8 | 4/8 | 8/8 | 0/0 | 0/7 | 0/0 | 19.323 | 2.410 | 0.673/1.105 | 2.564/3.239/4.304 | 2.623/3.380/4.372 | 6.820 |
+| 68 | 4/8 | 7/8 | 8/8 | 3/8 | 8/8 | 0/3 | 0/8 | 0/0 | 50.251 | 2.020 | 0.615/1.098 | 2.721/3.373/4.083 | 2.813/3.563/4.100 | 8.163 |
+| 72 | 4/8 | 7/8 | 8/8 | 3/8 | 8/8 | 0/7 | 0/6 | 0/3 | 27.877 | 2.078 | 0.598/1.405 | 3.020/3.492/4.559 | 3.048/3.633/4.815 | 7.755 |
+| 76 | 7/8 | 8/8 | 8/8 | 7/8 | 8/8 | 0/6 | 0/0 | 0/0 | 20.600 | 1.513 | 0.609/1.422 | 3.101/3.810/4.552 | 3.175/3.904/4.563 | 6.099 |
+| 80 | 6/8 | 8/8 | 8/8 | 6/8 | 8/8 | 0/0 | 0/0 | 0/0 | 31.233 | 1.390 | 0.678/1.297 | 3.247/3.913/4.511 | 3.322/4.003/4.607 | 5.377 |
+| 84 | 7/8 | 8/8 | 8/8 | 7/8 | 8/8 | 0/0 | 0/0 | 0/0 | 26.274 | 1.547 | 0.715/1.316 | 3.490/4.045/4.740 | 3.523/4.173/4.801 | 6.302 |
+| 88 | 6/8 | 8/8 | 8/8 | 6/8 | 8/8 | 1/4 | 0/0 | 0/0 | 40.228 | 1.467 | 0.629/1.181 | 3.597/4.215/4.851 | 3.670/4.318/4.990 | 6.508 |
+| 92 | 7/8 | 8/8 | 8/8 | 7/8 | 8/8 | 2/7 | 0/0 | 0/0 | 20.026 | 1.413 | 0.522/1.010 | 3.959/4.351/5.097 | 3.981/4.451/5.184 | 4.341 |
+| 96 | 7/8 | 8/8 | 8/8 | 7/8 | 8/8 | 2/8 | 0/0 | 0/0 | 20.854 | 1.255 | 0.534/0.974 | 3.998/4.461/4.953 | 4.019/4.542/5.233 | 4.341 |
+
+- Finalized 80/80; PCM proof/P01 80/80 (207253812 matching frames reported by existing tester; no independent raw PCM comparison); abs ppm 61/80, phase 66/80, P02 50/80, P03 79/80 (F060/48kHz two >2T), joint P01–P03 50/80. P04 U5/L35, P05 U0/L23, cumulative P01–P05 U0/L3; P06 measured 80/80. No candidate achieves 8/8 common P01–P03 and all role-specific targets. Worst T01 MAX 5.0967ms, no >10ms among final cases.
+- Final 76f-and-up phase samples are all ≤2ms, but incomplete F076/48kHz attempt has phase 2.0951ms. No repeat-stability proof. Earlier P01/C02 72f regular P02 8/8 each (30s, prior L phase 6ms); this search common P02 3/8 (15s), ppm 4/8, phase 7/8, P03 8/8. Phase miss at 88.2kHz; ppm misses at 96/192/352.8/384kHz. Duration and gate differences are comparison limitations, not excuses for misses. Preserve prior successful techniques and failure history; cause of variability not established.
+
+### Interruptions, resumption and failures
+| Run | Exit | Finalized | Observed |
+|---|---:|---:|---|
+| 20261213-030559_ea695dd1 | 2 | 1 | Replace path format error; self-recovery |
+| 20261213-031356_a6ab3842 | 2 | 1 | Existing 12GiB free-space condition unmet; recovery not needed |
+| 20261213-031856_dade8e47 | 2 | 33 | F076_48000 attempt_001 incomplete; self-recovery |
+| 20261213-033703_f921b4c6 | 2 | 33 | F076_48000 attempt_002 incomplete; self-recovery |
+| 20261213-034434_bd891965 | 0 | 80 | Collection complete; functional core recovery evidence, route/priority unverified |
+
+Final 80 cases combine 1 from first run, 32 from third, 47 from fifth under same contract/binary. F076_48000 attempts 001/002: PCM proof true, TestExit=0, NORMAL_EXIT, but NormalScreen=false/P01=false/INCOMPLETE and recovery required. Raw Clock.csv: ppm −9.312680/−34.949436, phase 2.0951/1.2214ms, >2T 0/0, jitter P99 .594433/.585433, max 1.081567/.832267ms. Only third attempt is finalized (−8.612568ppm/1.3459ms). Do not discard or label earlier attempts successful; cause of NormalScreen miss not established. Final 3s recovery PCM 144072 matched frames recorded, route/priority unverified. Exit 0 for collection is not a performance PASS.
+
+### Evidence scope and limitations
+Review ZIP 1993 entries; excluding FileHashes.csv and RawArchiveIdentity.txt, all 1991 included entries match size/SHA256 in original manifest. Original manifest 2417 entries; Review omits 426 (86 each P1.etl/P2.bin/P2_observations.csv/Submissions.csv and 82 DelayObservations.csv). Full original archive not reconstructed or verified in this record. Uploaded split filenames and final volume size differ from Transfer.json; equivalence to reported original is unverified (possible repack not established). Derived CSV is not a replacement for raw evidence. This is a field record, not proof of repeat/long-run stability, optimal frame selection or failure causation. **No product code, tester, acceptance-target or mode-spec changes.**
