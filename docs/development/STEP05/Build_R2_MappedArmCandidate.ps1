@@ -1,9 +1,9 @@
-# Designer-run build only. Reuse the frozen R2 incremental cache in an isolated copy.
+# B01 experiment build. Reuse the frozen R2 incremental cache in an isolated copy.
 [CmdletBinding()]
 param([string]$BuildIdentityPath)
 $ErrorActionPreference = 'Stop'
 $base = '1cc792f2c234e2e0985143571127f1b17b3d6677'
-$candidate = 'e2a0cb67ef8c2c6b177a6b716522ea9f932c96d7'
+$candidate = '6453b2a1876d1ed5f639b869f18f1edad36ec951'
 $identityHash = '6E6A959E2D5278BEE23E745BD60BFF68CBD0483417D28705F99D73DB89A5721D'
 $expectedInf = '9BC51519BAAA2A8065E6435786DBD103BAFCDB1990BB5EC34479B59EC6385304'
 $testerHash = 'FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041'
@@ -83,8 +83,8 @@ product/e02/audio/Acx/Samples/Common/SaveData.cpp,b874d6fc2c4c432deb4015d15f2d79
 product/e02/audio/Acx/Samples/Common/SaveData.h,8ef0b8429793b57961741ee1fb5ad30d2b60e512,8ef0b8429793b57961741ee1fb5ad30d2b60e512
 product/e02/audio/Acx/Samples/Common/SimPeakMeter.cpp,0dfbd4e5c5e1cf55924d2844364550f17f7932cc,0dfbd4e5c5e1cf55924d2844364550f17f7932cc
 product/e02/audio/Acx/Samples/Common/SimPeakMeter.h,7203f299c9d725561cc4040d18f6674aa127811b,7203f299c9d725561cc4040d18f6674aa127811b
-product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,72687caad42fb6980bbd19eb1e9237b4088641b8,971c8d43209b5b3c8a422727e855e8e5d76490f6
-product/e02/audio/Acx/Samples/Common/StreamEngine.h,15280ded54dece7d834ba374558be8cbf8e0f037,2335ac5f6bb4355e1f567e991fe499d81cb17853
+product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,72687caad42fb6980bbd19eb1e9237b4088641b8,3bbd12db0e08b11bee8ed9e92381007f54a05f55
+product/e02/audio/Acx/Samples/Common/StreamEngine.h,15280ded54dece7d834ba374558be8cbf8e0f037,eb642a7e2d87f808f03730380ceedd0e0c0f4fdb
 product/e02/audio/Acx/Samples/Common/ToneGenerator.cpp,fc30e3b282d3ff36bdeccf47ab255beef4fe1974,fc30e3b282d3ff36bdeccf47ab255beef4fe1974
 product/e02/audio/Acx/Samples/Common/ToneGenerator.h,9de138f8371b18537b8adfbc0342d20ce50dc02c,9de138f8371b18537b8adfbc0342d20ce50dc02c
 product/e02/audio/Acx/Samples/Common/Trace_macros.h,5291b39166c69de0eb620886175be6fbea95447d,5291b39166c69de0eb620886175be6fbea95447d
@@ -116,7 +116,7 @@ if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Existing Visual Studio MSBuild an
 $msbuild = Join-Path $vs 'MSBuild\Current\Bin\amd64\MSBuild.exe'
 if (-not (Test-Path -LiteralPath $msbuild -PathType Leaf)) { throw 'x64 MSBuild is unavailable.' }
 
-$cache = Join-Path $lab ('MappedArmBuild_' + $candidate.Substring(0,12))
+$cache = Join-Path $lab ('PhaseB01Build_' + $candidate.Substring(0,12))
 $source = Join-Path $cache 'Source'
 if ([IO.Path]::GetFullPath($source) -ieq $original) { throw 'Candidate build must use a separate copy.' }
 $null = New-Item -ItemType Directory -Path $cache -Force
@@ -206,7 +206,7 @@ try {
         MSBuildLogSHA256=(Sha256 $log); MSBuildBinlogSHA256=(Sha256 $binlog)
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'BuildIdentity.json') -Encoding UTF8
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $result = Join-Path $downloads ("SoundDevice_MappedArm_$stamp" + '_UnsignedBuild.zip')
+    $result = Join-Path $downloads ("SoundDevice_PhaseB01_$stamp" + '_UnsignedBuild.zip')
     [IO.Compression.ZipFile]::CreateFromDirectory($evidence, $result)
     $zip = [IO.Compression.ZipFile]::OpenRead($result)
     try {

@@ -13,3 +13,7 @@
 
 ## 시험
 기존 A52 48k16 stereo exclusive/event 180초 단 1회, 기존 시험기/복구 패키지/인증서 및 현장 흐름 재사용. 전체 2차 반복 아님. PCM100%, 공급중단/2T 초과0, jitter P99/max .486/.953ms, abs ppm9.25, phase p-p4.02ms, T01 2.04/2.66/3.48, T12 .036/.451/.758, T02 2.09/2.78/3.51ms 및 자원 기록 유지. 기준/이전 screen은 비교 참고이고 성능 예측 또는 합격 증거 아님. B31/non-Ultra 및 전달 개선 미해결, 2차 FAIL, 3차/STEP08 금지. Windows 빌드/서명/설치/실측 전.
+
+## 자체검수 및 증분 빌드
+제품 고정 SHA 6453b2a1876d1ed5f639b869f18f1edad36ec951. E02 출발점 대비 제품 44개 중 StreamEngine.cpp/h만 변경; 42개 blob 동일. 기존 timer callback 및 StreamPassCallback 구간, 기존 B53–56 부채·회수·간격 보호 수식, SetRenderPacket/ProcessPacket 구간, 누적 absolute byte deadline 구간 4개 byte-identical 확인. 160개 매핑 중 A52 1개만 대상. 실제 코드의 분기 산술에 대응하는 추상 모델에서 eligibility, 전후 debt, 이전 nominal, completion, lead, remaining, floor 조합 72,576건: 추가 선행 118건, 기존 예약 유지 72,458건. 추가량<=1354HNS, 전체 lead<=4000HNS, wait>=1, 추가 선행 시 실제 floor 준수, debt/invalid/late/다른 geometry에서는 추가 선행 없음. 이는 추상 산술 검사이며 실제 C++ 실행/Windows 실측·동시성·성능 입증 아님. 
+기존 [증분 빌드 실행기](Build_R2_MappedArmCandidate.ps1) 재사용, 후보 SHA/두 blob 및 별도 캐시·출력 명칭만 변경. 기존 frozen R2 cache 및 D01 실패 cache 불변. 기존 4항목 unsigned ZIP 계약 유지. 실제 빌드 후 기존 서명 및 A52 180초 단일 시험 흐름으로 진행. 현재 Windows 빌드 및 실측 미수행.
