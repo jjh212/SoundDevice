@@ -82,3 +82,8 @@ PCM/종료/복구, 32/32, 실제 기간, 후속 P 측정값, 실패/중단/미�
 
 ### P01-D01 독립 검증 판정 (2026-12-12)
 진단 관측 인정, P01 미판정. [독립 검증 및 정규 1턴 진행 지시](P01_D01_INDEPENDENT_REVIEW_DIRECTIVE_KO.md). 기존 비진단 기준으로 정규 32×30초 수행, 추가 180초 자동 반복 및 P02 착수 금지. 원자료 직접 검증 제한은 지시서에 명시.
+
+### P01 정규 1턴 실행 준비
+- 독립 지시 f5ca69eee731117dd95cc32afd2b0b34cda0b34f. 비진단 기준 1cc792f2 및 기존 R2 SYS/INF/CAT, source map 44개와 frozen tester f9db0a61 재사용. D01/B01 후보 사용 금지. 기존 서명이 유효하면 그대로 사용; 불충족 시 기존 인증서로 동일 PE core만 재서명하고 CAT 재생성. 원본/실제 해시·core 동등성 및 signer 기록. 제품 소스·빌드·시험기 변경 없음.
+- [정규 실행기](Run_P01_Turn01.ps1): U/L/M/HQ × 8 주파수, PCM16 stereo exclusive/event 각 30초 총 32개/960초, 별도 DAC DSD512+웹서핑. 원본 composite NormalScreenPass, exit, Clock 및 후속 P 수치 보존. PCM/terminal/execution/branch 11/13/31/필수 측정 근거로 P01 독립 판정; exit1은 clock gap-only 입증 시만 인정. 안전 미확인 시 자동 중단 및 기존 복구. 실제 Windows 실행 전.
+- 원본 full ZIP 및 manifest 현장 보존, 별도 review ZIP은 모든 조합 요약/경계/영수증 및 원본 SHA 포함. 큰 P1/P2/관측 파일은 전체 ZIP에 보존(별도 제출 가능). 실제 32개 결과 NOT RUN.

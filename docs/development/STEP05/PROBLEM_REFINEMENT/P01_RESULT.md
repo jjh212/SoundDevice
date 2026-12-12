@@ -82,3 +82,8 @@ Not received/not judged. Record on request using actual evidence and link result
 
 ### P01-D01 independent decision (2026-12-12)
 Diagnostic observation accepted, P01 not judged. [Independent review and regular TURN directive](P01_D01_INDEPENDENT_REVIEW_DIRECTIVE.md). Regular 32×30s on non-diagnostic baseline; no automatic extra 180s repeat or P02 start. Raw evidence access limitation recorded in directive.
+
+### P01 regular turn preparation
+- Independent directive f5ca69eee731117dd95cc32afd2b0b34cda0b34f. Reuse pre-D01 baseline 1cc792f2, exact R2 SYS/INF/CAT, 44-row map and frozen tester f9db0a61; never D01/B01. Reuse valid signing; if unusable re-sign identical PE core with existing certificate and regenerate CAT, preserving original/actual hashes, core equivalence and signer. No source/build/tester change.
+- [Runner](Run_P01_Turn01.ps1): U/L/M/HQ × 8 rates, PCM16 stereo exclusive/event, 30s each, 32/960s, separate DAC DSD512 and browsing. Preserve composite NormalScreenPass, exit, Clock and later-P metrics. Independent P01 gate uses PCM, terminal, execution, branches 11/13/31 and required measurement evidence; exit1 accepted only with proven clock-gap-only failure. Stop on unsafe cleanup and reuse rollback. Windows execution pending.
+- Full raw ZIP and manifest retained on host; review ZIP includes all summaries/boundaries/receipts and original SHA. Large P1/P2/observation files remain in complete archive for submission. Actual 32 results NOT RUN.
