@@ -1,0 +1,19 @@
+{
+  "originalZip": "STEP07_PhaseB01_A52_20261212-202217_d8066c29.zip",
+  "bytes": 94024726,
+  "sha256": "0BA371290D69E3449DA59CFF09053DCC8C8F18A50E176AC6F567E9828DE7B77F",
+  "manifestSHA256": "3476B0F727BCD6F741745B2B2E9AC8C63630359F8BA213E46FB77BF060DCB429",
+  "manifestEntriesVerified": 105,
+  "archiveEntries": 106,
+  "rawArchiveUploadedToGit": false,
+  "derivedP2SignalFrames": 8640000,
+  "derivedP2TailFrames": 60,
+  "p2MismatchFrames": 0,
+  "recoverySignalFrames": 144000,
+  "recoveryTailFrames": 72,
+  "recoveryP2MismatchFrames": 0,
+  "independentP1Redecode": false,
+  "disposition": "FAIL_HOLD",
+  "source": "6453b2a1876d1ed5f639b869f18f1edad36ec951",
+  "runner": "35825dc1f25104baa7e315b33c68890c89c09565"
+}
