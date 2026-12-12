@@ -53,7 +53,7 @@ $restoreSys='423B0D835D128C24CB6F4B5A08F9CF18A5C3127B4D7AE00322534CF0E1EFC0CB'
 $restoreInf=$null;$restoreCat=$null;$stagedInf=$null;$stagedDir=$null;$recoveryEvidenceHash=$null;$executionRecordHash=$null
 $beforeSys=$inspection.InstalledSysSHA256
 $beforeInf=$inspection.InstalledInfSHA256
-$recoveryExpected='FUNCTIONAL_RECOVERY_EVIDENCE_COLLECTED_REVIEW_PENDING'
+$recoveryExpected='FUNCTIONAL_CORE_EVIDENCE_COLLECTED_ROUTE_PRIORITY_UNVERIFIED_REVIEW_PENDING'
 $ver='10.0.28000.0'
 $hardware='ROOT\AudioCodec'
 $stamp=(Get-Date -Format yyyyMMdd-HHmmss)+'_'+[guid]::NewGuid().ToString('N').Substring(0,8)
@@ -277,13 +277,50 @@ public static class SdpcmDefaultRoles {
  private interface Enumerator {
   [PreserveSig] int EnumAudioEndpoints(int flow, uint state, out IntPtr collection);
   [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out Device device);
+  [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out Device device);
  }
  [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
  private interface Device {
   [PreserveSig] int Activate(ref Guid iid, uint ctx, IntPtr parameters, out IntPtr result);
-  [PreserveSig] int OpenPropertyStore(uint access, out IntPtr store);
+  [PreserveSig] int OpenPropertyStore(uint access, out PropertyStore store);
   [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
   [PreserveSig] int GetState(out uint state);
+ }
+ [StructLayout(LayoutKind.Sequential)]
+ private struct PropertyKey { public Guid fmtid; public uint pid; }
+ [StructLayout(LayoutKind.Explicit, Size=24)]
+ private struct PropVariant {
+  [FieldOffset(0)] public ushort vt;
+  [FieldOffset(8)] public uint blobSize;
+  [FieldOffset(16)] public IntPtr blobData;
+ }
+ [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+ private interface PropertyStore {
+  [PreserveSig] int GetCount(out uint count);
+  [PreserveSig] int GetAt(uint index, out PropertyKey key);
+  [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+ }
+ [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
+ public static string ReadDeviceFormat(string id) {
+  if(IntPtr.Size!=8) throw new InvalidOperationException("Expected x64 host");
+  var en=(Enumerator)new EnumeratorCom();
+  Device d=null; PropertyStore store=null; PropVariant pv=new PropVariant();
+  try {
+   Marshal.ThrowExceptionForHR(en.GetDevice(id,out d));
+   Marshal.ThrowExceptionForHR(d.OpenPropertyStore(0,out store));
+   var key=new PropertyKey{fmtid=new Guid("F19F064D-082C-4E27-BC73-6882A1BB8E4C"),pid=0};
+   Marshal.ThrowExceptionForHR(store.GetValue(ref key,out pv));
+   if(pv.vt!=65 || pv.blobSize<18 || pv.blobSize>4096 || pv.blobData==IntPtr.Zero)
+    throw new InvalidOperationException("DeviceFormat property unavailable");
+   byte[] bytes=new byte[(int)pv.blobSize];
+   Marshal.Copy(pv.blobData,bytes,0,bytes.Length);
+   return Convert.ToBase64String(bytes);
+  } finally {
+   PropVariantClear(ref pv);
+   if(store!=null) Marshal.ReleaseComObject(store);
+   if(d!=null) Marshal.ReleaseComObject(d);
+   Marshal.ReleaseComObject(en);
+  }
  }
  public static string[] Read() {
   var en=(Enumerator)new EnumeratorCom();
@@ -310,33 +347,27 @@ function Read-Roles([string]$endpointId) {
  $normalized=@(foreach($id in $ids){if($id -ieq $endpointId){'SOUND_DEVICE_SAME_ADAPTER'}else{$id}})
  [pscustomobject]@{Console=$ids[0];Multimedia=$ids[1];Communications=$ids[2];Normalized=$normalized}
 }
+# Automatic baseline only. External playback is load, not captured PCM.
 function Read-Settings([string]$label,$endpoint) {
- Write-Host 'Use normal Windows Sound settings and Volume Mixer. Keep YouTube playing on a separate physical DAC; check the active browser output, not just a saved preference.'
- Write-Host 'Check Sound Device Properties / Advanced: default PCM format, allow exclusive, exclusive priority.'
- Write-Host 'Enter the actual browser/app name|physical DAC exact name|Sound Device default format|exclusive ON or OFF|priority ON or OFF. Enter ABORT if any cannot be verified.'
- $v=Read-Host "$label (app|DAC|format|ON/OFF|ON/OFF)"
- $p=@($v -split '\|'|ForEach-Object {$_.Trim()})
- if($p.Count -ne 5 -or @($p|Where-Object {[string]::IsNullOrWhiteSpace($_)}).Count -or
-    $p[0] -ieq 'ABORT' -or $p[1] -match '(?i)DSDPCM|Sound[- ]?Device' -or
-    $p[3] -notin @('ON','OFF') -or $p[4] -notin @('ON','OFF')){throw 'HOLD: operator routing/format evidence incomplete'}
  $roles=Read-Roles $endpoint.EndpointId
- $o=[pscustomobject]@{Label=$label;UTC=[DateTime]::UtcNow.ToString('o');EndpointId=$endpoint.EndpointId;DefaultRoles=$roles;App=$p[0];PhysicalDAC=$p[1];DefaultFormat=$p[2];AllowExclusive=$p[3].ToUpperInvariant();ExclusivePriority=$p[4].ToUpperInvariant();AppRouteEvidence='Operator checked actual active playback in Windows Volume Mixer and physical output; not independently enumerated';SettingsEvidence='Operator observed Windows UI'}
+ $format=[SdpcmDefaultRoles]::ReadDeviceFormat($endpoint.EndpointId)
+ $o=[pscustomobject]@{Label=$label;UTC=[DateTime]::UtcNow.ToString('o');EndpointId=$endpoint.EndpointId;DefaultRoles=$roles;DeviceFormatBase64=$format;ExternalLoad='Designer-declared YouTube/web browsing on separate physical output; not capture target';AppRouteEvidence='NOT_INDEPENDENTLY_MEASURED';ExclusiveAllowEvidence='Actual exclusive stream negotiation/PCM result';ExclusivePriorityEvidence='NOT_MEASURED'}
  $o|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $work ($label+'.json')) -Encoding UTF8
  return $o
 }
 function Assert-FunctionalSettings($before,$after) {
- foreach($field in @('App','PhysicalDAC','DefaultFormat','AllowExclusive','ExclusivePriority')){
-  if($before.$field -cne $after.$field){throw "HOLD: functional setting differs: $field"}
- }
+ if($before.DeviceFormatBase64 -cne $after.DeviceFormatBase64){throw 'HOLD: Sound Device shared default format differs'}
  for($i=0;$i -lt 3;$i++){
   if($before.DefaultRoles.Normalized[$i] -ine $after.DefaultRoles.Normalized[$i]){throw "HOLD: default output role $i differs"}
  }
 }
+
 function Confirm-RecoveryPCM {
  if((Hash $recoveryExe) -cne $recoveryTesterHash){throw 'STEP04 recovery tester identity lost'}
  $d=Join-Path $work 'RecoveryPCM'
- $pause=Read-Host 'Pause all other audio sources for the existing STEP04 3-second recovery check. Enter PAUSED after confirming, or ABORT'
- if($pause -cne 'PAUSED'){throw 'HOLD: isolated recovery PCM condition not confirmed'}
+ Write-Host 'Recovery only: pause YouTube/other audio briefly for the existing STEP04 3-second check.'
+ $pause=Read-Host 'Press Enter after pausing, or type ABORT'
+ if($pause -ne ''){throw 'HOLD: isolated recovery PCM condition not confirmed'}
  Checked $recoveryExe @($d,'--confirm-isolated-synthetic',$instance) (Join-Path $work 'RecoveryPCM_Console.log')
  $ctx=Get-Content -LiteralPath (Join-Path $d 'Context.txt')
  foreach($line in @('sample_rate=48000','pcm=16bit_stereo','requested_100ns=15000','negotiated_frames=72')){
@@ -497,7 +528,6 @@ try{
  if($newInfHash -ieq $restoreInf){throw 'Candidate and rollback INF identity collision'}
  $beforeSettings=Read-Settings 'BeforeFunctionalSettings' $beforeEndpoint
  $beforeSettingsHash=Hash (Join-Path $work 'BeforeFunctionalSettings.json')
- if($beforeSettings.AllowExclusive -cne 'ON'){throw 'HOLD: exclusive PCM must be allowed for the approved test; no installation'}
  $phase='ROLLBACK_STORE_VERIFY'
  AssertIdentity $beforeSys $beforeInf 'BeforeStaging'
  # Staging only, with no /install or device update.
@@ -563,10 +593,7 @@ try{
  Checked $devcon @('update',(Join-Path $package 'AudioCodec.inf'),$hardware) (Join-Path $work 'Update.log')
  WaitIdentity $newSys $newInfHash 'DiagnosticInstalled'
  $diagnosticEndpoint=Probe 'DiagnosticEndpoint'
- Write-Host ('Expected active external playback: '+$beforeSettings.App+' on '+$beforeSettings.PhysicalDAC)
- $activeRoute=Read-Host 'Check YouTube actually plays on that separate physical DAC after candidate update. Enter exact app|DAC, or ABORT'
- if($activeRoute -cne ($beforeSettings.App+'|'+$beforeSettings.PhysicalDAC)){throw 'HOLD: candidate external route not confirmed'}
- @{UTC=[DateTime]::UtcNow.ToString('o');Route=$activeRoute;Evidence='Operator checked active external playback';EndpointId=$diagnosticEndpoint.EndpointId}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'CandidateExternalRoute.json') -Encoding UTF8
+ Save-UsageContext 'CandidateExternalLoad'
  # Existing HQ04 trial body, format and gate connections only.
  function Invoke-NormalTrial([string]$label,[int]$rate,[int]$bits,[int]$valid,[int]$encoding,[int]$seconds,[int]$frames){
    $priority='NORMAL';$loadThreads=0;$i=1
@@ -862,11 +889,8 @@ try{
    $recovery='DRIVER_FILE_RESTORED_ENDPOINT_HOLD'
    if((Hash $exe) -ne $testerHash){throw 'Endpoint probe binary changed'}
     $restoredEndpoint=Probe 'RestoredEndpoint'
-    Write-Host 'Restore the intended baseline using normal Windows Sound settings and the relevant app settings. Do not edit the registry or force device removal.'
-    $beforeSettings|ConvertTo-Json -Depth 6|Out-Host
-    Write-Host 'Before the recovery PCM check, restore Sound Device default format and exclusive permissions using normal Windows settings.'
     Confirm-RecoveryPCM
-    Write-Host 'Resume the original browser playback on the original physical DAC and restore the default roles and app route.'
+    Write-Host 'Recovery PCM check finished. You may resume YouTube.'
     $afterSettings=Read-Settings 'RestoredFunctionalSettings' $restoredEndpoint
     if((Hash (Join-Path $work 'BeforeFunctionalSettings.json')) -cne $beforeSettingsHash){throw 'Functional baseline changed'}
     Assert-FunctionalSettings $beforeSettings $afterSettings
@@ -876,7 +900,7 @@ try{
     if($finalEndpoint.EndpointId -ine $restoredEndpoint.EndpointId){throw 'Endpoint changed during recovery PCM verification'}
     $finalRoles=Read-Roles $finalEndpoint.EndpointId
     for($i=0;$i -lt 3;$i++){if($finalRoles.Normalized[$i] -ine $beforeSettings.DefaultRoles.Normalized[$i]){throw 'Default role changed during recovery PCM check'}}
-    @{DesignApproval=$designApproval;HistoricalEndpoint=$report.PriorEvidence.OriginalEndpoint;Before=$beforeEndpoint.EndpointId;Candidate=$(if($diagnosticEndpoint){$diagnosticEndpoint.EndpointId}else{$null});Restored=$restoredEndpoint.EndpointId;Final=$finalEndpoint.EndpointId;OriginalHistoricalRecoveryProven=$false;BeforeSettingsSHA256=$beforeSettingsHash;AfterSettingsSHA256=(Hash (Join-Path $work 'RestoredFunctionalSettings.json'));RecoveryTesterSHA256=$recoveryTesterHash;PCMExactAndClean=$true;DefaultRolesMatch=$true;OperatorAppRouteMatch=$true;IndependentVerificationPending=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'FunctionalRecoveryEvidence.json') -Encoding UTF8
+    @{DesignApproval=$designApproval;HistoricalEndpoint=$report.PriorEvidence.OriginalEndpoint;Before=$beforeEndpoint.EndpointId;Candidate=$(if($diagnosticEndpoint){$diagnosticEndpoint.EndpointId}else{$null});Restored=$restoredEndpoint.EndpointId;Final=$finalEndpoint.EndpointId;OriginalHistoricalRecoveryProven=$false;BeforeSettingsSHA256=$beforeSettingsHash;AfterSettingsSHA256=(Hash (Join-Path $work 'RestoredFunctionalSettings.json'));RecoveryTesterSHA256=$recoveryTesterHash;PCMExactAndClean=$true;DefaultRolesMatch=$true;AppRouteIndependentlyVerified=$false;ExclusivePriorityVerified=$false;ExclusiveOperationVerified=$true;IndependentVerificationPending=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'FunctionalRecoveryEvidence.json') -Encoding UTF8
     $recovery=$recoveryExpected
   }catch{
    if($recovery -ne 'DRIVER_FILE_RESTORED_ENDPOINT_HOLD'){$recovery='HOLD'}
