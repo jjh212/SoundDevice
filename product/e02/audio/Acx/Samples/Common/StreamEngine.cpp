@@ -400,6 +400,7 @@ CStreamEngine::Run()
     m_R5WakeDueHns = 0;
     m_R5FloorHns = 0;
     m_R5WakeLeadHns = 0;
+    m_B01PreviousNominalHns = 0;
 
     ScheduleNextPass();
 
@@ -681,6 +682,11 @@ CStreamEngine::ScheduleNextPass()
     const bool usePeriodCache = m_DeferRenderCatchup &&
         m_RenderPeriodBytesPerSec && m_RenderPeriodBytesPerSec == bytesPerSecond &&
         m_RenderPeriodPacketSize == m_PacketSize;
+    // B01: retain the real, unextended nominal deadline for this reservation.
+    // Only validated A52 uses the previous completed packet's phase. Do not
+    // substitute ETW-inferred due times or a rounded cumulative period.
+    const bool phaseEligible = usePeriodCache && m_B01PhaseEligible;
+    const ULONGLONG phaseNominal = phaseEligible && !m_GlitchAdjust ? nextPacketTime : 0;
     delay = -(LONGLONG)(nextPacketTime - currentTime);
 
     // If the delay isn't negative, this means we lost some time (e.g. broken into kernel debugger). Update
@@ -794,15 +800,39 @@ CStreamEngine::ScheduleNextPass()
         m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
     {
         const ULONGLONG target = currentTime + (ULONGLONG)(-delay);
+        ULONGLONG extra = 0;
+        const ULONGLONG lead = m_R5WakeLeadHns;
+        if (phaseNominal && !m_GlitchAdjust && m_B01PreviousNominalHns && lead < 4000)
+        {
+            // Existing completion QPC follows P1; it is not a P1 timestamp.
+            // The prior nominal is valid only for the preceding debt-free
+            // reservation in this RUN. Only early completion can add lead.
+            const ULONGLONG completed = KSCONVERT_PERFORMANCE_TIME(
+                m_PerformanceCounterFrequency.QuadPart, m_CurrentPacketStart);
+            if (completed >= m_StartTime && completed <= m_LastRenderNotifyHns &&
+                completed < m_B01PreviousNominalHns)
+            {
+                extra = (m_B01PreviousNominalHns - completed) / 2;
+                const ULONGLONG limit = m_RenderPeriodHns / 8;
+                if (extra > limit) extra = limit;
+                if (extra > 4000 - lead) extra = 4000 - lead;
+            }
+        }
         const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
             m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
-        const ULONGLONG lead = m_R5WakeLeadHns;
         const ULONGLONG remaining = target > arm ? target-arm : 1;
-        const ULONGLONG wait = remaining > lead ? remaining-lead : 1;
+        ULONGLONG wait = remaining > lead ? remaining-lead : 1;
         m_R5FloorHns = m_LastRenderNotifyHns + lowFrameFloor;
+        // Extra advance must fit wholly above the actual notify-return floor
+        // and leave a positive relative delay. Never clamp or alter the
+        // original R5.2 reservation when the extra advance cannot fit.
+        if (extra && wait > extra && arm + (wait - extra) >= m_R5FloorHns)
+            wait -= extra;
         m_R5WakeDueHns = arm + wait;
         delay = -(LONGLONG)wait;
     }
+
+    m_B01PreviousNominalHns = !m_GlitchAdjust ? phaseNominal : 0;
 
     // Start the timer for our next pass! Note the timer isn't periodic.
     inTimerQueue = WdfTimerStart(m_NotificationTimer, delay);
@@ -940,6 +970,8 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
 {
     PAGED_CODE();
     // Allocation/failure/reallocation starts with no reusable geometry.
+    m_B01PhaseEligible = false;
+    m_B01PreviousNominalHns = 0;
     m_RenderPeriodBytesPerSec = 0;
     m_RenderPeriodPacketSize = 0;
     m_RenderPeriodHns = 0;
@@ -998,6 +1030,7 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
                 f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
             m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mapped;
             m_R52WakeLeadAllowed = m_R52LowFrameCandidate;
+            m_B01PhaseEligible = legacy48k16 && frames == 52 && m_PacketsCount == 2;
         }
         PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
                            allocation, m_FirstPacketOffset);
@@ -1014,6 +1047,8 @@ VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
     m_R52LowFrameCandidate = false;
     m_R52WakeLeadAllowed = false;
+    m_B01PhaseEligible = false;
+    m_B01PreviousNominalHns = 0;
     m_RenderPeriodBytesPerSec = 0;
     m_RenderPeriodPacketSize = 0;
     m_RenderPeriodHns = 0;

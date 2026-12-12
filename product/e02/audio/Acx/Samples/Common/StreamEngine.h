@@ -258,6 +258,8 @@ protected:
     ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
     ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time
     ULONGLONG           m_R5WakeLeadHns = 0; // bounded wake-excess estimate
+    bool                m_B01PhaseEligible = false; // validated A52 only
+    ULONGLONG           m_B01PreviousNominalHns = 0; // zero unless previous reservation was debt-free
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;
