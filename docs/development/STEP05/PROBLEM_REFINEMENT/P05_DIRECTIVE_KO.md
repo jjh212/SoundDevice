@@ -9,7 +9,7 @@ T01 취득, T12 PcmPublish/완료/IOCP/receiver scheduling, T02 전체 지연 �
 ## 시험·통과
 30초 전체 1턴(4모드×8주파수, 32조합, 16분). 동일 바이너리, 기존 시험기·프레임·조건. PCM100%, 필수 안전·정상 종료·복구. 누적 판정: **P01 + P02 + P03 + P04 + P05**.
 - P01: 공급중단·B31·정상 FAULT·timeout·late 0, 정상 종료
-- P02: abs ppm/phase P-P: U ≤9.25/4.02ms, L ≤20/6ms, M/HQ ≤5/2ms
+- P02: abs ppm ≤20 전 모드 공통. 정규 phase P-P: U ≤4.02ms, L ≤6ms, M/HQ ≤2ms.
 - P03: 연속 P1 간격 >2T 0건
 - P04: jitter P99/max: U ≤.486/.953ms, L/M/HQ ≤.6/1.0ms
 - P05: T01/T12/T02 P50/P99/max: 전체 지시서 §4 모드별 고정 목표 이하

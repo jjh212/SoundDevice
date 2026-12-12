@@ -9,7 +9,7 @@ Compare actual T=frames/rate with adjacent P1 intervals; separate arm/due/expiry
 ## Test and acceptance
 Full 30s TURN (four modes×eight rates, 32 combinations, 16min). Same binary, existing tester/frame mapping/conditions. PCM100%, mandatory safety/normal termination/recovery. Cumulative checks: **P01 + P02 + P03**.
 - P01: Interruption/B31/normal FAULT/timeout/late 0; normal termination
-- P02: abs ppm/phase P-P: U ≤9.25/4.02ms, L ≤20/6ms, M/HQ ≤5/2ms
+- P02: abs ppm ≤20 for all modes. Regular phase P-P: U ≤4.02ms, L ≤6ms, M/HQ ≤2ms.
 - P03: Adjacent P1 intervals >2T: 0
 Later P metrics recorded only. Freeze on 32/32 PASS. No extra 180s gate. On failure correct target and repeat TURN. 
 

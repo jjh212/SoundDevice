@@ -35,6 +35,10 @@ These principles govern the timing of follow-up directives and the scope of expe
 
 P02-C02D application: Use the recorded actual successful recovery in the [existing recovery recheck report](PROBLEM_REFINEMENT/P02_RESULT.md). Preserve the evidence-access HOLD from the [prior independent recovery review](PROBLEM_REFINEMENT/P02_C02D_RECOVERY_INDEPENDENT_REVIEW.md) as a historical independent-confirmation limitation, but do not require separate recovery verification completion as a prerequisite for new installation or field testing. Continue P02 refinement once the implementer has confirmed existing safety and functional requirements. No recovery retest, duplicate evidence submission or separate approval is required. This is not a P02 performance PASS.
 
+## 0.3 Designer decision — common clock limit and optimal-period search (2026-12-13)
+
+Unify all four modes at abs ppm ≤20: long-term relative clock accuracy is not proportional to packet size. Preserve historical measurements/dispositions. Retain regular phase limits and authorize [integrated Ultra/LowLatency search](PROBLEM_REFINEMENT/P02_DIRECTIVE.md) (60–96f/4f, eight rates, 60s each, common P-P ≤2ms and >2T zero, all P01–P06 metrics from same evidence). Scoped search exception; final specification/phase/latency changes require designer selection after measurements. Apply common ppm in subsequent runner constants; preserve prior runners, testers and results. This section supersedes earlier restrictions on target changes and prior ppm values.
+
 ## 1. Objective
 **Pass STEP05–07 through refinement and correction.**
 
@@ -98,7 +102,7 @@ All timings in ms, ppm separately. Retain [existing criteria](https://github.com
 | T12 P50/P99/max | .036/.451/.758 | .10/.50/1.0 | .10/.50/1.0 | .10/.50/1.0 |
 | T02 P50/P99/max | 2.09/2.78/3.51 | 3.2/4.0/5.1 | 20.2/21.0/22.1 | 200.2/201.0/202.1 |
 | jitter P99/max | .486/.953 | .6/1.0 | .6/1.0 | .6/1.0 |
-| abs ppm | 9.25 | 20 | 5 | 5 |
+| abs ppm | 20 | 20 | 20 | 20 |
 | phase P-P | 4.02 | 6 | 2 | 2 |
 
 All tests retain mandatory PCM/format/order 100%, modification/missing/extra/duplicate/reorder/normal FAULT/timeout/late/interruption/digital defects/ETW loss/malformed 0, normal termination and recovery. >2T 0 remains mandatory final criterion; record and check regression before P03 as well. Adopt individual candidate on target achievement and no material regression of established performance; Record unresolved later P metrics without applying them to the current P verdict. All previously passed P targets are cumulative mandatory gates. Small differences in single uncontrolled samples do not establish improvement or causality; only necessary reproducibility checks. No arbitrary tolerances or relaxed criteria.
