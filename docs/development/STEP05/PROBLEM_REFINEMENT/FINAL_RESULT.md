@@ -55,8 +55,8 @@ Product SHA, tester/runner, binaries/signing/recovery, actual loads, evidence lo
 ## Focused 180s TURN
 | Mode/rate | Selection reason | Load | Actual s | Result/evidence |
 |---|---|---|---:|---|
-| U 48kHz 52f | Historic B31 interruption | High | — | Not run |
-Select further cases from historical/30/60s evidence, N×180s. Low-load PASS before high load; necessary conditions only. Record exclusion rationale.
+| U 48kHz 52f | Historic B31 interruption | Not prescribed | — | Not run |
+Select further cases from historical/30/60s evidence, N×180s. No load-specific test or entry gate; record actual environment only. Record exclusion rationale.
 
 ## Mandatory STEP05–07 final contracts and decision
 PCM/cumulative targets/format/lifecycle/controls/termination/recovery/resources/residuals/evidence: not judged. Implementer request and verifier final verdict/follow-up directive link: not received. No STEP08 authorization.
