@@ -59,6 +59,7 @@ CStreamEngine::CStreamEngine(
 {
     PAGED_CODE();
 
+    KeInitializeSpinLock(&m_P02ArmLock);
     KeQueryPerformanceCounter(&m_PerformanceCounterFrequency);
     RtlZeroMemory(m_Packets, sizeof(m_Packets));
 }
@@ -210,60 +211,92 @@ CStreamEngine::FreeRtPackets(
     ExFreePool(Packets);
 }
 
-_Use_decl_annotations_
 PAGED_CODE_SEG
-NTSTATUS
-CStreamEngine::PrepareHardware()
+NTSTATUS CStreamEngine::ConfigureNotificationTimer(ULONG periodMs)
 {
-    NTSTATUS                status = STATUS_UNSUCCESSFUL;
-    WDF_TIMER_CONFIG        timerConfig;
-    WDF_OBJECT_ATTRIBUTES   timerAttributes;
-    PSTREAM_TIMER_CONTEXT   timerCtx;
-
     PAGED_CODE();
+    WDF_TIMER_CONFIG timerConfig;
+    WDF_OBJECT_ATTRIBUTES timerAttributes;
+    WDFTIMER newTimer = NULL;
 
-    //
-    // If already in this state, do nothing.
-    //
-    if (m_CurrentState == AcxStreamStatePause)
-    {
-        // Nothing to do.
-        status = STATUS_SUCCESS;
-        goto exit;
-    }
-
-    if (m_CurrentState != AcxStreamStateStop)
-    {
-        // Error out.
-        status = STATUS_INVALID_STATE_TRANSITION;
-        goto exit;
-    }
-
-    //
-    // Stop to Pause.
-    //
     WDF_TIMER_CONFIG_INIT(&timerConfig, CStreamEngine::s_EvtStreamPassCallback);
     timerConfig.AutomaticSerialization = TRUE;
     timerConfig.UseHighResolutionTimer = WdfTrue;
-    timerConfig.Period = 0;
+    timerConfig.Period = periodMs;
 
     WDF_OBJECT_ATTRIBUTES_INIT(&timerAttributes);
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&timerAttributes, STREAM_TIMER_CONTEXT);
     timerAttributes.ParentObject = m_Stream;
 
-    status = WdfTimerCreate(&timerConfig, &timerAttributes, &m_NotificationTimer);
-    if (!NT_SUCCESS(status))
+    const NTSTATUS status = WdfTimerCreate(&timerAttributes, &timerConfig, &newTimer);
+    if (!NT_SUCCESS(status)) return status;
+    GetStreamTimerContext(newTimer)->StreamEngine = this;
+
+    // Creation/replacement only in STOP or PAUSE. Keep old timer on failure.
+    if (m_NotificationTimer)
     {
-        goto exit;
+        StopNotificationTimer();
+        WdfObjectDelete(m_NotificationTimer);
     }
+    m_NotificationTimer = newTimer;
+    m_P02PeriodicMs = periodMs;
+    m_P02DueHns = 0;
+    return STATUS_SUCCESS;
+}
 
-    timerCtx = GetStreamTimerContext(m_NotificationTimer);
-    timerCtx->StreamEngine = this;
+PAGED_CODE_SEG
+VOID CStreamEngine::StopNotificationTimer()
+{
+    PAGED_CODE();
+    if (m_P02PeriodicMs)
+    {
+        // Serialize disarming with every periodic restart. No wait under lock.
+        KIRQL oldIrql;
+        KeAcquireSpinLock(&m_P02ArmLock, &oldIrql);
+        InterlockedExchange(&m_P02Enabled, 0);
+        KeReleaseSpinLock(&m_P02ArmLock, oldIrql);
+    }
+    WdfTimerStop(m_NotificationTimer, TRUE);
+    if (m_P02PeriodicMs)
+    {
+        ASSERT(InterlockedCompareExchange(&m_P02CallbackActive, 0, 0) == 0);
+        m_P02DueHns = 0;
+    }
+}
 
-    m_CurrentState = AcxStreamStatePause;
-    status = STATUS_SUCCESS;
+VOID CStreamEngine::ArmPeriodicDeadline(ULONGLONG deadline, bool forceRestart)
+{
+    KIRQL oldIrql;
+    KeAcquireSpinLock(&m_P02ArmLock, &oldIrql);
+    if (InterlockedCompareExchange(&m_P02Enabled, 0, 0))
+    {
+        const ULONGLONG period = (ULONGLONG)m_P02PeriodicMs * 10000ull;
+        const bool keep = !forceRestart && m_P02DueHns &&
+            deadline == m_P02DueHns + period;
+        m_P02DueHns = deadline;
+        if (!keep)
+        {
+            const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
+                m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+            const ULONGLONG remaining = deadline > arm ? deadline - arm : 1;
+            // TRUE is expected when restarting a queued periodic timer.
+            (void)WdfTimerStart(m_NotificationTimer, -(LONGLONG)remaining);
+        }
+    }
+    KeReleaseSpinLock(&m_P02ArmLock, oldIrql);
+}
 
-exit:
+_Use_decl_annotations_
+PAGED_CODE_SEG
+NTSTATUS
+CStreamEngine::PrepareHardware()
+{
+    PAGED_CODE();
+    if (m_CurrentState == AcxStreamStatePause) return STATUS_SUCCESS;
+    if (m_CurrentState != AcxStreamStateStop) return STATUS_INVALID_STATE_TRANSITION;
+
+    const NTSTATUS status = ConfigureNotificationTimer(m_P02CandidateMs);
+    if (NT_SUCCESS(status)) m_CurrentState = AcxStreamStatePause;
     return status;
 }
 
@@ -294,9 +327,10 @@ CStreamEngine::ReleaseHardware()
     //
     if (m_NotificationTimer)
     {
-        WdfTimerStop(m_NotificationTimer, TRUE);
+        StopNotificationTimer();
         WdfObjectDelete(m_NotificationTimer);
         m_NotificationTimer = NULL;
+        m_P02PeriodicMs = 0;
     }
 
     KeFlushQueuedDpcs();
@@ -344,7 +378,7 @@ CStreamEngine::Pause()
     //
     // Run to Pause.
     //
-    WdfTimerStop(m_NotificationTimer, TRUE);
+    StopNotificationTimer();
 
     // Save the position we paused at.
     UpdatePosition();
@@ -378,6 +412,14 @@ CStreamEngine::Run()
         goto exit;
     }
 
+    // ACX normally allocates before PrepareHardware, but that order is not
+    // guaranteed. Reconfigure only while paused if the allocation changed.
+    if (m_P02PeriodicMs != m_P02CandidateMs)
+    {
+        status = ConfigureNotificationTimer(m_P02CandidateMs);
+        if (!NT_SUCCESS(status)) goto exit;
+    }
+
     m_PeakMeter.StartStream();
     if (m_pCircuitPeakmeter)
     {
@@ -400,6 +442,12 @@ CStreamEngine::Run()
     m_R5WakeDueHns = 0;
     m_R5FloorHns = 0;
     m_R5WakeLeadHns = 0;
+
+    if (m_P02PeriodicMs)
+    {
+        m_P02DueHns = 0;
+        InterlockedExchange(&m_P02Enabled, 1);
+    }
 
     ScheduleNextPass();
 
@@ -556,15 +604,28 @@ CStreamEngine::s_EvtStreamPassCallback(
     // Get our stream engine pointer from the timer context
     timerCtx = GetStreamTimerContext(Timer);
     This = timerCtx->StreamEngine;
-#if defined(SDPCM_SYNTHETIC_TRACE)
-    if (This->m_P02ClockSample)
+
+    if (This->m_P02PeriodicMs)
     {
-        const ULONGLONG entry = KSCONVERT_PERFORMANCE_TIME(
-            This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
-        if (!This->m_P02FirstWakeHns) This->m_P02FirstWakeHns = entry;
-        This->m_P02LastWakeHns = entry;
+        // A late periodic expiry can overlap an earlier callback. Never
+        // consume twice. StopNotificationTimer drains the owner before PAUSE.
+        if (!InterlockedCompareExchange(&This->m_P02Enabled, 0, 0) ||
+            InterlockedCompareExchange(&This->m_P02CallbackActive, 1, 0) != 0)
+            return;
+
+        if (InterlockedCompareExchange(&This->m_P02Enabled, 0, 0))
+        {
+            const ULONGLONG now = KSCONVERT_PERFORMANCE_TIME(
+                This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+            const ULONGLONG due = This->m_P02DueHns;
+            if (due && now >= due)
+                This->StreamPassCallback();
+            else if (due)
+                This->ArmPeriodicDeadline(due, true);
+        }
+        InterlockedExchange(&This->m_P02CallbackActive, 0);
+        return;
     }
-#endif
 
     // R5: observe original timer wake, never process a packet before the
     // R4 notification-return spacing floor. Early wake only re-arms the timer.
@@ -597,10 +658,6 @@ CStreamEngine::s_EvtStreamPassCallback(
             const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
                 This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
             const ULONGLONG remaining = This->m_R5FloorHns > arm ? This->m_R5FloorHns-arm : 1;
-#if defined(SDPCM_SYNTHETIC_TRACE)
-            if (This->m_P02ClockSample)
-                This->m_P02LastDueHns = arm + remaining;
-#endif
             const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
             ASSERT(pending == FALSE);
             UNREFERENCED_PARAMETER(pending);
@@ -640,19 +697,6 @@ CStreamEngine::StreamPassCallback()
         m_LastRenderNotifyHns = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
     PcmDiagTimer(m_Stream,50,(ULONG)completedPacket,
         (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1),qpcCompleted,notifyStatus);
-    // Emit only after P1, completion and the actual notify return. Snapshot values,
-    // not these event timestamps, are the scheduler observations.
-    if (m_P02ClockSample)
-    {
-        const ULONG packet = (ULONG)completedPacket;
-        PcmDiagTimer(m_Stream,59,packet,packet,m_P02NominalHns,STATUS_SUCCESS);
-        PcmDiagTimer(m_Stream,60,packet,packet,m_P02SelectedHns,STATUS_SUCCESS);
-        PcmDiagTimer(m_Stream,61,packet,packet,m_P02FirstDueHns,STATUS_SUCCESS);
-        PcmDiagTimer(m_Stream,62,packet,packet,m_P02FirstWakeHns,STATUS_SUCCESS);
-        PcmDiagTimer(m_Stream,63,packet,packet,m_P02LastDueHns,STATUS_SUCCESS);
-        PcmDiagTimer(m_Stream,64,packet,packet,m_P02LastWakeHns,STATUS_SUCCESS);
-        m_P02ClockSample = false;
-    }
 #else
     (void)AcxRtStreamNotifyPacketComplete(m_Stream, completedPacket, qpcCompleted);
     if (m_DeferRenderCatchup)
@@ -802,21 +846,6 @@ CStreamEngine::ScheduleNextPass()
         delay = -(LONGLONG)(nextPacketTime - currentTime);
     }
 
-#if defined(SDPCM_SYNTHETIC_TRACE)
-    // Sample all >=10ms mapped packets; every 128th short-period packet.
-    // Selection is independent of measured phase, failures and test duration.
-    m_P02ClockSample = m_DeferRenderCatchup && delay < 0 &&
-        ((ULONGLONG)m_PacketSize * 100ull >= bytesPerSecond ||
-         (m_CompletedPackets & 127ull) == 0);
-    if (m_P02ClockSample)
-    {
-        m_P02NominalHns = m_StartTime + nextPacketTimeFromLastPauseHns;
-        m_P02SelectedHns = currentTime + (ULONGLONG)(-delay);
-        m_P02FirstWakeHns = 0;
-        m_P02LastWakeHns = 0;
-    }
-#endif
-
     // R5.2: compensate observed wake excess for Ultra and legacy 49; leave the R4
     // clock/debt math and the first RUN reservation unchanged. Recompute
     // relative time at arm, and protect actual processing with the callback floor.
@@ -837,16 +866,19 @@ CStreamEngine::ScheduleNextPass()
         delay = -(LONGLONG)wait;
     }
 
-    // Start the timer for our next pass! Note the timer isn't periodic.
-#if defined(SDPCM_SYNTHETIC_TRACE)
-    if (m_P02ClockSample && delay < 0)
+    // P02-C02: preserve the selected deadline and R3 debt policy. When
+    // consecutive selected deadlines differ by exactly one packet period,
+    // leave the native periodic timer running. Rephase only on a changed
+    // reservation (including overdue recovery), never publish before it.
+    if (m_P02PeriodicMs)
     {
-        const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
-            m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
-        m_P02FirstDueHns = arm + (ULONGLONG)(-delay);
-        m_P02LastDueHns = m_P02FirstDueHns;
+        ASSERT(delay < 0);
+        const ULONGLONG deadline = currentTime + (ULONGLONG)(-delay);
+        ArmPeriodicDeadline(deadline, false);
+        return;
     }
-#endif
+
+    // Start the timer for our next pass! Note the timer isn't periodic.
     inTimerQueue = WdfTimerStart(m_NotificationTimer, delay);
 
     // We shouldn't be scheduling our next pass if the timer was previously still pending
@@ -1006,6 +1038,7 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
         // The original R5.2 path is selected directly in ScheduleNextPass.
         m_R52LowFrameCandidate = false;
         m_R52WakeLeadAllowed = false;
+        m_P02CandidateMs = 0;
         const auto& f = m_PcmSource.format;
         const bool supportedRate = f.sampleRate == 44100 || f.sampleRate == 48000 ||
             f.sampleRate == 88200 || f.sampleRate == 96000 ||
@@ -1027,6 +1060,12 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
                 f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
             m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mapped;
             m_R52WakeLeadAllowed = m_R52LowFrameCandidate;
+            if (m_PacketsCount == 2 && f.encoding == 1 && f.containerBits == 16 &&
+                f.validBits == 16 && f.blockAlign == 4)
+            {
+                if (100ull * frames == f.sampleRate) m_P02CandidateMs = 10;
+                else if (10ull * frames == f.sampleRate) m_P02CandidateMs = 100;
+            }
         }
         PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
                            allocation, m_FirstPacketOffset);
@@ -1043,6 +1082,7 @@ VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
     m_R52LowFrameCandidate = false;
     m_R52WakeLeadAllowed = false;
+    m_P02CandidateMs = 0;
     CStreamEngine::FreeRtPackets(Packets, PacketCount);
 }
 

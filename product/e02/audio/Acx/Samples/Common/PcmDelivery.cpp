@@ -476,7 +476,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
             SdPcmTraceBoundary(boundaryHistory[(first+i)%BoundaryHistoryCap], RTL_NUMBER_OF(words));
         boundaryCount=0;
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
-    } else if (seq <= 24 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58 || (branch >= 59 && branch <= 64)) {
+    } else if (seq <= 24 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58) {
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
     } else {
         RtlCopyMemory(boundaryHistory[boundaryNext], words, sizeof(words));
@@ -524,8 +524,6 @@ void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current,
     auto c=gControl;
     if (!Active(c) || !c->source || c->source->diagnosticStream!=stream) return;
     // 50: completion return + pre-notify QPC; 52/53: overdue HNS; 54: reservation extension; 55: clock debt repayment HNS; 56: exact low-frame rebase HNS; 57: sampled wake lead HNS; 58: early-wake guard remainder HNS.
-    // P02-C02D 59 nominal, 60 selected, 61 first arm due, 62 first callback entry,
-    // 63 final arm due, 64 final callback entry; all values HNS on QPC timebase.
     // detail is encoded in flags/eos_bytes low/high words.
     TraceBoundary(c->source,branch,packet,current,(ULONG)detail,(ULONG)(detail>>32),result);
 }
