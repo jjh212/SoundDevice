@@ -5,8 +5,8 @@ param([ValidateSet(2)][int]$Stage=2,
  [string]$UsageNote,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate)
 $ErrorActionPreference='Stop'
-$authority='677d758e23261fa9932337f871a1db0ff1bec729'
-$refinementDirective='677d758e23261fa9932337f871a1db0ff1bec729'
+$authority='b353d3373b3192858274674f92d8624488736a31'
+$refinementDirective='b353d3373b3192858274674f92d8624488736a31'
 if($Stage -ne 2 -or $ExpectedRunnerSHA256 -notmatch '^[0-9a-fA-F]{64}$' -or
  (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ine $ExpectedRunnerSHA256){throw 'HOLD: Stage2 and pinned runner required'}
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
@@ -26,8 +26,8 @@ if($report.ServiceState -ne 'Running' -or $functional.PCMExactAndClean -ne $true
  $functional.DefaultRolesMatch -ne $true -or $functional.DesignApproval -cne $designApproval){throw 'Last recovery core evidence incomplete'}
 $inspection=[pscustomobject]@{Adapter=$report.AdapterInstance;PublishedInf=$report.PublishedInf;InstalledSysSHA256=$report.InstalledSysSHA256;InstalledInfSHA256=$report.InstalledInfSHA256}
 
-$loadDescription='Operator-declared DSD512 playback to separate physical DAC and web browsing; P02 regular high-load turn, not final Stage3'
-if(-not $UsageNote){$UsageNote=$loadDescription}
+$loadDescription='P Series: no external load specified; actual environment recorded only'
+if(-not $UsageNote){$UsageNote='No operator usage note supplied; see actual process snapshots'}
 $collectionState='NOT_STARTED_HOLD'
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -357,7 +357,7 @@ try{
  @{UTC=[DateTime]::UtcNow.ToString('o');PSVersion=$PSVersionTable.PSVersion.ToString();ParserErrorCount=@($parseErrors).Count;RunnerSHA256=(Hash $PSCommandPath);ImplementationAuthority=$authority;IndependentVerificationPending=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'ParserPreflight.json') -Encoding UTF8
  if(@($parseErrors).Count -ne 0){throw 'PowerShell parser errors; no build/install/run'}
  $collectionState='IN_PROGRESS'
- $loadState='OPERATOR_HIGH_LOAD_DECLARED_P02'
+ $loadState='ENVIRONMENT_RECORD_ONLY_NO_LOAD_REQUIREMENT'
  Copy-Item -LiteralPath $RecoveryInspectionFile -Destination (Join-Path $work 'OriginalRecoveryInspection.json')
  if((Hash (Join-Path $work 'OriginalRecoveryInspection.json')) -ine $inspectionHash){throw 'Recovery inspection changed during copy'}
  Copy-Item -LiteralPath $functionalFile -Destination (Join-Path $work 'PriorFunctionalRecoveryEvidence.json')
