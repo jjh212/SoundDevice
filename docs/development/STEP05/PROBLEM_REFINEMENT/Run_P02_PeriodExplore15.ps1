@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$ExpectedRunnerSHA256,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate,
- [string]$UsageNote)
+ [string]$UsageNote,
+ [string]$ExperimentRoot='D:\SoundDeviceLab\P02_PeriodExplore15')
 $ErrorActionPreference='Stop'
 if((Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ine $ExpectedRunnerSHA256){throw 'Runner hash mismatch'}
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
@@ -12,7 +13,51 @@ $authority='eba200f5900223d4b9bf29cf7e0eb69a3b10d231'
 $Stage=2
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
 $runLock=[IO.File]::Open((Join-Path $root 'AudioCodecFieldUpdate.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
-$experiment=Join-Path $root 'P02_PeriodExplore15'
+# Keep the existing C: lab assets and shared update lock. Relocate only this
+# experiment's persistent root and all future archive output.
+$legacyExperiment=Join-Path $root 'P02_PeriodExplore15'
+try{
+ if(-not [IO.Path]::IsPathRooted($ExperimentRoot)){throw 'ExperimentRoot must be absolute'}
+ $experiment=[IO.Path]::GetFullPath($ExperimentRoot).TrimEnd('\')
+ $archiveParent=Split-Path -Parent $experiment
+ if(-not $archiveParent -or $experiment -ieq [IO.Path]::GetPathRoot($experiment).TrimEnd('\')){throw 'ExperimentRoot must be a dedicated directory'}
+ if($experiment -ine $legacyExperiment){
+  if(Test-Path -LiteralPath (Join-Path $legacyExperiment 'ActiveRecovery.json')){throw 'Original root has active recovery journal; cannot relocate before recovery'}
+  if(Test-Path -LiteralPath $legacyExperiment){
+   if(Test-Path -LiteralPath $experiment){
+    # Existing target is the continuation root; never merge old snapshots into it.
+    foreach($name in @('ExperimentContract.json','TesterContract.json')){
+     $src=Join-Path $legacyExperiment $name
+     $dst=Join-Path $experiment $name
+     if((Test-Path -LiteralPath $src -PathType Leaf) -and
+       (-not(Test-Path -LiteralPath $dst -PathType Leaf) -or
+       (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -cne (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash)){throw "Relocated root identity differs: $name"}
+    }
+   }else{
+    New-Item -ItemType Directory -Path $archiveParent -Force|Out-Null
+    $stage=$experiment+'.migration.'+[guid]::NewGuid().ToString('N')
+    New-Item -ItemType Directory -Path $stage|Out-Null
+    $entries=@(Get-ChildItem -LiteralPath $legacyExperiment -Force -Recurse)
+    if(@($entries|Where-Object {($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0}).Count){throw 'Unexpected reparse point in original experiment; no relocation'}
+    $files=@($entries|Where-Object {-not $_.PSIsContainer})
+    foreach($dir in @($entries|Where-Object {$_.PSIsContainer})){
+     New-Item -ItemType Directory -Path (Join-Path $stage $dir.FullName.Substring($legacyExperiment.Length+1)) -Force|Out-Null
+    }
+    foreach($file in $files){
+     $relative=$file.FullName.Substring($legacyExperiment.Length+1)
+     $dest=Join-Path $stage $relative
+     Copy-Item -LiteralPath $file.FullName -Destination $dest
+     if((Get-Item -LiteralPath $dest).Length -ne $file.Length -or
+        (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -cne (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash){throw "Migration copy mismatch: $relative"}
+    }
+    if(@(Get-ChildItem -LiteralPath $stage -Force -Recurse -File).Count -ne $files.Count){throw 'Migration file count mismatch'}
+    # Publish only a verified complete copy; keep the original untouched.
+    [IO.Directory]::Move($stage,$experiment)
+    Write-Host "MIGRATION_VERIFIED_FILES=$($files.Count) ORIGINAL_RETAINED=$legacyExperiment"
+   }
+  }
+ }
+}catch{$runLock.Dispose();throw}
 $stamp=(Get-Date -Format yyyyMMdd-HHmmss)+'_'+[guid]::NewGuid().ToString('N').Substring(0,8)
 $work=Join-Path $experiment ('Runs\'+$stamp)
 $journal=Join-Path $experiment 'ActiveRecovery.json'
@@ -736,6 +781,7 @@ try{
  New-Item -ItemType Directory -Path $work -Force|Out-Null
  Write-Host "RESULT_ROOT=$experiment"
  Write-Host "RUN_FOLDER=$work"
+ Write-Host "ARCHIVE_PARENT=$archiveParent"
  Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $work 'Run_P02_PeriodExplore15.ps1')
  $tokens=$null;$parseErrors=$null
  $null=[System.Management.Automation.Language.Parser]::ParseFile($PSCommandPath,[ref]$tokens,[ref]$parseErrors)
@@ -917,10 +963,10 @@ exit /b %errorlevel%
     $seven=Join-Path $env:ProgramFiles '7-Zip\7z.exe'
     if(-not(Test-Path -LiteralPath $seven -PathType Leaf)){throw '7-Zip unavailable; raw archive retained'}
     $prefix=$zip+'.7z'
-    if((Test-Path -LiteralPath $prefix) -or @(Get-ChildItem -LiteralPath $root -File -Filter ((Split-Path -Leaf $prefix)+'.*')).Count){throw 'Existing split output; no overwrite'}
+    if((Test-Path -LiteralPath $prefix) -or @(Get-ChildItem -LiteralPath $archiveParent -File -Filter ((Split-Path -Leaf $prefix)+'.*')).Count){throw 'Existing split output; no overwrite'}
     & $seven a -t7z -mx=0 -v400m $prefix $zip
     if($LASTEXITCODE -ne 0){throw "7-Zip exit $LASTEXITCODE"}
-    $parts=@(Get-ChildItem -LiteralPath $root -File -Filter ((Split-Path -Leaf $prefix)+'.*')|Sort-Object Name)
+    $parts=@(Get-ChildItem -LiteralPath $archiveParent -File -Filter ((Split-Path -Leaf $prefix)+'.*')|Sort-Object Name)
     if($parts.Count -lt 2){throw 'Split parts unavailable'}
     for($i=0;$i -lt $parts.Count;$i++){
      if($parts[$i].Name -cne ((Split-Path -Leaf $prefix)+('.{0:D3}' -f ($i+1))) -or $parts[$i].Length -le 0 -or ($i -lt $parts.Count-1 -and $parts[$i].Length -ne 400MB)){throw 'Split part sequence/size mismatch'}
