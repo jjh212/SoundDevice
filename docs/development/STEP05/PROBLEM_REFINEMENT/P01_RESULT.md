@@ -79,3 +79,6 @@ Not received/not judged. Record on request using actual evidence and link result
 - Automatic recovery complete. Recovery 3s, direct P2 2001 records/144072 frames token/metadata errors0, tester exact PASS, terminal5/3. Existing SYS/INF file identity and live endpoint/function confirmed; default roles match. App routing/exclusive priority/loaded-memory not verified. EXIT0 is collection/recovery only, not product PASS.
 
 **Independent review request:** review P01-D01 no-reproduction evidence and correction of P01 gate separation; keep prohibition on speculative timer changes, late acceptance and unconditional wait. Determine next minimal P01 resolution action without automatic extra 180s repeats. Product fix and formal 32×30s turn not executed; retain NOT RUN matrix. Do not start P02 or later work.
+
+### P01-D01 independent decision (2026-12-12)
+Diagnostic observation accepted, P01 not judged. [Independent review and regular TURN directive](P01_D01_INDEPENDENT_REVIEW_DIRECTIVE.md). Regular 32×30s on non-diagnostic baseline; no automatic extra 180s repeat or P02 start. Raw evidence access limitation recorded in directive.

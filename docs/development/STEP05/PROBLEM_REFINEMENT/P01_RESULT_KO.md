@@ -79,3 +79,6 @@ PCM/종료/복구, 32/32, 실제 기간, 후속 P 측정값, 실패/중단/미�
 - 자동 복구 완료. 3초 recovery P2 2001 records/144072 frames 직접 token/metadata 오류0, tester exact PASS; terminal5/3. 기존 SYS/INF file identity 및 live endpoint/기능 확인, default roles 일치. 앱 라우팅·독점 우선순위·loaded-memory 미검증. EXIT0은 수집 및 복구 완료일 뿐 제품 PASS 아님.
 
 **독립 검증 요청:** P01-D01 미재현 결과와 P01 판정 분리 오류의 정정 검토, 원인 미확정 상태에서 임의 타이머 수정/late 허용/무조건 대기 금지 유지. 추가 180초 자동 반복 없이 P01의 다음 최소 해결 조치를 판정 요청. 제품 후보 수정 및 정규 32×30초 시험은 미수행이며 32/32 표는 기존 NOT RUN 보존. P02 이후 작업 착수 금지.
+
+### P01-D01 독립 검증 판정 (2026-12-12)
+진단 관측 인정, P01 미판정. [독립 검증 및 정규 1턴 진행 지시](P01_D01_INDEPENDENT_REVIEW_DIRECTIVE_KO.md). 기존 비진단 기준으로 정규 32×30초 수행, 추가 180초 자동 반복 및 P02 착수 금지. 원자료 직접 검증 제한은 지시서에 명시.
