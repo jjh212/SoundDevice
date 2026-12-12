@@ -72,3 +72,9 @@ PCM/종료/복구, 32/32, 실제 기간, 후속 P 측정값, 실패/중단/미�
 
 ### 독립 검증 판정
 P01 32/32 유지, P02 13/32 FAIL, C01 미채택. Review ZIP 603개 공통 manifest 검증 일치; 전체 원본 분할 미완전 접근으로 독립 전체 해시 확인 불가. [독립 검증 및 C02 지시서](P02_C01_INDEPENDENT_REVIEW_C02_DIRECTIVE_KO.md).
+
+### P02-C02 후보 설계 전 실패 학습 및 범위 축소
+- 전체 지시서 §0.1 개정 4be9a9de337c3e66368464648119e204ec158506 적용. P01 원본 1cc792f2 및 C01 실패본 0a4ff09c를 동결 보존한다. C01 13/32 vs P01 19/32, PCM/P01 32/32. 외부 환경 동일 통제 아님.
+- 과거 clamp(53215489) drift1162.3496ms, >2T 5: 부채 회복을 억제하는 방법 배제. MappedArm(e2a0cb67) 비울트라 fresh-arm 개선/회귀 혼재: 재적용 근거 부족. B01(6453b2a1) 추가 선행 보정 phase5.1173→5.4094ms, >2T 3 유지: 보정량 추가 접근 배제. D01 worker BugCheck0x20: 재설치 금지. R5.2 성공 경로 보존. 출처는 전체 지시서 §2 및 기존 독립 검증.
+- C01 복원 ZIP P2_observations/Boundary 32개 재분석. B20 기준 P1 phase proxy=(P1_QPC−B20_QPC)/freq−(first_frame+frame_count)/rate, 완전 신호 records만. B20은 m_StartTime 그 자체가 아니며 절대 offset 근사. 기존 판정식 변경 없음. U B58 8개 조합에서 같은 current에 중복 B58 0건, remaining 중앙값 .2343–.2393ms, 해당 P1까지 floor 초과 근사 .2814–.2998ms(P01 .2729–.28695ms). M/HQ에서도 같은 current 중복 B58 0건. C01의 추가 guard 호출이 반복 B58로 이어진 증거는 없으며, guard 재호출이 위상 악화의 직접 원인이라는 인과 확정 금지. U7개 회귀 기울기 22.44–26.35ppm, U44.1 -0.33ppm/phase5.3034ms. M48k 시작/끝 .8639/.0369ms, lag1 phase autocorrelation .0768; HQ48k .1925/.4632ms, lag1 .0128. M/HQ phase 회귀 기울기 모두 abs 5ppm 이내, endpoint 미달은 여전히 별도 문제. 직전 phase만으로 다음 wake 예측할 근거 약함. L96k 시작/끝 .0725/.8250ms; C01 L 변경 없음, 인과 미확정.
+- 잠정 검토한 전 모드 safety-floor-bounded EWMA arm은 C01과 다른 arm 제한이지만 M/HQ endpoint 편차 감소를 뒷받침할 신규 증거가 부족하고, 과거 MappedArm/B01과 같은 방향의 반복 위험이 있다. 따라서 해당 초안은 채택·배포·현장 실행하지 않는다. 새로운 보정값을 정하지 않는다. 남은 탐색은 U 명목 deadline/부채/실제 wake 및 M/HQ endpoint wake 편차를 분리하는 구체적인 원인으로 제한한다. 새 제품 후보/시험 결과 없음. 다음 유효 후보는 기존 32×30s 및 자동 400MiB 분할 계약 유지. 추가 승인·시험 관문 없음.
