@@ -556,6 +556,15 @@ CStreamEngine::s_EvtStreamPassCallback(
     // Get our stream engine pointer from the timer context
     timerCtx = GetStreamTimerContext(Timer);
     This = timerCtx->StreamEngine;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    if (This->m_P02ClockSample)
+    {
+        const ULONGLONG entry = KSCONVERT_PERFORMANCE_TIME(
+            This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+        if (!This->m_P02FirstWakeHns) This->m_P02FirstWakeHns = entry;
+        This->m_P02LastWakeHns = entry;
+    }
+#endif
 
     // R5: observe original timer wake, never process a packet before the
     // R4 notification-return spacing floor. Early wake only re-arms the timer.
@@ -588,6 +597,10 @@ CStreamEngine::s_EvtStreamPassCallback(
             const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
                 This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
             const ULONGLONG remaining = This->m_R5FloorHns > arm ? This->m_R5FloorHns-arm : 1;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            if (This->m_P02ClockSample)
+                This->m_P02LastDueHns = arm + remaining;
+#endif
             const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
             ASSERT(pending == FALSE);
             UNREFERENCED_PARAMETER(pending);
@@ -627,6 +640,19 @@ CStreamEngine::StreamPassCallback()
         m_LastRenderNotifyHns = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
     PcmDiagTimer(m_Stream,50,(ULONG)completedPacket,
         (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1),qpcCompleted,notifyStatus);
+    // Emit only after P1, completion and the actual notify return. Snapshot values,
+    // not these event timestamps, are the scheduler observations.
+    if (m_P02ClockSample)
+    {
+        const ULONG packet = (ULONG)completedPacket;
+        PcmDiagTimer(m_Stream,59,packet,packet,m_P02NominalHns,STATUS_SUCCESS);
+        PcmDiagTimer(m_Stream,60,packet,packet,m_P02SelectedHns,STATUS_SUCCESS);
+        PcmDiagTimer(m_Stream,61,packet,packet,m_P02FirstDueHns,STATUS_SUCCESS);
+        PcmDiagTimer(m_Stream,62,packet,packet,m_P02FirstWakeHns,STATUS_SUCCESS);
+        PcmDiagTimer(m_Stream,63,packet,packet,m_P02LastDueHns,STATUS_SUCCESS);
+        PcmDiagTimer(m_Stream,64,packet,packet,m_P02LastWakeHns,STATUS_SUCCESS);
+        m_P02ClockSample = false;
+    }
 #else
     (void)AcxRtStreamNotifyPacketComplete(m_Stream, completedPacket, qpcCompleted);
     if (m_DeferRenderCatchup)
@@ -776,6 +802,21 @@ CStreamEngine::ScheduleNextPass()
         delay = -(LONGLONG)(nextPacketTime - currentTime);
     }
 
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    // Sample all >=10ms mapped packets; every 128th short-period packet.
+    // Selection is independent of measured phase, failures and test duration.
+    m_P02ClockSample = m_DeferRenderCatchup && delay < 0 &&
+        ((ULONGLONG)m_PacketSize * 100ull >= bytesPerSecond ||
+         (m_CompletedPackets & 127ull) == 0);
+    if (m_P02ClockSample)
+    {
+        m_P02NominalHns = m_StartTime + nextPacketTimeFromLastPauseHns;
+        m_P02SelectedHns = currentTime + (ULONGLONG)(-delay);
+        m_P02FirstWakeHns = 0;
+        m_P02LastWakeHns = 0;
+    }
+#endif
+
     // R5.2: compensate observed wake excess for Ultra and legacy 49; leave the R4
     // clock/debt math and the first RUN reservation unchanged. Recompute
     // relative time at arm, and protect actual processing with the callback floor.
@@ -797,6 +838,15 @@ CStreamEngine::ScheduleNextPass()
     }
 
     // Start the timer for our next pass! Note the timer isn't periodic.
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    if (m_P02ClockSample && delay < 0)
+    {
+        const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
+            m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+        m_P02FirstDueHns = arm + (ULONGLONG)(-delay);
+        m_P02LastDueHns = m_P02FirstDueHns;
+    }
+#endif
     inTimerQueue = WdfTimerStart(m_NotificationTimer, delay);
 
     // We shouldn't be scheduling our next pass if the timer was previously still pending

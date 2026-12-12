@@ -253,6 +253,14 @@ protected:
     ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
     ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time
     ULONGLONG           m_R5WakeLeadHns = 0; // bounded wake-excess estimate
+    // P02-C02D: diagnostic snapshots only; never read by scheduling policy.
+    bool                m_P02ClockSample = false;
+    ULONGLONG           m_P02NominalHns = 0;
+    ULONGLONG           m_P02SelectedHns = 0;
+    ULONGLONG           m_P02FirstDueHns = 0;
+    ULONGLONG           m_P02FirstWakeHns = 0;
+    ULONGLONG           m_P02LastDueHns = 0;
+    ULONGLONG           m_P02LastWakeHns = 0;
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;
