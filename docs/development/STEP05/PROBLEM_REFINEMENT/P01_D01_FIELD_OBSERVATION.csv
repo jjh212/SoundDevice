@@ -1,0 +1,2 @@
+case,rate_hz,frames,seconds,records,signal_frames,tail_frames,pcm_errors,B11,B13,B31,B59,B60,producer_error,receiver_error,stop_drain_error,terminal_state,terminal_reason,pending,in_flight,tester_exit,gaps_over_2T,P01_diagnostic_observation
+A52,48000,52,180,166155,8640000,60,0,0,0,0,0,0,NONE,NONE,NONE,5,3,0,0,1,5,NO_INTERRUPTION_OBSERVED_NOT_RESOLVED
