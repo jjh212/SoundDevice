@@ -106,3 +106,8 @@ PCM/종료/복구, 32/32, 실제 기간, 후속 P 측정값, 실패/중단/미�
 
 ### 정규 실행조건 충돌 독립 판정
 0/32 미실측, 기존 측정기 불변. 설계자 결정에 따라 [P Series 전용 측정기 복제 및 P01 계속 구현지시](P_SERIES_TESTER_DIRECTIVE_KO.md) 발급.
+
+### P Series 전용 측정기 복제 및 P01 재개 준비
+- 독립 지시 09f0d68f60f7b5c481aa3aef4692c805db44e097. 동결 원본 f9db0a61 / PcmStep04Test.cpp blob 39020080957d44d3c49fd900e399be376ce4ba6b 및 EXE FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041 불변. [P Series 복제 소스](https://github.com/jjh212/SoundDevice/blob/637af9e72fbe23c1374cc9c8f3d969055d920351/product/e02/tools/PcmPSeriesTest.cpp) blob a8923a17a68449ced2aad3f538230d22200de9da. configure에서 30초 허용, 30초 명시 frames 강제, mapped PCM16 integer/load0의 30/60/180초 추가 허용만 변경. 3개 변경 구간 역적용 시 원본 전체와 문자 단위 동일; configure 이후 전체 측정/검증/exit 로직 동일. 기존 허용조건 및 caps 유지. 기존 48k 연구 허용조건 포함. 96개 [정적 admission 표](P_SERIES_ADMISSION_STATIC.csv)는 실제 소스 수식·payload 범위 및 확정 matrix 대조; Windows 실행/협상은 미검증이며 60/180초 실측 추가하지 않음.
+- [실행기](Run_P01_Turn01.ps1)는 기존 검증된 MSVC x64 C++17/O2 빌드 방식 그대로 별도 BuildPSeries.cmd/Source 및 PcmPSeriesTest.exe 출력. 원본 EXE 해시 재확인, clone+동결 의존 헤더 3개 blob 확인, PE AMD64, 컴파일러/링커/EXE/log SHA256을 PSeriesTesterBuildIdentity.json에 남긴 뒤 같은 호출에서 32×30초 시험. 별도 중간 승인 없음. Windows 빌드/실측 전으로 새 EXE SHA 미확정.
+- 직전 실제 설치/DriverStore 검증된 215209_a0ea0d36 패키지 3파일 해시 고정 재사용; 제품 드라이버 재빌드/재서명/INF 변경 없음. 기존 복구 계약과 누적 P01 판정 유지. 이후 P 작업 금지, 실측 전 NOT RUN.

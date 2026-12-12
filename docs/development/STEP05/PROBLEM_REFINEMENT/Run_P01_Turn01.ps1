@@ -1,12 +1,12 @@
-# P01 regular turn: exact baseline SYS reuse; unique lab INF DriverVer avoids stale store binding.
+# P Series dedicated tester build + P01 regular 32x30s; reuse proven baseline driver package.
 [CmdletBinding()]
 param([ValidateSet(2)][int]$Stage=2,
  [Parameter(Mandatory=$true)][string]$ExpectedRunnerSHA256,
  [string]$UsageNote,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate)
 $ErrorActionPreference='Stop'
-$authority='f5ca69eee731117dd95cc32afd2b0b34cda0b34f'
-$refinementDirective='f5ca69eee731117dd95cc32afd2b0b34cda0b34f'
+$authority='09f0d68f60f7b5c481aa3aef4692c805db44e097'
+$refinementDirective='09f0d68f60f7b5c481aa3aef4692c805db44e097'
 if($Stage -ne 2 -or $ExpectedRunnerSHA256 -notmatch '^[0-9a-fA-F]{64}$' -or
  (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ine $ExpectedRunnerSHA256){throw 'HOLD: Stage2 and pinned runner required'}
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
@@ -37,7 +37,9 @@ $sourceSha='1cc792f2c234e2e0985143571127f1b17b3d6677'
 $frozenDriver='1cc792f2c234e2e0985143571127f1b17b3d6677'
 $r5Source='7b933bdb447f37055ef82d9d49b01ed0c0976ecb'
 $priorSource='f766e19df9a11219de8543c4594bd9d0513e76e5'
-$testerSource='f9db0a61f6a49137d9bf96bfddc85d07f9eae78e'
+$frozenTesterSource='f9db0a61f6a49137d9bf96bfddc85d07f9eae78e'
+$testerSource='637af9e72fbe23c1374cc9c8f3d969055d920351'
+$frozenTesterHash='FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041'
 $priorSys='3D48A394E38B0C8BE21B6C2D16150AEAEE047936B5BA306F8441B4B826BD991E'
 $oldInfHash='1B791ACFB85D86ABD8B3918E2379F0B8EFDAD522F71FB76FB64BF935123EA3D0'
 $oldCatHash='9441B52FB2036F9918FEF9E7A5EF211E3B5B17ACBFFE15CC3DA953DBE8C95325'
@@ -390,12 +392,10 @@ try{
  if((Hash $priorProof) -cne $recoveryEvidenceHash){throw 'Approved rollback equivalence evidence mismatch'}
  Copy-Item -LiteralPath $priorProof -Destination (Join-Path $work 'RollbackEquivalenceEvidence.json')
  if((Hash (Join-Path $work 'RollbackEquivalenceEvidence.json')) -cne $recoveryEvidenceHash){throw 'Copied rollback equivalence evidence mismatch'}
- $testerHash='FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041'
- $exe=Join-Path $work 'PcmStep04Test.exe'
- Copy-Item -LiteralPath (Join-Path $priorRun 'PcmStep04Test.exe') -Destination $exe
- Copy-Item -LiteralPath (Join-Path $priorRun 'TesterSourceBlobs.csv') -Destination $work
- if((Hash $exe) -cne $testerHash -or (Hash (Join-Path $work 'TesterSourceBlobs.csv')) -cne '75F8D91E92227537F6188AF97FD00390F58D1BB780774BEB8C0431B9D5A18EDC'){throw 'Frozen tester or source map mismatch'}
- $userReused=$true
+ # Preserve frozen EXE and its receipt; never build into that path.
+ $frozenExe=Join-Path $priorRun 'PcmStep04Test.exe'
+ if((Hash $frozenExe) -cne $frozenTesterHash -or (Hash (Join-Path $priorRun 'TesterSourceBlobs.csv')) -cne '75F8D91E92227537F6188AF97FD00390F58D1BB780774BEB8C0431B9D5A18EDC'){throw 'Frozen tester identity mismatch'}
+ Copy-Item -LiteralPath (Join-Path $priorRun 'TesterSourceBlobs.csv') -Destination (Join-Path $work 'FrozenTesterSourceBlobs.csv')
  # The actual rollback is the re-signed STEP04 synthetic image, not the R2 diagnostic image.
  # The R2 tester hard-requires the 307200-byte ABI cap, so recover with the exact STEP04 successful tester.
  $recoveryTesterHash='0E39F701AEC16EF161861D4BC9F2A27BF4C0D2E00FA5AEA5B99BA31CD98A30D1'
@@ -411,61 +411,25 @@ try{
  $originalSys='7C116A23161C5EF70F959B02FE731B4693B018EE916B3ECC40FCF968B3FA167E'
  $newInfHash='9BC51519BAAA2A8065E6435786DBD103BAFCDB1990BB5EC34479B59EC6385304'
  $originalCat='C637FA8B603690DD1F6F1D2EB7A6C53721EF519E7A3E521E85401D2ACB17CC6D'
- if($bi.DiagnosticSource -cne $sourceSha -or $bi.SignedSysSHA256 -cne $originalSys -or $bi.InfSHA256 -cne $newInfHash -or $bi.CatSHA256 -cne $originalCat -or $bi.TesterSHA256 -cne $testerHash){throw 'Frozen baseline receipt mismatch'}
+ if($bi.DiagnosticSource -cne $sourceSha -or $bi.SignedSysSHA256 -cne $originalSys -or $bi.InfSHA256 -cne $newInfHash -or $bi.CatSHA256 -cne $originalCat -or $bi.TesterSHA256 -cne $frozenTesterHash){throw 'Frozen baseline receipt mismatch'}
  Copy-Item -LiteralPath $originIdentity -Destination (Join-Path $work 'CandidatePriorBuildIdentity.json')
  Copy-Item -LiteralPath (Join-Path $originDir 'SourceBlobs.csv') -Destination $work
  if(@(Import-Csv -LiteralPath (Join-Path $work 'SourceBlobs.csv')).Count -ne 44){throw 'Baseline source map count mismatch'}
- CopyExactPackage (Join-Path $originDir 'Diagnostic') $package @($originalSys,$newInfHash,$originalCat)
- $candidateThumb=$thumb
- # Previous attempt signed the correct baseline core but identical INF caused oem102 reuse.
- $signedOrigin=Join-Path $root 'STEP07_P01_Turn01_20261212-214539_ff43b1aa'
+ # Reuse package that actually installed and passed all store identities on the last invocation.
+ $signedOrigin=Join-Path $root 'STEP07_P01_Turn01_20261212-215209_a0ea0d36'
  $signedReceipt=Join-Path $signedOrigin 'BaselineReuseIdentity.json'
- if((Hash $signedReceipt) -cne '1ED7A766C7AE13923570CA1FC69ADBC301BB974F3E23E8FC7A25F18AE6470DDA' -or
-    (Hash (Join-Path $signedOrigin 'Diagnostic\AudioCodec.sys')) -cne '8BD56EB227B6A0B1998866656BE531EE368C1D849E957E4626DF26EFDBF19450'){throw 'Previously verified baseline signed SYS identity mismatch'}
- Copy-Item -LiteralPath $signedReceipt -Destination (Join-Path $work 'PriorBaselineReuseIdentity.json')
- function Get-SignedCore([string]$path){
-  $b=[IO.File]::ReadAllBytes($path)
-  if($b.Length -lt 64 -or [BitConverter]::ToUInt16($b,0) -ne 0x5a4d){throw 'Invalid PE header'}
-  $pe=[long][BitConverter]::ToUInt32($b,0x3c);$o=$pe+24
-  if($pe -lt 64 -or $o+152 -gt $b.Length -or [BitConverter]::ToUInt32($b,[int]$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($b,[int]($pe+4)) -ne 0x8664 -or [BitConverter]::ToUInt16($b,[int]$o) -ne 0x20b -or [BitConverter]::ToUInt16($b,[int]($pe+20)) -lt 152 -or [BitConverter]::ToUInt32($b,[int]($o+108)) -lt 5){throw 'Invalid AMD64 PE32+ security directory'}
-  $start=[long][BitConverter]::ToUInt32($b,[int]($o+144));$length=[long][BitConverter]::ToUInt32($b,[int]($o+148))
-  if($start -lt $o+152 -or $start%8 -ne 0 -or $length -lt 8 -or $start+$length -ne $b.Length){throw 'Unexpected signed image certificate layout'}
-  [Array]::Clear($b,[int]($o+64),4);[Array]::Clear($b,[int]($o+144),8)
-  $sha=[Security.Cryptography.SHA256]::Create()
-  try{[pscustomobject]@{Bytes=$start;SHA256=[BitConverter]::ToString($sha.ComputeHash($b,0,[int]$start)).Replace('-','')}}finally{$sha.Dispose()}
- }
- $sysPath=Join-Path $package 'AudioCodec.sys';$catPath=Join-Path $package 'AudioCodec.cat'
- $coreBefore=Get-SignedCore $sysPath
- if($coreBefore.Bytes -ne 57856 -or $coreBefore.SHA256 -cne '30D6EDE86DFA683E1144401B55ABC96C71AC90C496E43A8728B68F22839B7D6A'){throw 'Original baseline normalized image mismatch'}
- Copy-Item -LiteralPath (Join-Path $signedOrigin 'Diagnostic\AudioCodec.sys') -Destination $sysPath -Force
- $coreAfter=Get-SignedCore $sysPath
- if($coreBefore.Bytes -ne $coreAfter.Bytes -or $coreBefore.SHA256 -cne $coreAfter.SHA256 -or (Hash $sysPath) -cne '8BD56EB227B6A0B1998866656BE531EE368C1D849E957E4626DF26EFDBF19450'){throw 'Previously signed baseline core mismatch'}
- # Change only the lab package DriverVer, not product source or any installation rule.
- $infPath=Join-Path $package 'AudioCodec.inf'
- $originalInfHash=$newInfHash
- if((Hash $infPath) -cne $originalInfHash){throw 'Baseline INF source mismatch'}
- $originalBytes=[IO.File]::ReadAllBytes($infPath)
- if(@($originalBytes|Where-Object {$_ -gt 127}).Count -ne 0){throw 'Unexpected INF encoding'}
- $oldInfText=[Text.Encoding]::ASCII.GetString($originalBytes)
- $oldLine='DriverVer = 12/11/2026,21.26.38.673'
- if([regex]::Matches($oldInfText,'(?m)^DriverVer[ \t]*=[^\r\n]*').Count -ne 1 -or -not $oldInfText.Contains($oldLine)){throw 'Unexpected baseline DriverVer'}
- $now=Get-Date
- $newLine='DriverVer = '+$now.ToString('MM/dd/yyyy',[Globalization.CultureInfo]::InvariantCulture)+','+$now.ToString('HH.mm.ss.fff',[Globalization.CultureInfo]::InvariantCulture)
- $newInfText=$oldInfText.Replace($oldLine,$newLine)
- if($newLine -ceq $oldLine -or $newInfText.Replace($newLine,$oldLine) -cne $oldInfText){throw 'INF differs beyond DriverVer'}
- [IO.File]::WriteAllBytes($infPath,[Text.Encoding]::ASCII.GetBytes($newInfText))
- $newInfHash=Hash $infPath
- if($newInfHash -eq $originalInfHash -or $newInfHash -eq $restoreInf){throw 'Lab INF identity collision'}
- $driverSignAttempted=$true
- $inf2cat=Get-ChildItem -LiteralPath (Join-Path $kits "bin\$ver") -Filter Inf2Cat.exe -Recurse -File | Select-Object -First 1 -ExpandProperty FullName
- if(-not $inf2cat){throw 'Existing Inf2Cat unavailable'}
- Remove-Item -LiteralPath $catPath -Force
- Checked $inf2cat @("/driver:$package",'/os:10_25H2_X64','/uselocaltime') (Join-Path $work 'BaselineInf2Cat.log')
- Checked $sign @('sign','/fd','SHA256','/sha1',$thumb,$catPath) (Join-Path $work 'BaselineReSignCat.log')
- $signed=$true
- $newSys=Hash $sysPath;$newCatHash=Hash $catPath
- if($newSys -cne '8BD56EB227B6A0B1998866656BE531EE368C1D849E957E4626DF26EFDBF19450' -or (Hash $infPath) -cne $newInfHash){throw 'Package changed during catalog generation'}
- @{Baseline=$sourceSha;OriginalSYS=$originalSys;OriginalCAT=$originalCat;ActualSYS=$newSys;ActualCAT=$newCatHash;OriginalINF=$originalInfHash;INF=$newInfHash;OriginalDriverVer=$oldLine;ActualDriverVer=$newLine;INFDriverVerOnly=$true;CoreBefore=$coreBefore;CoreAfter=$coreAfter;ReSignedSYS=$false;ReSignedCAT=$true;CandidateSigner=$candidateThumb;RollbackSigner=$thumb;NoProductRebuild=$true}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $work 'BaselineReuseIdentity.json') -Encoding UTF8
+ $storeReceipt=Join-Path $signedOrigin 'CandidateStoreIdentity.json'
+ if((Hash $signedReceipt) -cne 'FAC2B16770FB2302D20D95710314228B0DF3A7185E37BBAED7A9E49409BF29E8' -or
+    (Hash $storeReceipt) -cne '79F2317FF4F28A024207C8A00F98410F4D7057C18FB59505E538E8E85856EA7C'){throw 'Verified package receipts mismatch'}
+ $newSys='8BD56EB227B6A0B1998866656BE531EE368C1D849E957E4626DF26EFDBF19450'
+ $newInfHash='0BCDBFDBD9B3B2A7F5769BCEAE2BEC054A0D4D9960AC5055A16782D9A28C8B0B'
+ $newCatHash='30BE1BE7F2DD68F0EB50EECB9F845A82C08284296CC79B6D8CF1E3C0405A258E'
+ CopyExactPackage (Join-Path $signedOrigin 'Diagnostic') $package @($newSys,$newInfHash,$newCatHash)
+ Copy-Item -LiteralPath $signedReceipt -Destination (Join-Path $work 'BaselineReuseIdentity.json')
+ Copy-Item -LiteralPath $storeReceipt -Destination (Join-Path $work 'PriorCandidateStoreIdentity.json')
+ $candidateThumb=$thumb
+ $sysPath=Join-Path $package 'AudioCodec.sys'
+ $catPath=Join-Path $package 'AudioCodec.cat'
  foreach($pkg in @($package,$rollbackCopy)){
   $label=if($pkg -eq $package){'Baseline'}else{'Rollback'}
   $expectedThumb=if($pkg -eq $package){$candidateThumb}else{$thumb}
@@ -477,13 +441,58 @@ try{
  }
  $candidateExpiry=(Get-AuthenticodeSignature -LiteralPath $sysPath).SignerCertificate.NotAfter
  $driverReused=$true
- $provenance=[ordered]@{Candidate=$sourceSha;BaselineOrigin=$originDir;OriginalBaselineSys=$originalSys;OriginalBaselineCat=$originalCat;BaselineReuseSHA256=(Hash (Join-Path $work 'BaselineReuseIdentity.json'));OriginalFailedRun=$priorRun;OriginalRollbackEvidenceSHA256=$recoveryEvidenceHash;TesterSource=$testerSource;TesterSHA256=$testerHash;RecoveryTesterSource='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5';RecoveryTesterSHA256=$recoveryTesterHash;DesignApproval=$designApproval;ImplementationAuthority=$authority;IndependentVerificationPending=$true;ReusedDriver=$true;ReusedTester=$true}
+ $phase='P_SERIES_TESTER_BUILD'
+ $git=(Get-Command git.exe -ErrorAction Stop).Source
+ $files=@(
+  @{Path='product/e02/tools/PcmPSeriesTest.cpp';Blob='a8923a17a68449ced2aad3f538230d22200de9da';Revision=$testerSource},
+  @{Path='product/e02/consumer/PcmClient.h';Blob='8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed';Revision=$frozenTesterSource},
+  @{Path='product/e02/audio/Acx/Samples/Shared/PcmContract.h';Blob='4635c4f17110a094595bc2a0a93dab2aa759f5d4';Revision=$frozenTesterSource}
+ )
+ $sources=Join-Path $work 'Source'
+ foreach($f in $files){
+  $dest=Join-Path $sources $f.Path
+  New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force|Out-Null
+  Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/jjh212/SoundDevice/"+$f.Revision+"/"+$f.Path) -OutFile $dest
+  $actual=(& $git hash-object --no-filters $dest)
+  if($LASTEXITCODE -ne 0 -or "$actual".Trim() -cne $f.Blob){throw "P Series tester blob mismatch: $($f.Path)"}
+ }
+ $files|ForEach-Object {[pscustomobject]$_}|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'TesterSourceBlobs.csv')
+ $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+ $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath|Select-Object -First 1
+ if(-not $vs){throw 'Existing VS x64 unavailable'}
+ $devcmd=Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+ $vcVersion=(Get-Content -LiteralPath (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
+ $vcBin=Join-Path $vs "VC\Tools\MSVC\$vcVersion\bin\Hostx64\x64"
+ $batch=@"
+@echo off
+call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
+if errorlevel 1 exit /b 1
+cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "Source\product\e02\tools\PcmPSeriesTest.cpp" /Fe:PcmPSeriesTest.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib psapi.lib
+exit /b %errorlevel%
+"@
+ [IO.File]::WriteAllText((Join-Path $work 'BuildPSeries.cmd'),$batch,[Text.Encoding]::Default)
+ Push-Location $work
+ try{Checked $env:ComSpec @('/d','/c','BuildPSeries.cmd') (Join-Path $work 'PSeriesBuild.log')}
+ finally{Pop-Location}
+ $exe=Join-Path $work 'PcmPSeriesTest.exe'
+ $built=$true
+ $testerHash=Hash $exe
+
+ if((Hash $frozenExe) -cne $frozenTesterHash){throw 'Frozen original EXE changed'}
+ $pe=[IO.File]::ReadAllBytes($exe)
+ if($pe.Length -lt 64 -or [BitConverter]::ToUInt16($pe,0) -ne 0x5a4d){throw 'P Series EXE DOS header invalid'}
+ $off=[long][BitConverter]::ToUInt32($pe,60)
+ if($off -lt 64 -or $off+26 -gt $pe.Length -or [BitConverter]::ToUInt32($pe,[int]$off) -ne 0x4550 -or [BitConverter]::ToUInt16($pe,[int]($off+4)) -ne 0x8664 -or [BitConverter]::ToUInt16($pe,[int]($off+24)) -ne 0x20b){throw 'P Series EXE not AMD64 PE32+'}
+ @{Source=$testerSource;SourceBlob='a8923a17a68449ced2aad3f538230d22200de9da';FrozenSource=$frozenTesterSource;FrozenSourceBlob='39020080957d44d3c49fd900e399be376ce4ba6b';FrozenExeSHA256=$frozenTesterHash;FrozenExeUnchanged=$true;Exe='PcmPSeriesTest.exe';ExeSHA256=$testerHash;Bytes=$pe.Length;Architecture='AMD64 PE32+';VCVersion=$vcVersion;CompilerSHA256=(Hash (Join-Path $vcBin 'cl.exe'));LinkerSHA256=(Hash (Join-Path $vcBin 'link.exe'));SourceMapSHA256=(Hash (Join-Path $work 'TesterSourceBlobs.csv'));BuildLogSHA256=(Hash (Join-Path $work 'PSeriesBuild.log'));DriverBuildPerformed=$false;DriverSigningPerformed=$false}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $work 'PSeriesTesterBuildIdentity.json') -Encoding UTF8
+ Write-Host "P_SERIES_TESTER_SHA256=$testerHash"
+ $phase='EXACT_SIGNED_PACKAGE_REUSE'
+ $provenance=[ordered]@{Candidate=$sourceSha;BaselineOrigin=$originDir;OriginalBaselineSys=$originalSys;OriginalBaselineCat=$originalCat;BaselineReuseSHA256=(Hash (Join-Path $work 'BaselineReuseIdentity.json'));OriginalFailedRun=$priorRun;OriginalRollbackEvidenceSHA256=$recoveryEvidenceHash;TesterSource=$testerSource;TesterSHA256=$testerHash;RecoveryTesterSource='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5';RecoveryTesterSHA256=$recoveryTesterHash;DesignApproval=$designApproval;ImplementationAuthority=$authority;IndependentVerificationPending=$true;ReusedDriver=$true;ReusedTester=$false;FrozenTesterSource=$frozenTesterSource;FrozenTesterSHA256=$frozenTesterHash;PSeriesTesterBuildSHA256=(Hash (Join-Path $work 'PSeriesTesterBuildIdentity.json'))}
  $provenance|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'LongReuseProvenance.json') -Encoding UTF8
- $buildRoot=$null;$buildLogHash=$null;$buildBinLogHash=$null
+ $buildRoot=$sources;$buildLogHash=Hash (Join-Path $work 'PSeriesBuild.log');$buildBinLogHash=$null
  Initialize-RoleQuery
 
  AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'DiagnosticSigned'
- @{Stage=$Stage;DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$false;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$true;DriverBinaryReused=$driverReused;DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;SourceMapSHA256=(Hash (Join-Path $work 'SourceBlobs.csv'));BuildRoot=$buildRoot;BuildLogSHA256=$buildLogHash;BuildBinLogSHA256=$buildBinLogHash;Signer=$candidateThumb;RollbackSigner=$thumb;SignerNotAfter=$candidateExpiry;RollbackSignerNotAfter=$cert.NotAfter;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;OriginalArtifactProvenance=$provenance;ImplementationAuthority=$authority;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);SyntheticTrace=$true}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
+ @{Stage=$Stage;DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$userReused;DriverBinaryReused=$driverReused;DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;SourceMapSHA256=(Hash (Join-Path $work 'SourceBlobs.csv'));BuildRoot=$buildRoot;BuildLogSHA256=$buildLogHash;BuildBinLogSHA256=$buildBinLogHash;Signer=$candidateThumb;RollbackSigner=$thumb;SignerNotAfter=$candidateExpiry;RollbackSignerNotAfter=$cert.NotAfter;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;OriginalArtifactProvenance=$provenance;ImplementationAuthority=$authority;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);SyntheticTrace=$true}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
 
  $phase='BEFORE_ENDPOINT'
  $beforeEndpoint=Probe 'BeforeEndpoint'
@@ -536,7 +545,7 @@ try{
       (Get-Date).AddMinutes(60) -ge $signature.SignerCertificate.NotAfter){throw "Package $ext signer identity/validity mismatch before update"}
   }
  }
- if((Hash $exe) -cne $testerHash -or -not $userReused -or $compiled -or -not $driverReused){throw 'Candidate binary identity lost before update'}
+ if((Hash $exe) -cne $testerHash -or -not $built -or $compiled -or $signed -or -not $driverReused -or (Hash $frozenExe) -cne $frozenTesterHash){throw 'Candidate binary identity lost before update'}
  if((Hash (Join-Path $package 'AudioCodec.sys')) -cne $newSys -or (Hash (Join-Path $package 'AudioCodec.inf')) -cne $newInfHash -or (Hash (Join-Path $package 'AudioCodec.cat')) -cne $newCatHash){throw 'Reused driver package changed before update'}
  $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($work))
  $drive.AvailableFreeSpace|Set-Content -LiteralPath (Join-Path $work 'PreUpdateFreeBytes.txt') -Encoding ASCII
@@ -571,7 +580,7 @@ try{
     $caseResults[$label]=[pscustomobject]@{ID=$label;Result='STARTED_HOLD';Reason='Completion evidence not yet recorded';CleanupConfirmed=$false;PreArmReject=$false}
    if((Hash $exe) -ne $testerHash){throw 'Tester bytes changed'}
    $dir=Join-Path $work $label
-   Write-Host "FRAMES=$frames TRIAL=$i/32 PRIORITY=$priority LOAD_THREADS=$loadThreads SECONDS=$seconds STAGE=$Stage EXTERNAL_LOAD_EVIDENCE=$loadState"
+   Write-Host "FRAMES=$frames TRIAL=$i/32 RATE=$rate PRIORITY=$priority LOAD_THREADS=$loadThreads SECONDS=$seconds STAGE=$Stage EXTERNAL_LOAD_EVIDENCE=$loadState"
    $savedPriority=[Environment]::GetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY','Process')
    try{
     [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY',$priority,'Process')
