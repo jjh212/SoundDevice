@@ -70,7 +70,7 @@ bool Scan(wchar_t* name,Context& c,unsigned pass) {
     log.LogFileName=name;
     log.ProcessTraceMode=PROCESS_TRACE_MODE_EVENT_RECORD|PROCESS_TRACE_MODE_RAW_TIMESTAMP;
     log.EventRecordCallback=Record;log.Context=&c;
-    const TRACEHANDLE t=OpenTraceW(&log);
+    TRACEHANDLE t=OpenTraceW(&log);
     if(t==INVALID_PROCESSTRACE_HANDLE){std::fprintf(stderr,"OpenTrace=%lu\n",GetLastError());return false;}
     const LONGLONG freq=log.LogfileHeader.PerfFreq.QuadPart;
     if(pass==0)c.frequency=freq;

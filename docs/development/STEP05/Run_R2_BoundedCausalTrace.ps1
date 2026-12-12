@@ -474,7 +474,7 @@ try{
  $exportSource=Join-Path $work 'Export_R64_BoundedTiming.cpp'
  Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/jjh212/SoundDevice/$Revision/docs/development/STEP05/Export_R64_BoundedTiming.cpp" -OutFile $exportSource
  $blob=& git.exe hash-object --no-filters -- $exportSource
- if($LASTEXITCODE -ne 0 -or $blob -cne 'b48808b77891a3100930df8c0da09fdffca8028f'){throw 'Offline exporter source mismatch'}
+ if($LASTEXITCODE -ne 0 -or $blob -cne '7ca4311481e57fa6a836237c4e2f89adf2f29707'){throw 'Offline exporter source mismatch'}
  $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
  $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath|Select-Object -First 1
  if($LASTEXITCODE -ne 0 -or -not $vs){throw 'Existing C++ compiler unavailable'}
