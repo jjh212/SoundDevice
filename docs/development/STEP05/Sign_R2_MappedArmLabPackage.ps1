@@ -1,16 +1,16 @@
-# Designer-run lab signing of the verified mapped-arm build. No installation.
+# D01 lab signing of verified unsigned build. No installation.
 [CmdletBinding()]
 param([string]$UnsignedBuildZip)
 $ErrorActionPreference = 'Stop'
 $downloads = Join-Path $env:USERPROFILE 'Downloads'
 $lab = Join-Path $downloads 'SoundDeviceLab'
-$candidate = 'e2a0cb67ef8c2c6b177a6b716522ea9f932c96d7'
+$candidate = '8e067ed7f3dce4b82b91557686fde1c46fcb7b15'
 $signer = '0E68E3B06A37FF62454387597B7BB463242015CB'
-$expectedZip = '063FBCAAE1413FB211C097EF3DBAC92F95D9E111364CF3E37414AC3E208A75A1'
-$expectedSys = '6CC8050EF33140736E285003FBA0F862FBA7A0E8D53F210CCECFC9027F6C4834'
-$expectedInf = '0137774A3C125A60D865FC6812AF79186B69991BBFF26DF55D4FA7AC42CA1018'
-$expectedIdentity = '4BBFD53357C030B68FBF26A73E97C16A094052FAA37A5C24B76B84DA7FC41845'
-$expectedMap = 'D366FE168B5C860AC0449791B3B63648A88198EA3E99F8003EDDE4F430BA6E81'
+$expectedZip = '43976A33431D2B983FF743564A5BD3CCD5BF0984E38C619E1C6561A0553FFF59'
+$expectedSys = '058E93F4E39FDE38F24DB28E9336EC7658BB3D081B4C1CB56A5D226C3D30D9BC'
+$expectedInf = '5260B006A1D9C8421A48844AD0BAC2559AA70BC86E28BCF18576929F08295AA7'
+$expectedIdentity = 'BD37597260315A95F37454DCA806CD9DADE8BE21AACF4A46CCF833B7FBDF55F1'
+$expectedMap = 'BF2AB43720E2F262A7CAE0BAA6E6F3E71AECD8CD16F2A146F236A09E26197C52'
 $wdk = '10.0.28000.0'
 
 function Sha256([string]$path) {
@@ -75,7 +75,7 @@ function Assert-SignedImage([string]$unsignedPath, [string]$signedPath) {
 }
 
 if (-not $UnsignedBuildZip) {
-    $UnsignedBuildZip = Join-Path $downloads 'SoundDevice_MappedArm_20261212-052504_2c36227a_UnsignedBuild.zip'
+    $UnsignedBuildZip = Join-Path $downloads 'SoundDevice_DeadlineD01_20261212-193105_b6b4fc97_UnsignedBuild.zip'
 }
 if ((Sha256 $UnsignedBuildZip) -ne $expectedZip) { throw 'Verified unsigned build ZIP SHA256 mismatch.' }
 
@@ -95,7 +95,7 @@ if (-not $cert.HasPrivateKey -or
 Assert-SignerTime
 
 $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss') + '_' + [guid]::NewGuid().ToString('N').Substring(0,8)
-$work = Join-Path $lab ('MappedArmSigning_' + $stamp)
+$work = Join-Path $lab ('DeadlineD01Signing_' + $stamp)
 $unsigned = Join-Path $work 'Unsigned'
 $evidence = Join-Path $work 'Evidence'
 $package = Join-Path $evidence 'LabPackage'
@@ -150,7 +150,7 @@ Copy-Item -LiteralPath (Join-Path $unsigned 'BuildIdentity.json'),(Join-Path $un
     LabOnly=$true; Installed=$false; FieldTestRun=$false; FieldApproval=$false
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'SigningIdentity.json') -Encoding UTF8
 
-$result = Join-Path $downloads ("SoundDevice_MappedArm_$stamp" + '_LabSigned.zip')
+$result = Join-Path $downloads ("SoundDevice_DeadlineD01_$stamp" + '_LabSigned.zip')
 [IO.Compression.ZipFile]::CreateFromDirectory($evidence, $result)
 $zip = [IO.Compression.ZipFile]::OpenRead($result)
 try {
