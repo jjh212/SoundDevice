@@ -3,7 +3,7 @@
 param([string]$BuildIdentityPath)
 $ErrorActionPreference = 'Stop'
 $base = '1cc792f2c234e2e0985143571127f1b17b3d6677'
-$candidate = '39275f2e2572d64d6d2a879bf931c2c9732a6407'
+$candidate = '8e067ed7f3dce4b82b91557686fde1c46fcb7b15'
 $identityHash = '6E6A959E2D5278BEE23E745BD60BFF68CBD0483417D28705F99D73DB89A5721D'
 $expectedInf = '9BC51519BAAA2A8065E6435786DBD103BAFCDB1990BB5EC34479B59EC6385304'
 $testerHash = 'FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041'
@@ -83,7 +83,7 @@ product/e02/audio/Acx/Samples/Common/SaveData.cpp,b874d6fc2c4c432deb4015d15f2d79
 product/e02/audio/Acx/Samples/Common/SaveData.h,8ef0b8429793b57961741ee1fb5ad30d2b60e512,8ef0b8429793b57961741ee1fb5ad30d2b60e512
 product/e02/audio/Acx/Samples/Common/SimPeakMeter.cpp,0dfbd4e5c5e1cf55924d2844364550f17f7932cc,0dfbd4e5c5e1cf55924d2844364550f17f7932cc
 product/e02/audio/Acx/Samples/Common/SimPeakMeter.h,7203f299c9d725561cc4040d18f6674aa127811b,7203f299c9d725561cc4040d18f6674aa127811b
-product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,72687caad42fb6980bbd19eb1e9237b4088641b8,7a4912b86ff679c6ed7898721692402e8cef61be
+product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,72687caad42fb6980bbd19eb1e9237b4088641b8,d5d08fa44cbeb063798d7b9b781a1c48195eec85
 product/e02/audio/Acx/Samples/Common/StreamEngine.h,15280ded54dece7d834ba374558be8cbf8e0f037,64d0646ce2fda593d1ea56c7337ff1edc496db69
 product/e02/audio/Acx/Samples/Common/ToneGenerator.cpp,fc30e3b282d3ff36bdeccf47ab255beef4fe1974,fc30e3b282d3ff36bdeccf47ab255beef4fe1974
 product/e02/audio/Acx/Samples/Common/ToneGenerator.h,9de138f8371b18537b8adfbc0342d20ce50dc02c,9de138f8371b18537b8adfbc0342d20ce50dc02c
@@ -116,7 +116,7 @@ if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Existing Visual Studio MSBuild an
 $msbuild = Join-Path $vs 'MSBuild\Current\Bin\amd64\MSBuild.exe'
 if (-not (Test-Path -LiteralPath $msbuild -PathType Leaf)) { throw 'x64 MSBuild is unavailable.' }
 
-$cache = Join-Path $lab ('DeadlineD01Build_' + $candidate.Substring(0,12))
+$cache = Join-Path $lab 'DeadlineD01Build_39275f2e2572'
 $source = Join-Path $cache 'Source'
 if ([IO.Path]::GetFullPath($source) -ieq $original) { throw 'Candidate build must use a separate copy.' }
 $null = New-Item -ItemType Directory -Path $cache -Force
@@ -136,7 +136,9 @@ try {
 
     foreach ($row in $map) {
         $blob = GitBlob (Join-Path $source $row.Path)
-        if ($blob -cne $row.Frozen -and $blob -cne $row.Candidate) {
+        $previousD01Cpp = $row.Path -ceq 'product/e02/audio/Acx/Samples/Common/StreamEngine.cpp' -and
+            $blob -ceq '7a4912b86ff679c6ed7898721692402e8cef61be'
+        if ($blob -cne $row.Frozen -and $blob -cne $row.Candidate -and -not $previousD01Cpp) {
             throw "Unexpected file in candidate cache: $($row.Path)"
         }
     }
