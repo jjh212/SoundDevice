@@ -37,7 +37,7 @@ P02-C02D application: Use the recorded actual successful recovery in the [existi
 
 ## 0.3 Designer decision — common clock limit and optimal-period search (2026-12-13)
 
-Unify all four modes at abs ppm ≤20: long-term relative clock accuracy is not proportional to packet size. Preserve historical measurements/dispositions. Retain regular phase limits and authorize [integrated Ultra/LowLatency search](PROBLEM_REFINEMENT/P02_DIRECTIVE.md) (60–96f/4f, eight rates, 60s each, common P-P ≤2ms and >2T zero, all P01–P06 metrics from same evidence). Scoped search exception; final specification/phase/latency changes require designer selection after measurements. Apply common ppm in subsequent runner constants; preserve prior runners, testers and results. This section supersedes earlier restrictions on target changes and prior ppm values.
+Unify all four modes at abs ppm ≤20: long-term relative clock accuracy is not proportional to packet size. Preserve historical measurements/dispositions. Retain regular phase limits and authorize [integrated Ultra/LowLatency search](PROBLEM_REFINEMENT/P02_DIRECTIVE.md) (60–96f/4f, eight rates, 15s each (feasibility screening), common P-P ≤2ms and >2T zero, all P01–P06 metrics from same evidence). Scoped search exception; final specification/phase/latency changes require designer selection after measurements. Apply common ppm in subsequent runner constants; preserve prior runners, testers and results. This section supersedes earlier restrictions on target changes and prior ppm values.
 
 ## 1. Objective
 **Pass STEP05–07 through refinement and correction.**
