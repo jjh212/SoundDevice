@@ -34,7 +34,7 @@ if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDr
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
-$sourceSha='23341b1e978dc5558303b66e8240a9788d3dad17'
+$sourceSha='3a91f23d34fb1972526fc948d46a88e4c0dee631'
 $frozenDriver='1cc792f2c234e2e0985143571127f1b17b3d6677'
 $r5Source='7b933bdb447f37055ef82d9d49b01ed0c0976ecb'
 $priorSource='f766e19df9a11219de8543c4594bd9d0513e76e5'
@@ -422,11 +422,11 @@ try{
  # Build exactly P02-C02 from the independently accepted P01 driver source.
  $phase='P02_DRIVER_BUILD'
  $buildHelper=Join-Path $work 'Build_P02_C02_Clock.ps1'
- $helperRevision='bcdf1ff419826e6c70af8e71d9e35ad07404d423'
+ $helperRevision='45752bff135497898a1784c8cf0342e25681f190'
  Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/jjh212/SoundDevice/"+$helperRevision+"/docs/development/STEP05/PROBLEM_REFINEMENT/Build_P02_C02_Clock.ps1") -OutFile $buildHelper
  $git=(Get-Command git.exe -ErrorAction Stop).Source
  $helperBlob=(& $git hash-object --no-filters $buildHelper)
- if($LASTEXITCODE -ne 0 -or "$helperBlob".Trim() -cne 'c8ba7c153db69be88f39a2131062d8c3d0582be8'){throw 'P02 build helper blob mismatch'}
+ if($LASTEXITCODE -ne 0 -or "$helperBlob".Trim() -cne '30d72b60a35de55a6e1a8922f0a4d2c17d0cd65d'){throw 'P02 build helper blob mismatch'}
  $helperTokens=$null;$helperErrors=$null
  $null=[System.Management.Automation.Language.Parser]::ParseFile($buildHelper,[ref]$helperTokens,[ref]$helperErrors)
  if(@($helperErrors).Count -ne 0){throw 'P02 build helper parser errors'}
@@ -446,7 +446,7 @@ try{
  $sourceMap=@(Import-Csv -LiteralPath (Join-Path $buildOut 'SourceBlobs.csv'))
  $changed=@($sourceMap|Where-Object {$_.Frozen -cne $_.Candidate})
  if($sourceMap.Count -ne 44 -or $changed.Count -ne 2 -or
-    @($changed|Where-Object {$_.Path -ceq 'product/e02/audio/Acx/Samples/Common/StreamEngine.cpp' -and $_.Candidate -ceq '1fdd4b7f2d8cd31afb514ddac84ffca560cd2b18'}).Count -ne 1 -or
+    @($changed|Where-Object {$_.Path -ceq 'product/e02/audio/Acx/Samples/Common/StreamEngine.cpp' -and $_.Candidate -ceq '3e02620b76c138ae52d9d450b2891e73f7ab0ea1'}).Count -ne 1 -or
     @($changed|Where-Object {$_.Path -ceq 'product/e02/audio/Acx/Samples/Common/StreamEngine.h' -and $_.Candidate -ceq 'eba088aced2b1fd3091dcc712b3e9e711fd59873'}).Count -ne 1){throw 'P02 source map scope mismatch'}
  Copy-Item -LiteralPath (Join-Path $buildOut 'SourceBlobs.csv') -Destination $work
  $compiled=$true
