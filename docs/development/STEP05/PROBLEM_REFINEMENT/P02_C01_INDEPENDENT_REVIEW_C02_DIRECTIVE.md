@@ -1,0 +1,17 @@
+# STEP05–07 — Independent P02-C01 review and P02-C02 continuation directive
+[한국어](P02_C01_INDEPENDENT_REVIEW_C02_DIRECTIVE_KO.md) | English
+
+[Verification request](https://github.com/jjh212/SoundDevice/blob/d90888d6eef12527727c7b87dfb2d0b5f047e7d2/docs/development/STEP05/PROBLEM_REFINEMENT/P02_RESULT.md). **P02-C01 FAIL / not adopted; P01 conditions preserved.**
+
+## Independent review
+Review ZIP 605 entries; directly verified lengths/SHA256 of all 603 shared with the full 734-file manifest. Two additional entries are manifest and raw archive identity. Only incomplete volumes 001 (231473152B) and 003 (218972160B) accessible, not matching reported full volumes; 002/004 inaccessible. Full ZIP 734/734 and SHA256 remain implementer-reported, not independently verified. Directly compared all 32 Results/ExecutionErrors/BoundaryStatus/Boundary.csv/Context/Clock. 32 unique sessions, fixed 32 mappings PCM16 stereo 30s each, tester exact verdict 165936647 frames/407814 records, B11/13/31 zero, normal termination and recovery Results PASS. No independent full P1 ETL/P2 payload decoding. Dedicated EXE SHA256 43D8EC3D10696472615BA6570844339DBF1AC09E6D61B130CD4704EAAD4E1EB1 directly matches. P02 13/32(U2 L6 M2 HQ3), baseline 19/32(U3 L8 M5 HQ3). Four >2T events recorded for P03. External environment not controlled to equivalence; do not establish C01 as direct cause of Low-mode misses.
+## Timeline analysis
+Select complete signal records from Review ZIP P2_observations, linear regression of P1 QPC elapsed minus nominal phase for diagnosis only. Existing Clock.csv acceptance equation unchanged.
+- U44.1k slope -0.3345ppm, phase 5.3034ms. Other seven U slopes 22.4343–26.3456ppm (baseline derived table about 9.78–15.35ppm), failed improvement. No basis to adopt C01 guard re-arm and long-mode fresh-arm compensation.
+- L44.1/96k abs ppm20.2468/25.0840; phase meets target. Cause unresolved.
+- All eleven failing M/HQ cases have absolute regression slope within 5ppm but fail original endpoint-based ppm. Example M48k drift -0.827ms, abs ppm27.5766, phase P-P0.9058ms, slope -1.4696ppm. 5ppm over 30s corresponds to about 0.15ms endpoint phase difference. Regression is diagnostic, not substitute acceptance.
+## Follow-up directive
+1. Reject C01 and construct next candidate from frozen P01 product 1cc792f2c234e2e0985143571127f1b17b3d6677. Preserve R5.2 protection, EWMA/T/8 repayment, P01 continuity, existing safety/PCM contract. Do not blindly reapply C01 compensation.
+2. Reuse P01/C01 evidence to distinguish nominal absolute timeline vs actual P1 phase error, recovery, deadline protection and start/end wake variation. Select a single P02 hypothesis and minimal change based on evidence. No arbitrary compensation-constant iteration, measurement window/formula or target changes, endpoint-only manipulation, supply before safe deadline. No tester/system changes or separate P03–P06 work.
+3. Reuse frozen dedicated tester and runner flow for cumulative P01+P02 32×30s TURN. No prescribed external load or additional 180s gate. Retain later-P measurements. Adopt only if 32/32 pass.
+4. Per designer, integrate test and automatic splitting in one command from next candidate. If original ZIP exceeds 400MiB use 7-Zip -t7z -mx=0 -v400m; retain original, no overwrite, skip if smaller/equal. Split status is collection/transfer only, separate from performance decision. No new unnecessary procedures/approval. Reuse Review ZIP. Register actual results and request in P02_RESULT in Korean/English on GitHub.
