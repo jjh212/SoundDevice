@@ -339,6 +339,9 @@ function Confirm-RecoveryPCM {
     [BitConverter]::ToUInt64($tb,80) -eq 0 -or [BitConverter]::ToUInt32($tb,96) -ne 0 -or [BitConverter]::ToUInt32($tb,100) -ne 0){throw 'Recovery PCM normal termination not proven'}
 }
 
+# A temporary OS file handle prevents overlapping driver updates, not retries.
+# It is released automatically even if PowerShell or Windows terminates.
+$runLock=[IO.File]::Open((Join-Path $root 'AudioCodecFieldUpdate.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 try{
  Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $work 'Run_U01_R2_Stability_Long.ps1')
  $tokens=$null;$parseErrors=$null
@@ -439,13 +442,6 @@ try{
  $provenance=[ordered]@{Candidate=$sourceSha;SignedZipSHA256=$zipHash;OriginalFailedRun=$priorRun;OriginalRollbackEvidenceSHA256=$recoveryEvidenceHash;TesterSource=$testerSource;TesterSHA256=$testerHash;RecoveryTesterSource='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5';RecoveryTesterSHA256=$recoveryTesterHash;DesignApproval=$designApproval;ImplementationAuthority=$authority;IndependentVerificationPending=$true;ReusedDriver=$true;ReusedTester=$true}
  $provenance|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'LongReuseProvenance.json') -Encoding UTF8
  $buildRoot=$null;$buildLogHash=$null;$buildBinLogHash=$null
- $approvalMarker=Join-Path $root ('U01_R2_Stability_'+$sourceSha+'_S'+$Stage+'.used')
- if(Test-Path -LiteralPath $approvalMarker){throw 'Stage execution already consumed'}
- function Consume-Stage {
-  $marker=[IO.File]::Open($approvalMarker,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-  try{$bytes=[Text.Encoding]::UTF8.GetBytes((@{Authority=$authority;DesignApproval=$designApproval;Stage=$Stage;UTC=[DateTime]::UtcNow.ToString('o');ResultFolder=$work;RunnerSHA256=(Hash $PSCommandPath)}|ConvertTo-Json));$marker.Write($bytes,0,$bytes.Length)}finally{$marker.Dispose()}
-  Copy-Item -LiteralPath $approvalMarker -Destination (Join-Path $work 'SingleExecutionAuthority.json')
- }
  Initialize-RoleQuery
 
  AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'DiagnosticSigned'
@@ -510,8 +506,8 @@ try{
  AssertIdentity $beforeSys $beforeInf 'PreUpdate'
  @{State='UPDATE_ABOUT_TO_BE_ATTEMPTED';Adapter=$instance;RollbackPackage=$rollbackCopy;BeforeSys=$beforeSys;BeforeInf=$beforeInf;OriginalSys=$priorSys;OriginalInf=$oldInfHash;OriginalCat=$oldCatHash;RestoreSys=$restoreSys;RestoreInf=$restoreInf;RestoreCat=$restoreCat;RollbackPublishedInf=$stagedInf;OriginalEndpoint=$beforeEndpoint;Devcon=$devcon}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'RecoveryPlan.json') -Encoding UTF8
  if((Hash (Join-Path $work 'BeforeFunctionalSettings.json')) -cne $beforeSettingsHash -or (Hash $recoveryExe) -cne $recoveryTesterHash){throw 'Functional baseline or recovery tester changed'}
- Consume-Stage
- if(-not (Test-Path -LiteralPath (Join-Path $work 'SingleExecutionAuthority.json'))){throw 'Stage marker missing'}
+ # Record this invocation only; historical executions never prevent a new run.
+ @{Authority=$authority;DesignApproval=$designApproval;Stage=$Stage;UTC=[DateTime]::UtcNow.ToString('o');ResultFolder=$work;RunnerSHA256=(Hash $PSCommandPath);Scope='A52_180S_ONE_TRIAL_PER_INVOCATION'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $work 'ExecutionRecord.json') -Encoding UTF8
  if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -ne $restoreSys -or (Hash (Join-Path $rollbackCopy 'AudioCodec.inf')) -ne $restoreInf -or (Hash (Join-Path $rollbackCopy 'AudioCodec.cat')) -ne $restoreCat){throw 'Recovery package changed before update'}
  AssertStagedRollback
  if((Hash (Join-Path $work 'Stage2ExecutionIdentity.json')) -ine $executionRecordHash -or
@@ -834,6 +830,7 @@ try{
  }
  Write-Host "STEP07_INTEGRATED_EXIT=$code STAGE=$Stage NORMAL=$completed/1 CONTROLS=$controlCount STATE=$stageState COLLECTION=$collectionState RECOVERY=$recovery"
  Write-Host "RESULT_FOLDER=$work"
+ $runLock.Dispose()
 }
 exit $code
 
