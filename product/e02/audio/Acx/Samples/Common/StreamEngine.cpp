@@ -20,6 +20,8 @@ Environment:
 
 --*/
 
+// ZwWaitForSingleObject is declared by ntifs.h, not wdm.h/ntddk.h.
+#include <ntifs.h>
 #include "private.h"
 #include "public.h"
 #include <devguid.h>
