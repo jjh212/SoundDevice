@@ -49,7 +49,7 @@ try{
 try{
  if(-not $info.PriorEvidence){throw 'Pinned endpoint history unavailable'}
  $render='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render'
- $info.EndpointHistory=@(foreach($guid in @($before.Guid,$after.Guid)|Select-Object -Unique){
+ $info.EndpointHistory=@(foreach($guid in (@($before.Guid,$after.Guid)|Select-Object -Unique)){
   if($guid -notmatch '^\{[0-9a-fA-F-]{36}\}$'){throw 'Unexpected historical GUID'}
   $key=Join-Path $render $guid
   $id='SWD\MMDEVAPI\{0.0.0.00000000}.'+$guid
