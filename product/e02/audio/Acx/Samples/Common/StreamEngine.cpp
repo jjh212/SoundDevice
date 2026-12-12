@@ -228,7 +228,7 @@ NTSTATUS CStreamEngine::ConfigureNotificationTimer(ULONG periodMs)
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&timerAttributes, STREAM_TIMER_CONTEXT);
     timerAttributes.ParentObject = m_Stream;
 
-    const NTSTATUS status = WdfTimerCreate(&timerAttributes, &timerConfig, &newTimer);
+    const NTSTATUS status = WdfTimerCreate(&timerConfig, &timerAttributes, &newTimer);
     if (!NT_SUCCESS(status)) return status;
     GetStreamTimerContext(newTimer)->StreamEngine = this;
 
