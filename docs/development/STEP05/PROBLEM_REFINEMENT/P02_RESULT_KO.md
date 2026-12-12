@@ -143,3 +143,6 @@ P01~P03 공통(20ppm/2ms/>2T0), U/L P04/P05 절대 기준 각각 평가, T01/T02
 
 ### 탐색 실행기 구문 오류 수정 (2026-12-13 KST)
 실행기 01086453e88351406d979997cfa0245b6e4fc0c9, blob d643247b5f1b934ddc19d8d4bf97cc95ab6bbba5. 사용자 콘솔 ParserError 402행 MissingEndParenthesisInSubexpression, 406행 후속 오류. Save-Progress의 후보 요약 배열 foreach 닫기 중 여분 중괄호 1개 제거(}}) → }). 구현자 구문 작성 실수이며 스크립트 실행 이전 파싱 실패로 제품/측정기 빌드·설치·실측 없음. 시험 계약 및 저장/재개/복구 로직 변경 없음. 전체 실행기 괄호·중괄호·대괄호 정적 균형 검사 통과(문자열 내 하위식 제외). 실제 Windows PowerShell parser는 현장 재실행 명령에서 실행 전 확인하며 이 환경에서 수행하지 못함.
+
+### 15초 탐색 — 첫 조합 저장 오류 수정 (2026-12-13 KST)
+실행기 5e64e30a37b729abce02fe5a895a453246846a47, 현장 Run 20261213-030559_ea695dd1. 사용자 화면에서 F060_44100, 55f, 15초, P1/P2/exact matched 각 661595 frames, gate PASS, clock MEASURED, effective_rate_hz 44100.4, drift_ms -0.120498, gaps_over_2T 0 확인. 이후 File.Replace(3 args) 경로 형식 오류, rollback devcon update 성공 출력. 정상 복구 PCM 및 완료 marker는 화면만으로 확정하지 않음. 코드상 Result.json/manifest/Complete.json 기록 이후 Save-Progress가 기존 Progress.csv를 교체하는 순서이므로 첫 조합 marker가 유효하면 재개 시 건너뜀. 원인 가설은 Windows PowerShell의 null string backup 경로 전달. Atomic-Text에서 동일 볼륨의 고유 실제 backup 경로로 File.Replace 수행, 성공 후 backup만 삭제(삭제 실패는 경고); 새 파일 Move 및 flush 유지. 기존 계약/제품/측정기/결과·marker 불변, 기존 파일 삭제/덮어쓰기로 실측을 강제하지 않음. 수정본 실제 Windows 동작 미확인. 동일 루트 재사용, 활성 복구 journal 있으면 기존 자동 복구 후 재개.

@@ -323,7 +323,14 @@ function Atomic-Text([string]$path,[string]$value){
   $bytes=[Text.UTF8Encoding]::new($false).GetBytes($value)
   $stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)
  }finally{$stream.Dispose()}
- if(Test-Path -LiteralPath $path){[IO.File]::Replace($temp,$path,$null)}else{[IO.File]::Move($temp,$path)}
+ if(Test-Path -LiteralPath $path){
+  # Windows PowerShell can marshal a null string as an empty path.
+  # Use a unique, real backup path on the same volume for atomic replacement.
+  $backup=$path+'.bak.'+[guid]::NewGuid().ToString('N')
+  [IO.File]::Replace($temp,$path,$backup)
+  # Replacement already committed. A backup cleanup error must not invalidate it.
+  try{[IO.File]::Delete($backup)}catch{Write-Warning "Retained previous snapshot: $backup"}
+ }else{[IO.File]::Move($temp,$path)}
 }
 function Atomic-Json([string]$path,$value){Atomic-Text $path ($value|ConvertTo-Json -Depth 12)}
 function Atomic-Csv([string]$path,$values){
