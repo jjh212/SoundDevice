@@ -399,7 +399,8 @@ CStreamEngine::Run()
     m_LastRenderNotifyHns = 0;
     m_R5WakeDueHns = 0;
     m_R5FloorHns = 0;
-    m_R5WakeLeadHns = 0;
+    m_R5WakeLeadHns = m_P02LongPhaseCandidate ? 2500ull : 0ull;
+    m_P02GuardAdvanceUsed = false;
 
     ScheduleNextPass();
 
@@ -588,7 +589,19 @@ CStreamEngine::s_EvtStreamPassCallback(
             const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
                 This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
             const ULONGLONG remaining = This->m_R5FloorHns > arm ? This->m_R5FloorHns-arm : 1;
-            const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
+            // P02: compensate at most one short guard re-arm per reservation.
+            // The original wake EWMA is unchanged; guard re-arms never train it.
+            // The next callback must check the same floor again, even if early.
+            ULONGLONG wait = remaining;
+            if ((This->m_P02MappedUltra || This->m_P02LongPhaseCandidate) &&
+                !This->m_P02GuardAdvanceUsed && arm < This->m_R5FloorHns &&
+                remaining <= 4000 && This->m_R5WakeLeadHns)
+            {
+                This->m_P02GuardAdvanceUsed = true;
+                const ULONGLONG lead = This->m_R5WakeLeadHns;
+                wait = remaining > lead ? remaining - lead : 1;
+            }
+            const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)wait);
             ASSERT(pending == FALSE);
             UNREFERENCED_PARAMETER(pending);
             return;
@@ -781,6 +794,7 @@ CStreamEngine::ScheduleNextPass()
     // relative time at arm, and protect actual processing with the callback floor.
     m_R5FloorHns = 0;
     m_R5WakeDueHns = 0;
+    m_P02GuardAdvanceUsed = false;
     if (lowFrameCandidate && (legacyLowFrameCandidate ? m_PacketSize != 192 : m_R52WakeLeadAllowed) &&
         m_LastRenderNotifyHns &&
         m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
@@ -792,6 +806,23 @@ CStreamEngine::ScheduleNextPass()
         const ULONGLONG remaining = target > arm ? target-arm : 1;
         const ULONGLONG wait = remaining > lead ? remaining-lead : 1;
         m_R5FloorHns = m_LastRenderNotifyHns + lowFrameFloor;
+        m_R5WakeDueHns = arm + wait;
+        delay = -(LONGLONG)wait;
+    }
+
+    else if (m_DeferRenderCatchup && m_P02LongPhaseCandidate && delay < 0)
+    {
+        // P02: the existing clock/debt computation supplies the target.
+        // For mapped Media/HQ, compensate timer wake latency, but do not
+        // process before that target (including any existing safe extension).
+        // Unlike Ultra the long-mode floor is the full computed deadline.
+        const ULONGLONG target = currentTime + (ULONGLONG)(-delay);
+        const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
+            m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+        const ULONGLONG remaining = target > arm ? target - arm : 1;
+        const ULONGLONG lead = m_R5WakeLeadHns;
+        const ULONGLONG wait = remaining > lead ? remaining - lead : 1;
+        m_R5FloorHns = target;
         m_R5WakeDueHns = arm + wait;
         delay = -(LONGLONG)wait;
     }
@@ -956,6 +987,8 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
         // The original R5.2 path is selected directly in ScheduleNextPass.
         m_R52LowFrameCandidate = false;
         m_R52WakeLeadAllowed = false;
+        m_P02MappedUltra = false;
+        m_P02LongPhaseCandidate = false;
         const auto& f = m_PcmSource.format;
         const bool supportedRate = f.sampleRate == 44100 || f.sampleRate == 48000 ||
             f.sampleRate == 88200 || f.sampleRate == 96000 ||
@@ -977,6 +1010,15 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
                 f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
             m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mapped;
             m_R52WakeLeadAllowed = m_R52LowFrameCandidate;
+            // P02 candidates are limited to the validated PCM16 stereo
+            // product mappings; historical 49/48f research and LowLatency
+            // do not receive the new policy.
+            const bool p02Pcm16 = f.encoding == 1 && f.containerBits == 16 &&
+                f.validBits == 16 && f.blockAlign == 4;
+            m_P02MappedUltra = p02Pcm16 && period >= 10000 && frames == mapped;
+            m_P02LongPhaseCandidate = p02Pcm16 &&
+                (frames == (480ull * f.sampleRate + 24000ull) / 48000ull ||
+                 frames == (4800ull * f.sampleRate + 24000ull) / 48000ull);
         }
         PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
                            allocation, m_FirstPacketOffset);
@@ -993,6 +1035,8 @@ VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
     m_R52LowFrameCandidate = false;
     m_R52WakeLeadAllowed = false;
+    m_P02MappedUltra = false;
+    m_P02LongPhaseCandidate = false;
     CStreamEngine::FreeRtPackets(Packets, PacketCount);
 }
 
@@ -1059,10 +1103,6 @@ PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength)
 {
     PAGED_CODE();
-#if defined(SDPCM_SYNTHETIC_TRACE)
-    // Observe callback entry before current snapshot and before PcmSubmit's gLock.
-    InterlockedExchange64(&m_PcmSource.diagnosticRenderEntry, (LONG64)((1ull << 32) | Packet));
-#endif
     // The acquisition/ACX result belongs to the existing E02 renderer.
     // A consumer-side admission fault must not change that result.
     const ULONG currentPacket = (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket, -1, -1);

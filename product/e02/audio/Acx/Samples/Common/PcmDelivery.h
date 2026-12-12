@@ -18,9 +18,6 @@ struct PcmSource {
     BOOLEAN running, protectedContent, formatValid, eosSubmitted, submissionFault;
 #if defined(SDPCM_SYNTHETIC_TRACE)
     PVOID diagnosticStream; // identity only, never exported
-    // Diagnostic-only generation snapshots, bit 32 marks a valid observation.
-    DECLSPEC_ALIGN(8) volatile LONG64 diagnosticRenderEntry;
-    DECLSPEC_ALIGN(8) volatile LONG64 diagnosticSubmitLocked;
 #endif
 };
 void PcmInitialize();

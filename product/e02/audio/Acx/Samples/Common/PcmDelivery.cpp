@@ -609,10 +609,6 @@ void PcmConfigureSource(PcmSource* s, ULONG count, ULONG bytes, ULONG allocation
         s->eosSubmitted = FALSE;
         s->submissionFault = FALSE;
         RtlZeroMemory(s->slots, sizeof(s->slots));
-#if defined(SDPCM_SYNTHETIC_TRACE)
-        InterlockedExchange64(&s->diagnosticRenderEntry, 0);
-        InterlockedExchange64(&s->diagnosticSubmitLocked, 0);
-#endif
     }
 }
 void PcmStartSource(PcmSource* s) {
@@ -651,10 +647,6 @@ void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
         s->eosSubmitted = FALSE;
         s->submissionFault = FALSE;
         RtlZeroMemory(s->slots, sizeof(s->slots));
-#if defined(SDPCM_SYNTHETIC_TRACE)
-        InterlockedExchange64(&s->diagnosticRenderEntry, 0);
-        InterlockedExchange64(&s->diagnosticSubmitLocked, 0);
-#endif
     }
 }
 void PcmSetProtection(PcmSource* s, BOOLEAN blocked) {
@@ -686,7 +678,6 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
 ) {
     Lock guard;
 #if defined(SDPCM_SYNTHETIC_TRACE)
-    InterlockedExchange64(&s->diagnosticSubmitLocked, (LONG64)((1ull << 32) | packet));
     ObserveSyntheticSlots(s,currentPacket,flags,ring0,ring1);
 #endif
     TRACE_BOUNDARY(s, 1, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
@@ -768,17 +759,6 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
         ULONG index = packet % s->packetCount;
         auto& slot = s->slots[index];
         bool valid = s->nextPacket == packet && slot.valid && slot.packet == packet;
-#if defined(SDPCM_SYNTHETIC_TRACE)
-        if (!valid || s->submissionFault) {
-            // Snapshot only. Never use diagnostic evidence for admission or waiting.
-            const ULONGLONG entry = (ULONGLONG)InterlockedCompareExchange64(&s->diagnosticRenderEntry, 0, 0);
-            const ULONGLONG locked = (ULONGLONG)InterlockedCompareExchange64(&s->diagnosticSubmitLocked, 0, 0);
-            // B59/B60: flags=last raw callback generation, eos_bytes=observed (0/1).
-            // Same schema and session as B31; buffered and flushed by B31 below.
-            TraceBoundary(s, 59, packet, packet, (ULONG)entry, (ULONG)(entry >> 32), STATUS_SUCCESS);
-            TraceBoundary(s, 60, packet, packet, (ULONG)locked, (ULONG)(locked >> 32), STATUS_SUCCESS);
-        }
-#endif
         TRACE_BOUNDARY(s, valid && !s->submissionFault ? 30 : 31, packet, packet,
             slot.flags, slot.bytes, valid && !s->submissionFault ? STATUS_SUCCESS : STATUS_DATA_ERROR);
         s->nextPacket = packet + 1; // wraps at the raw ACX generation boundary
