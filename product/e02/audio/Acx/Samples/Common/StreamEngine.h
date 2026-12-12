@@ -253,9 +253,6 @@ protected:
     ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
     ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time
     ULONGLONG           m_R5WakeLeadHns = 0; // bounded wake-excess estimate
-    bool                m_P02MappedUltra = false; // validated PCM16 mapped Ultra only
-    bool                m_P02LongPhaseCandidate = false; // validated PCM16 Media/HQ only
-    bool                m_P02GuardAdvanceUsed = false; // one compensated guard arm per reservation
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;
