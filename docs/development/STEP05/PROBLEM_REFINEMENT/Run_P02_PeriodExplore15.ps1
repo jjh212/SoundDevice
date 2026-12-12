@@ -43,7 +43,7 @@ $matrix=@(foreach($f in $refs){foreach($r in $rates){
 }})
 $done=@{}
 $sessions=New-Object 'System.Collections.Generic.HashSet[uint64]'
-$phase='PREFLIGHT';$code=2;$recovery='NOT_NEEDED';$ready=$false;$epoch=0;$archiveState='NOT_STARTED';$testerHash=$null
+$phase='PREFLIGHT';$code=2;$recovery='NOT_NEEDED';$ready=$false;$epoch=0;$archiveState='NOT_STARTED';$testerHash=$null;$contractHash=$null;$err=$null;$recoveryInProgress=$false
 $loadState='ENVIRONMENT_RECORD_ONLY_NO_LOAD_REQUIREMENT'
 if(-not $UsageNote){$UsageNote='No operator usage note supplied; see process snapshots'}
 function Hash([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
@@ -398,7 +398,7 @@ function Save-Progress {
   $p123=@($a|Where-Object {$_.P01 -eq $true -and $_.P02 -eq $true -and $_.P03 -eq $true})
   $p4u=@($a|Where-Object {$_.P04U -eq $true});$p4l=@($a|Where-Object {$_.P04L -eq $true})
   $p5u=@($a|Where-Object {$_.P05U -eq $true});$p5l=@($a|Where-Object {$_.P05L -eq $true})
-  [pscustomobject]@{RefFrames=$f;Nominal48kMs=$f/48.0;Finalized=$a.Count;Measured=$measured.Count;P01=@($a|Where-Object {$_.P01 -eq $true}).Count;P02=@($a|Where-Object {$_.P02 -eq $true}).Count;P03=@($a|Where-Object {$_.P03 -eq $true}).Count;P01_P03=$p123.Count;P04U=$p4u.Count;P04L=$p4l.Count;P05U=$p5u.Count;P05L=$p5l.Count;P01_P04U=@($p123|Where-Object {$_.P04U -eq $true}).Count;P01_P04L=@($p123|Where-Object {$_.P04L -eq $true}).Count;P01_P05U=@($p123|Where-Object {$_.P04U -eq $true -and $_.P05U -eq $true}).Count;P01_P05L=@($p123|Where-Object {$_.P04L -eq $true -and $_.P05L -eq $true}).Count;P123FailedRates=(@($a|Where-Object {-not ($_.P01 -eq $true -and $_.P02 -eq $true -and $_.P03 -eq $true)}|ForEach-Object {$_.Rate}) -join ';');PendingRates=(@($matrix|Where-Object {$_.RefFrames -eq $f -and -not $done.ContainsKey($_.ID)}|ForEach-Object {$_.Rate}) -join ';');WorstAbsPPM=(Max-Value $measured 'AbsPPM');WorstPhasePPMs=(Max-Value $measured 'PhasePPMs');WorstJitterP99=(Max-Value $measured 'JitterP99');WorstJitterMax=(Max-Value $measured 'JitterMax');WorstT01P50=(Max-Value $measured 'T01P50');WorstT01P99=(Max-Value $measured 'T01P99');WorstT01Max=(Max-Value $measured 'T01Max');WorstT12P50=(Max-Value $measured 'T12P50');WorstT12P99=(Max-Value $measured 'T12P99');WorstT12Max=(Max-Value $measured 'T12Max');WorstT02P50=(Max-Value $measured 'T02P50');WorstT02P99=(Max-Value $measured 'T02P99');WorstT02Max=(Max-Value $measured 'T02Max');WorstCpuMs=(Max-Value $measured 'ProcessCpuMs');WorstCpuOneCorePct=(Max-Value $measured 'ProcessCpuOneCorePct');WorstWorkingSetBytes=(Max-Value $measured 'PeakWorkingSetBytes');WorstPrivateBytes=(Max-Value $measured 'PeakPrivateBytes');T01Over10ms=(@($measured|Where-Object {$_.T01Max -gt 10}).Count -gt 0)}
+  [pscustomobject]@{RefFrames=$f;Nominal48kMs=$f/48.0;Finalized=$a.Count;Measured=$measured.Count;P01=@($a|Where-Object {$_.P01 -eq $true}).Count;P02=@($a|Where-Object {$_.P02 -eq $true}).Count;P03=@($a|Where-Object {$_.P03 -eq $true}).Count;P01_P03=$p123.Count;P04U=$p4u.Count;P04L=$p4l.Count;P05U=$p5u.Count;P05L=$p5l.Count;P01_P04U=@($p123|Where-Object {$_.P04U -eq $true}).Count;P01_P04L=@($p123|Where-Object {$_.P04L -eq $true}).Count;P01_P05U=@($p123|Where-Object {$_.P04U -eq $true -and $_.P05U -eq $true}).Count;P01_P05L=@($p123|Where-Object {$_.P04L -eq $true -and $_.P05L -eq $true}).Count;P123FailedRates=(@($a|Where-Object {-not ($_.P01 -eq $true -and $_.P02 -eq $true -and $_.P03 -eq $true)}|ForEach-Object {$_.Rate}) -join ';');P04UFailedRates=(@($a|Where-Object {$_.P04U -eq $false}|ForEach-Object {$_.Rate}) -join ';');P04LFailedRates=(@($a|Where-Object {$_.P04L -eq $false}|ForEach-Object {$_.Rate}) -join ';');P05UFailedRates=(@($a|Where-Object {$_.P05U -eq $false}|ForEach-Object {$_.Rate}) -join ';');P05LFailedRates=(@($a|Where-Object {$_.P05L -eq $false}|ForEach-Object {$_.Rate}) -join ';');PendingRates=(@($matrix|Where-Object {$_.RefFrames -eq $f -and -not $done.ContainsKey($_.ID)}|ForEach-Object {$_.Rate}) -join ';');WorstAbsPPM=(Max-Value $measured 'AbsPPM');WorstPhasePPMs=(Max-Value $measured 'PhasePPMs');WorstJitterP99=(Max-Value $measured 'JitterP99');WorstJitterMax=(Max-Value $measured 'JitterMax');WorstT01P50=(Max-Value $measured 'T01P50');WorstT01P99=(Max-Value $measured 'T01P99');WorstT01Max=(Max-Value $measured 'T01Max');WorstT12P50=(Max-Value $measured 'T12P50');WorstT12P99=(Max-Value $measured 'T12P99');WorstT12Max=(Max-Value $measured 'T12Max');WorstT02P50=(Max-Value $measured 'T02P50');WorstT02P99=(Max-Value $measured 'T02P99');WorstT02Max=(Max-Value $measured 'T02Max');WorstCpuMs=(Max-Value $measured 'ProcessCpuMs');WorstCpuOneCorePct=(Max-Value $measured 'ProcessCpuOneCorePct');WorstWorkingSetBytes=(Max-Value $measured 'PeakWorkingSetBytes');WorstPrivateBytes=(Max-Value $measured 'PeakPrivateBytes');T01Over10ms=(@($measured|Where-Object {$_.T01Max -gt 10}).Count -gt 0)}
  }})
  Atomic-Csv (Join-Path $experiment 'CandidateSummary.csv') $summary
  Atomic-Json (Join-Path $experiment 'Progress.json') ([ordered]@{ContractSHA256=$contractHash;Finalized=$done.Count;Planned=80;Pending=(80-$done.Count);Measured=@($records|Where-Object {$_.Status -eq 'MEASURED'}).Count;UTC=[DateTime]::UtcNow.ToString('o');LatestRun=$stamp})
@@ -424,6 +424,7 @@ function Assert-NoLiveTester {
 function Recover-Active {
  if(-not(Test-Path -LiteralPath $journal)){return}
  $script:phase='SELF_RECOVERY'
+ $script:recoveryInProgress=$true
  Assert-NoLiveTester
  $j=Read-Json $journal
  if($j.ContractSHA256 -cne $contractHash -or $j.Adapter -ine $instance -or $j.RollbackSYS -cne $restoreSys -or $j.RollbackINF -cne $restoreInf -or $j.RollbackCAT -cne $restoreCat -or $j.CandidateSYS -cne $newSys -or $j.CandidateINF -cne $newInfHash -or $j.CandidateCAT -cne $newCatHash){throw 'Recovery journal identity mismatch'}
@@ -462,6 +463,7 @@ function Recover-Active {
  Copy-Item -LiteralPath $journal -Destination (Join-Path $work ($tag+'_Journal.json'))
  Remove-Item -LiteralPath $journal
  $script:recovery='FUNCTIONAL_CORE_EVIDENCE_COLLECTED_ROUTE_PRIORITY_UNVERIFIED_REVIEW_PENDING'
+ $script:recoveryInProgress=$false
  Write-Host 'SELF_RECOVERY=PASS'
 }
 function Install-ForTrials {
@@ -672,7 +674,7 @@ function Invoke-ExploreCase($case){
    }
   }
  }
- $p02=$false;$p03=$false;$p4u=$false;$p4l=$false;$p5u=$false;$p5l=$false
+ $p02=$null;$p03=$null;$p4u=$null;$p4l=$null;$p5u=$null;$p5l=$null
  $ppm=$null;$phasePP=$null;$j99=$null;$jmax=$null;$gaps=$null
  $t01a=$null;$t01b=$null;$t01c=$null;$t12a=$null;$t12b=$null;$t12c=$null;$t02a=$null;$t02b=$null;$t02c=$null
  $period=1000.0*$frames/$rate
@@ -704,8 +706,13 @@ function Invoke-ExploreCase($case){
   $status='P01_FAILURE_RECORDED';$finalized=$true
  }
  $reason=if($status -eq 'MEASURED'){$exitReason}elseif($status -eq 'NEGOTIATION_REJECTED'){Get-Content -LiteralPath $failureFile -Raw}else{$exitReason}
- $record=[pscustomobject][ordered]@{ID=$label;RefFrames=$case.RefFrames;Rate=$rate;Frames=$frames;Seconds=15;Status=$status;Attempt=(Rel $experiment $attempt);Run=$stamp;Epoch=$script:epoch;StartUtc=$startUtc;EndUtc=$endUtc;SessionId=$sessionId;NegotiatedFrames=$negotiated;PCM16StereoContext=$contextOk;RequestedHns=$requestedHns;DeclaredHns=10000;ReportedMinimumHns=$minHns;ReportedDefaultHns=$defaultHns;PeriodMs=$period;ExpectedPath=$(if($lowFrame){'LEGACY_OR_R52'}else{'R3_ONE_SHOT'});ExpectedProtectionHns=$floorHns;R52Observed=($rebaseRows.Count -gt 0 -or $leadRows.Count -gt 0 -or $guardRows.Count -gt 0);P01=$p01Pass;P02=$p02;P03=$p03;P04U=$p4u;P04L=$p4l;P05U=$p5u;P05L=$p5l;P06Measured=$resourcesValid;P01_P03=($p01Pass -and $p02 -and $p03);P01_P05U=($p01Pass -and $p02 -and $p03 -and $p4u -and $p5u);P01_P05L=($p01Pass -and $p02 -and $p03 -and $p4l -and $p5l);RateErrorPpm=$ppm;AbsPPM=$(if($null -ne $ppm){[math]::Abs($ppm)}else{$null});DriftMs=$clock.drift_ms;PhasePPMs=$phasePP;GapsOver2T=$gaps;JitterP99=$j99;JitterMax=$jmax;T01P50=$t01a;T01P99=$t01b;T01Max=$t01c;T12P50=$t12a;T12P99=$t12b;T12Max=$t12c;T02P50=$t02a;T02P99=$t02b;T02Max=$t02c;T01Minus2TP50=$(if($null -ne $t01a){$t01a-2*$period});T01Minus2TP99=$(if($null -ne $t01b){$t01b-2*$period});T01Minus2TMax=$(if($null -ne $t01c){$t01c-2*$period});T02Minus2TP50=$(if($null -ne $t02a){$t02a-2*$period});T02Minus2TP99=$(if($null -ne $t02b){$t02b-2*$period});T02Minus2TMax=$(if($null -ne $t02c){$t02c-2*$period});ProcessCpuMs=$cpuMs;ProcessCpuOneCorePct=$cpuPct;SystemBusyPct=$systemBusy;PeakWorkingSetBytes=$peakWs;PeakPrivateBytes=$peakPrivate;Branch11=$late;Branch13=$faults;Branch31=$b31;Branch53=$recoveries;Branch54=$spacing;Branch55=$repayments.Count;RepaidMs=$repayMs;Branch56=$rebaseRows.Count;Added56Ms=$rebaseMs;Branch57=$leadRows.Count;Branch58=$guardRows.Count;PCMProof=$pcmProof;CleanTerminal=$clean;ExecutionEvidence=$execOK;BoundaryEvidence=$boundaryOK;RawEvidence=$rawOk;TimingEvidence=$timingEvidence;NormalScreen=$normalScreen;TestExit=$rc;Reason=$reason;RecoveryRequired=$needsRecovery}
- if($status -eq 'MEASURED' -and $record.R52Observed){$record.Status='INCOMPLETE';$record.Reason='Unexpected R52 path in 60-96f mapping';$finalized=$false;$needsRecovery=$true}
+ $record=[pscustomobject][ordered]@{ID=$label;RefFrames=$case.RefFrames;Rate=$rate;Frames=$frames;Seconds=15;Status=$status;Attempt=(Rel $experiment $attempt);Run=$stamp;Epoch=$script:epoch;StartUtc=$startUtc;EndUtc=$endUtc;SessionId=$sessionId;NegotiatedFrames=$negotiated;PCM16StereoContext=$contextOk;RequestedHns=$requestedHns;DeclaredHns=10000;ReportedMinimumHns=$minHns;ReportedDefaultHns=$defaultHns;PeriodMs=$period;ExpectedPath=$(if($lowFrame){'LEGACY_OR_R52'}else{'R3_ONE_SHOT'});ExpectedProtectionHns=$floorHns;R52Observed=($rebaseRows.Count -gt 0 -or $leadRows.Count -gt 0 -or $guardRows.Count -gt 0);P01=$(if($preArmReject){$null}else{$p01Pass});P02=$p02;P03=$p03;P04U=$p4u;P04L=$p4l;P05U=$p5u;P05L=$p5l;P06Measured=$resourcesValid;P01_P03=($p01Pass -and $p02 -and $p03);P01_P05U=($p01Pass -and $p02 -and $p03 -and $p4u -and $p5u);P01_P05L=($p01Pass -and $p02 -and $p03 -and $p4l -and $p5l);RateErrorPpm=$ppm;AbsPPM=$(if($null -ne $ppm){[math]::Abs($ppm)}else{$null});DriftMs=$clock.drift_ms;PhasePPMs=$phasePP;GapsOver2T=$gaps;JitterP99=$j99;JitterMax=$jmax;T01P50=$t01a;T01P99=$t01b;T01Max=$t01c;T12P50=$t12a;T12P99=$t12b;T12Max=$t12c;T02P50=$t02a;T02P99=$t02b;T02Max=$t02c;T01Minus2TP50=$(if($null -ne $t01a){$t01a-2*$period});T01Minus2TP99=$(if($null -ne $t01b){$t01b-2*$period});T01Minus2TMax=$(if($null -ne $t01c){$t01c-2*$period});T02Minus2TP50=$(if($null -ne $t02a){$t02a-2*$period});T02Minus2TP99=$(if($null -ne $t02b){$t02b-2*$period});T02Minus2TMax=$(if($null -ne $t02c){$t02c-2*$period});ProcessCpuMs=$cpuMs;ProcessCpuOneCorePct=$cpuPct;SystemBusyPct=$systemBusy;PeakWorkingSetBytes=$peakWs;PeakPrivateBytes=$peakPrivate;Branch11=$late;Branch13=$faults;Branch31=$b31;Branch53=$recoveries;Branch54=$spacing;Branch55=$repayments.Count;RepaidMs=$repayMs;Branch56=$rebaseRows.Count;Added56Ms=$rebaseMs;Branch57=$leadRows.Count;Branch58=$guardRows.Count;PCMProof=$pcmProof;CleanTerminal=$clean;ExecutionEvidence=$execOK;BoundaryEvidence=$boundaryOK;RawEvidence=$rawOk;TimingEvidence=$timingEvidence;NormalScreen=$normalScreen;TestExit=$rc;Reason=$reason;RecoveryRequired=$needsRecovery}
+ if($status -eq 'MEASURED' -and $record.R52Observed){$record.Status='INCOMPLETE';$record.Reason='Unexpected R52 path in 60-96f mapping';$finalized=$false;$needsRecovery=$true;$record.RecoveryRequired=$true}
+ if($record.Status -in @('MEASURED','NEGOTIATION_REJECTED')){
+  $identityLabel=($label+'_Attempt'+$next+'_After')
+  AssertIdentity $newSys $newInfHash $identityLabel
+  Copy-Item -LiteralPath (Join-Path $work ($identityLabel+'_Identity.json')) -Destination (Join-Path $attempt 'InstalledIdentityAfter.json')
+ }
  Atomic-Json (Join-Path $attempt 'Result.json') $record
  $manifest=Join-Path $attempt 'FileHashes.csv'
  New-Manifest $attempt $manifest @($manifest,(Join-Path $attempt 'Complete.json'))
@@ -859,7 +866,7 @@ exit /b %errorlevel%
  Write-Warning "$phase : $err"
  if(Test-Path -LiteralPath $work){Atomic-Text (Join-Path $work 'Failure.txt') $err}
 }finally{
- if($ready -and (Test-Path -LiteralPath $journal)){
+ if($ready -and -not $recoveryInProgress -and (Test-Path -LiteralPath $journal)){
   try{Recover-Active}catch{
    $code=2;$recovery='HOLD';$err=$_.Exception.Message
    Atomic-Text (Join-Path $work 'RecoveryFailure.txt') $err
@@ -867,6 +874,7 @@ exit /b %errorlevel%
   }
  }elseif(Test-Path -LiteralPath $journal){
   $code=2;$recovery='HOLD'
+  Write-Warning 'RECOVERY_HOLD: active journal retained; no repeated recovery or new installation'
  }
  if(Test-Path -LiteralPath $work){
   Atomic-Json (Join-Path $work 'RunStatus.json') @{Authority=$authority;Phase=$phase;ExitCode=$code;Finalized=$done.Count;Planned=80;Seconds=15;TesterSHA256=$testerHash;DriverSource=$sourceSha;DriverSYS=$newSys;DriverINF=$newInfHash;DriverCAT=$newCatHash;DriverBuildPerformed=$false;DriverSigningPerformed=$false;Recovery=$recovery;ActiveRecoveryJournal=(Test-Path -LiteralPath $journal);Error=$err}
@@ -877,7 +885,7 @@ exit /b %errorlevel%
  if($code -eq 0 -and $done.Count -eq 80 -and -not(Test-Path -LiteralPath $journal)){
   try{
    $archiveBase=$experiment+'_'+$stamp
-   $zip=$archiveBase+'.zip'
+   $zip=$archiveBase+'.zip';$zipHash=$null;$reviewZip=$null
    $manifest=Join-Path $experiment 'FileHashes.csv'
    New-Manifest $experiment $manifest @($manifest)
    Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -915,7 +923,7 @@ exit /b %errorlevel%
    }
    Atomic-Json ($archiveBase+'_Transfer.json') @{State=$splitState;RawArchive=$zip;RawSHA256=$zipHash;Parts=@($parts|ForEach-Object {@{Name=$_.Name;Bytes=$_.Length}});ReviewArchive=$reviewZip;ReviewSHA256=(Hash $reviewZip);Finalized=80;PerformanceExit=0}
    $archiveState=$splitState
-  }catch{$archiveState='TRANSFER_HOLD';$code=2;Write-Warning "ARCHIVE/TRANSFER_HOLD: $($_.Exception.Message); raw cases retained, repeat same command without new measurements"}
+  }catch{$archiveState='TRANSFER_HOLD';$code=2;$archiveError=$_.Exception.Message;try{Atomic-Json ($archiveBase+'_Transfer.json') @{State=$archiveState;Error=$archiveError;RawArchive=$zip;RawSHA256=$zipHash;ReviewArchive=$reviewZip;Finalized=$done.Count;PerformanceCollectionComplete=$true}}catch{};Write-Warning "ARCHIVE/TRANSFER_HOLD: $archiveError; raw cases retained, repeat same command without new measurements"}
  }
  Write-Host "EXPLORE_EXIT=$code FINALIZED=$($done.Count)/80 RECOVERY=$recovery ARCHIVE=$archiveState"
  Write-Host "RESULT_ROOT=$experiment"
