@@ -146,3 +146,6 @@ P01~P03 공통(20ppm/2ms/>2T0), U/L P04/P05 절대 기준 각각 평가, T01/T02
 
 ### 15초 탐색 — 첫 조합 저장 오류 수정 (2026-12-13 KST)
 실행기 5e64e30a37b729abce02fe5a895a453246846a47, 현장 Run 20261213-030559_ea695dd1. 사용자 화면에서 F060_44100, 55f, 15초, P1/P2/exact matched 각 661595 frames, gate PASS, clock MEASURED, effective_rate_hz 44100.4, drift_ms -0.120498, gaps_over_2T 0 확인. 이후 File.Replace(3 args) 경로 형식 오류, rollback devcon update 성공 출력. 정상 복구 PCM 및 완료 marker는 화면만으로 확정하지 않음. 코드상 Result.json/manifest/Complete.json 기록 이후 Save-Progress가 기존 Progress.csv를 교체하는 순서이므로 첫 조합 marker가 유효하면 재개 시 건너뜀. 원인 가설은 Windows PowerShell의 null string backup 경로 전달. Atomic-Text에서 동일 볼륨의 고유 실제 backup 경로로 File.Replace 수행, 성공 후 backup만 삭제(삭제 실패는 경고); 새 파일 Move 및 flush 유지. 기존 계약/제품/측정기/결과·marker 불변, 기존 파일 삭제/덮어쓰기로 실측을 강제하지 않음. 수정본 실제 Windows 동작 미확인. 동일 루트 재사용, 활성 복구 journal 있으면 기존 자동 복구 후 재개.
+
+### 15초 탐색 재개 및 디스크 공간 중단 (2026-12-13 KST)
+사용자 콘솔: 이전 실행 20261213-030559_ea695dd1 SELF_RECOVERY=PASS, 수정 실행기 ec8c00ad495fe5faaa6bc59e0694366553cecc21 재개 20261213-031356_a6ab3842 PROGRESS=1/80. 기존 완료 표식 검증 및 진행표 교체 성공, 측정기 재빌드 없음. SYS/CAT/INF 서명·카탈로그 검증 정상. DRIVER_PREFLIGHT에서 기존 12GiB 여유 공간 조건 미충족, EXIT2 FINALIZED=1/80 RECOVERY=NOT_NEEDED ARCHIVE=NOT_STARTED. 신규 설치/실측 없음. 실제 남은 바이트 및 향후 필요 용량은 미확인. 원자료/복구 패키지/측정기 보존, 임의 삭제 또는 여유 공간 조건 변경 없음. 공간 확보 후 동일 명령 재개. 원자료 직접 검증은 최종 제출 시.
