@@ -3,7 +3,7 @@
 param([Parameter(Mandatory=$true)][string]$EvidenceDirectory,[string]$BuildIdentityPath)
 $ErrorActionPreference = 'Stop'
 $base = '1cc792f2c234e2e0985143571127f1b17b3d6677'
-$candidate = '23341b1e978dc5558303b66e8240a9788d3dad17'
+$candidate = '3a91f23d34fb1972526fc948d46a88e4c0dee631'
 $identityHash = '6E6A959E2D5278BEE23E745BD60BFF68CBD0483417D28705F99D73DB89A5721D'
 $expectedInf = '9BC51519BAAA2A8065E6435786DBD103BAFCDB1990BB5EC34479B59EC6385304'
 $testerHash = 'FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041'
@@ -83,7 +83,7 @@ product/e02/audio/Acx/Samples/Common/SaveData.cpp,b874d6fc2c4c432deb4015d15f2d79
 product/e02/audio/Acx/Samples/Common/SaveData.h,8ef0b8429793b57961741ee1fb5ad30d2b60e512,8ef0b8429793b57961741ee1fb5ad30d2b60e512
 product/e02/audio/Acx/Samples/Common/SimPeakMeter.cpp,0dfbd4e5c5e1cf55924d2844364550f17f7932cc,0dfbd4e5c5e1cf55924d2844364550f17f7932cc
 product/e02/audio/Acx/Samples/Common/SimPeakMeter.h,7203f299c9d725561cc4040d18f6674aa127811b,7203f299c9d725561cc4040d18f6674aa127811b
-product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,72687caad42fb6980bbd19eb1e9237b4088641b8,1fdd4b7f2d8cd31afb514ddac84ffca560cd2b18
+product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,72687caad42fb6980bbd19eb1e9237b4088641b8,3e02620b76c138ae52d9d450b2891e73f7ab0ea1
 product/e02/audio/Acx/Samples/Common/StreamEngine.h,15280ded54dece7d834ba374558be8cbf8e0f037,eba088aced2b1fd3091dcc712b3e9e711fd59873
 product/e02/audio/Acx/Samples/Common/ToneGenerator.cpp,fc30e3b282d3ff36bdeccf47ab255beef4fe1974,fc30e3b282d3ff36bdeccf47ab255beef4fe1974
 product/e02/audio/Acx/Samples/Common/ToneGenerator.h,9de138f8371b18537b8adfbc0342d20ce50dc02c,9de138f8371b18537b8adfbc0342d20ce50dc02c
