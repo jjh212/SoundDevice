@@ -6,7 +6,7 @@
 ## Cumulative P history
 | P | Result | Passing SHA | Verdict |
 |---|---|---|---|
-| P01 | [Result](P01_RESULT.md) | — | Not judged |
+| P01 | [Result](P01_RESULT.md) | 1cc792f2c234e2e0985143571127f1b17b3d6677 | PASS 32/32 |
 | P02 | [Result](P02_RESULT.md) | — | Not judged |
 | P03 | [Result](P03_RESULT.md) | — | Not judged |
 | P04 | [Result](P04_RESULT.md) | — | Not judged |

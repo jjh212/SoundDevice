@@ -123,3 +123,6 @@ PCM/종료/복구, 32/32, 실제 기간, 후속 P 측정값, 실패/중단/미�
 - Recovery: 기존 oem104.inf 복구, PCM 144072/144072 exact tester PASS, terminal5/3; default roles match 및 exclusive operation 확인 영수증. 앱별 라우팅, 독점 우선순위, loaded-memory attestation 미검증. 복구 P1 ETL 독립 재디코딩 없음.
 
 **검증 요청:** P01 정규 32/32 결과에 대한 독립 판정 및 기준 제품 1cc792f2/전용 측정기 43D8EC3D… 동결 여부, P02 착수 지시 요청. 승인 전 P02 작업 금지.
+
+### P01 정규 1턴 독립 검증 — PASS (2026-12-12)
+**32/32 PASS, P01 개별 관문 통과, P02 착수 승인.** 기준 제품 1cc792f2c234e2e0985143571127f1b17b3d6677 및 전용 시험기 43D8EC3D10696472615BA6570844339DBF1AC09E6D61B130CD4704EAAD4E1EB1 동결. 분할 4개에서 저장형 내부 ZIP 스트림 직접 읽어 SHA256 8B81DEDE37FD0823A1E8AC397F0A552F135A21C4B55197DA8F5C82EA10818DAD 일치, 733 entries 및 manifest 732/732 길이·SHA256/읽기 CRC 일치. 원자료 Results/Context/ExecutionErrors/BoundaryStatus/Boundary.csv/Clock/TerminalStatus 32개 전수 대조: 32 unique sessions, fixed 32 mappings PCM16 stereo 각30초, 407814 records/165936647 matched frames, B11/B13/B31 및 오류/누락/중복/trace loss/pending/inflight 0, terminal5/3. P1 ETL 및 P2 전체 payload 독립 재디코딩은 하지 않았고 exactness는 시험기 판정에 근거한다. exit0 29, exit1 3(2T: U96k 1, U192k 2, L352.8k 1), P01 합격과 양립. P Series EXE 직접 해시 일치, 원본과 복제본 Git 소스 configure 이후 동일 확인. 원본 EXE 불변/설치/복구는 현장 영수증, recovery Results PCM PASS 확인; 실제 앱 라우팅·부하 및 loaded-memory 독립 확인 아님. 과거 B31 장기 취약성 FINAL 집중 대상으로 유지; 추가 P01 시험 불필요. [P02 발급 지시서](P02_DIRECTIVE_KO.md).
