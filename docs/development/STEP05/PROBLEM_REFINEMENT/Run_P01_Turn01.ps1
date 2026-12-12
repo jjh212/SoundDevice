@@ -45,7 +45,7 @@ $baselineDiagnosticSys='70718AE1DF6C889358077D4617E437E3D427C79AC356F92224673024
 $r5InfHash='D1BD8CD079346BAC22DE963C7523F636639D110AA35D3DA5D99F211BB036E401'
 $r5CatHash='D69ACB7E3EB205343BDBFE90CD27C0DF80160D4942C4E22E4D9BC5FF62D7BE4A'
 $unsignedPrior='F5DE669989B851F8BD090AFA54F1784DB68C9FF34709A92CD7510E9945554552'
-$newSys=$null;$newInfHash=$null;$newCatHash=$null;$compiled=$false;$signed=$false;$userReused=$false;$provenance=$null;$unsignedSys=$null;$driverBuildAttempted=$false;$driverSignAttempted=$false;$driverReused=$false
+$candidateThumb=$null;$candidateExpiry=$null;$newSys=$null;$newInfHash=$null;$newCatHash=$null;$compiled=$false;$signed=$false;$userReused=$false;$provenance=$null;$unsignedSys=$null;$driverBuildAttempted=$false;$driverSignAttempted=$false;$driverReused=$false
 $thumb='0E68E3B06A37FF62454387597B7BB463242015CB'
 $restoreSys='423B0D835D128C24CB6F4B5A08F9CF18A5C3127B4D7AE00322534CF0E1EFC0CB'
 $restoreInf=$null;$restoreCat=$null;$stagedInf=$null;$stagedDir=$null;$recoveryEvidenceHash=$null;$executionRecordHash=$null
@@ -459,6 +459,7 @@ try{
    if($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ine $expectedThumb -or (Get-Date).AddMinutes(60) -ge $signature.SignerCertificate.NotAfter){throw "Signature or margin failure: $label $ext"}
   }
  }
+ $candidateExpiry=(Get-AuthenticodeSignature -LiteralPath $sysPath).SignerCertificate.NotAfter
  $driverReused=$true
  $provenance=[ordered]@{Candidate=$sourceSha;BaselineOrigin=$originDir;OriginalBaselineSys=$originalSys;OriginalBaselineCat=$originalCat;BaselineReuseSHA256=(Hash (Join-Path $work 'BaselineReuseIdentity.json'));OriginalFailedRun=$priorRun;OriginalRollbackEvidenceSHA256=$recoveryEvidenceHash;TesterSource=$testerSource;TesterSHA256=$testerHash;RecoveryTesterSource='f3dcf2e13f3d9a0688616ae8c039cd8337a3cfa5';RecoveryTesterSHA256=$recoveryTesterHash;DesignApproval=$designApproval;ImplementationAuthority=$authority;IndependentVerificationPending=$true;ReusedDriver=$true;ReusedTester=$true}
  $provenance|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'LongReuseProvenance.json') -Encoding UTF8
@@ -466,7 +467,7 @@ try{
  Initialize-RoleQuery
 
  AssertSysVersion (Join-Path $package 'AudioCodec.sys') 'DiagnosticSigned'
- @{Stage=$Stage;DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$false;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$true;DriverBinaryReused=$driverReused;DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;SourceMapSHA256=(Hash (Join-Path $work 'SourceBlobs.csv'));BuildRoot=$buildRoot;BuildLogSHA256=$buildLogHash;BuildBinLogSHA256=$buildBinLogHash;Signer=$candidateThumb;RollbackSigner=$thumb;SignerNotAfter=$cert.NotAfter;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;OriginalArtifactProvenance=$provenance;ImplementationAuthority=$authority;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);SyntheticTrace=$true}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
+ @{Stage=$Stage;DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;UnsignedSysSHA256=$unsignedSys;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$false;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$true;DriverBinaryReused=$driverReused;DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;SourceMapSHA256=(Hash (Join-Path $work 'SourceBlobs.csv'));BuildRoot=$buildRoot;BuildLogSHA256=$buildLogHash;BuildBinLogSHA256=$buildBinLogHash;Signer=$candidateThumb;RollbackSigner=$thumb;SignerNotAfter=$candidateExpiry;RollbackSignerNotAfter=$cert.NotAfter;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;OriginalArtifactProvenance=$provenance;ImplementationAuthority=$authority;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);SyntheticTrace=$true}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'BuildIdentity.json') -Encoding UTF8
 
  $phase='BEFORE_ENDPOINT'
  $beforeEndpoint=Probe 'BeforeEndpoint'
@@ -618,7 +619,7 @@ try{
    $contextOk=$false;$sessionOk=$false;$sessionId=[uint64]0
    if(Test-Path -LiteralPath $trialContext){
     $ctx=Get-Content -LiteralPath $trialContext
-    $contextOk=($ctx -ccontains "sample_rate=$rate" -and $ctx -ccontains "container_bits=$bits" -and $ctx -ccontains "valid_bits=$valid" -and $ctx -ccontains "encoding=$encoding" -and $ctx -ccontains 'channels=2' -and $ctx -ccontains 'max_payload=307200' -and $ctx -ccontains 'max_requests=8' -and $ctx -ccontains 'max_retained_output_bytes=2458368')
+    $contextOk=($ctx -ccontains "sample_rate=$rate" -and $ctx -ccontains "container_bits=$bits" -and $ctx -ccontains "valid_bits=$valid" -and $ctx -ccontains "encoding=$encoding" -and $ctx -ccontains "seconds=$seconds" -and $ctx -ccontains 'channels=2' -and $ctx -ccontains 'max_payload=307200' -and $ctx -ccontains 'max_requests=8' -and $ctx -ccontains 'max_retained_output_bytes=2458368')
     $ss=@($ctx|Where-Object {$_ -match '^session_id=[0-9]+$'})
     if($ss.Count -eq 1){$sessionId=[uint64]($ss[0].Split('=')[1]);$sessionOk=($sessionId -gt 0 -and $sessions.Add($sessionId))}
    }
@@ -833,7 +834,7 @@ try{
     $recovery=$recoveryExpected
   }catch{
    if($recovery -ne 'DRIVER_FILE_RESTORED_ENDPOINT_HOLD'){$recovery='HOLD'}
-   $code=2;$collectionState='RECOVERY_HOLD'
+   $code=2;$stageState='RECOVERY_HOLD';$collectionState='RECOVERY_HOLD'
    $_.Exception.Message|Set-Content -LiteralPath (Join-Path $work 'RecoveryFailure.txt') -Encoding UTF8
    Write-Warning "RECOVERY_HOLD: $($_.Exception.Message); no forced reboot/removal or registry change"
   }
@@ -856,7 +857,7 @@ try{
  $manifest=Join-Path $work 'FileHashes.csv'
  $zip=$work+'.zip'
  function Write-FinalEvidence([string]$archiveState){
-  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;ImplementationAuthority=$authority;DesignApproval=$designApproval;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=32;LongSeconds=30;SupplementMaxSeconds=0;PlannedSignalSeconds=960;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$userReused;DriverBinaryReused=$driverReused;BinaryReused=($userReused -and $driverReused);DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;UnsignedSysSHA256=$unsignedSys;OriginalArtifactProvenance=$provenance;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$false;P01Only=$true;P01PassCount=$completed;IntegratedApproval=$false;FieldApproval=$true;P01RegularUnderDirective=$true;FieldScope='P01_REGULAR_32X30S';RefinementDirective=$refinementDirective;Stage1Disposition='NOT_APPLICABLE_P01_REGULAR';Stage2Authorized=$false;PartialExperimentAuthorized=$false;Stage3Authorized=$false;Stage2And3Authorized=$false;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;RollbackPublishedInf=$stagedInf;ExecutionRecordSHA256=$executionRecordHash;RollbackEvidenceSHA256=$recoveryEvidenceHash;Signer=$thumb}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;ImplementationAuthority=$authority;DesignApproval=$designApproval;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=32;LongSeconds=30;SupplementMaxSeconds=0;PlannedSignalSeconds=960;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$userReused;DriverBinaryReused=$driverReused;BinaryReused=($userReused -and $driverReused);DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;UnsignedSysSHA256=$unsignedSys;OriginalArtifactProvenance=$provenance;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$false;P01Only=$true;P01PassCount=$completed;IntegratedApproval=$false;FieldApproval=$true;P01RegularUnderDirective=$true;FieldScope='P01_REGULAR_32X30S';RefinementDirective=$refinementDirective;Stage1Disposition='NOT_APPLICABLE_P01_REGULAR';Stage2Authorized=$false;PartialExperimentAuthorized=$false;Stage3Authorized=$false;Stage2And3Authorized=$false;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;RollbackPublishedInf=$stagedInf;ExecutionRecordSHA256=$executionRecordHash;RollbackEvidenceSHA256=$recoveryEvidenceHash;Signer=$candidateThumb;RollbackSigner=$thumb}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
   Get-ChildItem -LiteralPath $work -Recurse -File|Where-Object {$_.FullName -ne $manifest}|Sort-Object FullName|ForEach-Object {
    [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
   }|Export-Csv -NoTypeInformation -LiteralPath $manifest
@@ -878,7 +879,7 @@ try{
      [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($review,$file.FullName,$rel,[IO.Compression.CompressionLevel]::Optimal)
     }
     $entry=$review.CreateEntry('RawArchiveIdentity.txt')
-    $writer=New-Object IO.StreamWriter($entry.Open())
+    $writer=[IO.StreamWriter]::new($entry.Open())
     try{$writer.WriteLine("RawArchive=$([IO.Path]::GetFileName($zip))");$writer.WriteLine("SHA256=$zipHash");$writer.WriteLine("Bytes=$((Get-Item -LiteralPath $zip).Length)");$writer.WriteLine('Large raw P1/P2 and observation files remain in full archive; FileHashes.csv covers full raw archive.')}finally{$writer.Dispose()}
    }finally{$review.Dispose()}
    Write-Host "RAW_EVIDENCE_ZIP=$zip"
