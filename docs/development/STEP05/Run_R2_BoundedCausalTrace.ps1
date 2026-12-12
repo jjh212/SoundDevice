@@ -290,9 +290,8 @@ function Assert-FunctionalSettings($before,$after) {
 function Confirm-RecoveryPCM {
  if((Hash $recoveryExe) -cne $recoveryTesterHash){throw 'STEP04 recovery tester identity lost'}
  $d=Join-Path $work 'RecoveryPCM'
- Write-Host 'Recovery only: pause YouTube/other audio briefly for the existing STEP04 3-second check.'
- $pause=Read-Host 'Press Enter after pausing, or type ABORT'
- if($pause -ne ''){throw 'HOLD: isolated recovery PCM condition not confirmed'}
+ # External load is designer-managed; existing isolated-test-host confirmation remains.
+ Write-Host 'Checking restored Sound Device PCM (3 seconds).'
  Checked $recoveryExe @($d,'--confirm-isolated-synthetic',$instance) (Join-Path $work 'RecoveryPCM_Console.log')
  $ctx=Get-Content -LiteralPath (Join-Path $d 'Context.txt')
  foreach($line in @('sample_rate=48000','pcm=16bit_stereo','requested_100ns=15000','negotiated_frames=72')){
@@ -583,7 +582,7 @@ try{
    $recovery='DRIVER_FILE_RESTORED_ENDPOINT_HOLD'
    $restoredEndpoint=Probe 'RestoredEndpoint'
    Confirm-RecoveryPCM
-   Write-Host 'Recovery PCM check finished. You may resume YouTube.'
+   Write-Host 'Recovery PCM check finished.'
    $afterSettings=Read-Settings 'RestoredFunctionalSettings' $restoredEndpoint
    if((Hash (Join-Path $work 'BeforeFunctionalSettings.json')) -ine $beforeSettingsHash){throw 'Functional baseline changed'}
    Assert-FunctionalSettings $beforeSettings $afterSettings
