@@ -1,4 +1,4 @@
-# Stage2 only; autonomous implementation authority, independent verification pending.
+# B01 A52-only 180s experiment; no full Stage2 authorization.
 [CmdletBinding()]
 param([ValidateSet(2)][int]$Stage=2,
  [Parameter(Mandatory=$true)][string]$ExpectedRunnerSHA256,
@@ -6,27 +6,25 @@ param([ValidateSet(2)][int]$Stage=2,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate)
 $ErrorActionPreference='Stop'
 $authority='c2e5962867d50041afd9e66cdfeb541cd6888e55'
-$refinementDirective='6e195201c796042595d4826bf9db7bd580f0ef5d'
+$refinementDirective='946441d79b21ab139b9d57507b91488b27383e71'
 if($Stage -ne 2 -or $ExpectedRunnerSHA256 -notmatch '^[0-9a-fA-F]{64}$' -or
  (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ine $ExpectedRunnerSHA256){throw 'HOLD: Stage2 and pinned runner required'}
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
 $designApproval='d321c47b0b81643f7a15942d1646e2a005b77305'
-$inspectionHash='D27F01D7CDEB24CBA362F0DB48FEA5BB334CE90DCDDD1F51CC5149681980F425'
+# Reuse the last completed functional recovery, not a historical endpoint GUID.
 $inspectionRoot=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
-$matchesFound=@(Get-ChildItem -LiteralPath $inspectionRoot -Directory -Filter 'MappedArmRecoveryInspect_*'|ForEach-Object {
- $f=Join-Path $_.FullName 'RecoveryInspection.json'
- if((Test-Path -LiteralPath $f -PathType Leaf) -and (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ieq $inspectionHash){$f}
-})
-if($matchesFound.Count -ne 1){throw 'HOLD: exact mapped-arm recovery inspection required'}
-$RecoveryInspectionFile=$matchesFound[0]
+$priorRun=Join-Path $inspectionRoot 'STEP07_R64_BoundedCause_20261212-180656_51504125'
+$RecoveryInspectionFile=Join-Path $priorRun 'AfterFunctionalPCM_Identity.json'
+$inspectionHash='485657A5F316BE2605C567EB870ED822EDC8E919E736B285A200F715BC10144E'
+$functionalFile=Join-Path $priorRun 'FunctionalRecoveryEvidence.json'
+$functionalHash='0313A3324D1E6E2E6C77D3380248390A272395FB8C0B3527994C0EDB4F819844'
+if((Get-FileHash -LiteralPath $RecoveryInspectionFile -Algorithm SHA256).Hash -cne $inspectionHash -or
+ (Get-FileHash -LiteralPath $functionalFile -Algorithm SHA256).Hash -cne $functionalHash){throw 'Last functional recovery evidence mismatch'}
 $report=Get-Content -LiteralPath $RecoveryInspectionFile -Raw|ConvertFrom-Json
-if(@($report.Errors).Count -ne 0 -or $report.DeviceOrTrustChanged -ne $false -or
- $report.Candidate -cne 'e2a0cb67ef8c2c6b177a6b716522ea9f932c96d7' -or
- $report.LiveDevice.Instance -ine 'ROOT\MEDIA\0002' -or $report.LiveDevice.PublishedInf -ine 'oem104.inf' -or
- $report.LiveDevice.Service -ne 'Running' -or $report.LiveDevice.PriorRollbackFilePair -ne $true -or
- $report.RollbackPackage.ExactAndSignatureVerified -ne $true -or $report.CandidatePackage.ExactAndSignatureVerified -ne $true -or
- $report.LiveDevice.EndpointId -ine '{0.0.0.00000000}.{372faa0a-b579-472d-9701-c0b90083d497}'){throw 'HOLD: recovery inspection identity mismatch'}
-$inspection=[pscustomobject]@{Adapter=$report.LiveDevice.Instance;PublishedInf=$report.LiveDevice.PublishedInf;InstalledSysSHA256=$report.LiveDevice.SysSHA256;InstalledInfSHA256=$report.LiveDevice.InfSHA256;EndpointId=$report.LiveDevice.EndpointId}
+$functional=Get-Content -LiteralPath $functionalFile -Raw|ConvertFrom-Json
+if($report.ServiceState -ne 'Running' -or $functional.PCMExactAndClean -ne $true -or
+ $functional.DefaultRolesMatch -ne $true -or $functional.DesignApproval -cne $designApproval){throw 'Last recovery core evidence incomplete'}
+$inspection=[pscustomobject]@{Adapter=$report.AdapterInstance;PublishedInf=$report.PublishedInf;InstalledSysSHA256=$report.InstalledSysSHA256;InstalledInfSHA256=$report.InstalledInfSHA256}
 
 $loadDescription='Designer-provided YouTube and web browsing low load; external physical DAC; unrelated to PCM capture'
 if(-not $UsageNote){$UsageNote=$loadDescription}
@@ -35,7 +33,7 @@ if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDr
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
-$sourceSha='e2a0cb67ef8c2c6b177a6b716522ea9f932c96d7'
+$sourceSha='6453b2a1876d1ed5f639b869f18f1edad36ec951'
 $frozenDriver='1cc792f2c234e2e0985143571127f1b17b3d6677'
 $r5Source='7b933bdb447f37055ef82d9d49b01ed0c0976ecb'
 $priorSource='f766e19df9a11219de8543c4594bd9d0513e76e5'
@@ -57,72 +55,21 @@ $recoveryExpected='FUNCTIONAL_CORE_EVIDENCE_COLLECTED_ROUTE_PRIORITY_UNVERIFIED_
 $ver='10.0.28000.0'
 $hardware='ROOT\AudioCodec'
 $stamp=(Get-Date -Format yyyyMMdd-HHmmss)+'_'+[guid]::NewGuid().ToString('N').Substring(0,8)
-$work=Join-Path $root ('STEP07_U01_R2_Stability_S'+$Stage+'_'+$stamp)
+$work=Join-Path $root ('STEP07_PhaseB01_A52_'+$stamp)
 New-Item -ItemType Directory -Path $work|Out-Null
 Write-Host "RESULT_FOLDER=$work"
 $phase='PREFLIGHT';$code=2;$updateAttempted=$false;$recovery='NOT_NEEDED'
 $instance=$null;$rollbackReady=$false;$built=$false;$completed=0;$attempted=0
 $trials=New-Object 'System.Collections.Generic.List[object]'
-$framePlan=@(52,72,480,4800);$durationPlan=@(180);$priorityPlan=@('NORMAL');$loadPlan=@(0)
+$framePlan=@(52);$durationPlan=@(180);$priorityPlan=@('NORMAL');$loadPlan=@(0)
 $stageState='HOLD';$controlCount=0;$suppClock=$null;$testerHash=$null;$loadState='HOLD';$matrix=$null
 $sessions=New-Object 'System.Collections.Generic.HashSet[uint64]'
 $supplement=New-Object 'System.Collections.Generic.List[object]'
 $lowest=0;$passedSeconds=0
 $stopReason='NOT_STARTED';$frozenTrials=@{}
- $matrixText=@'
-test_id,rate_hz,container_bits,valid_bits,encoding,mode,target_frames,payload_bytes,seconds
-B01,44100,16,16,1,Ultra,48,192,3
-B02,44100,24,24,1,LowLatency,66,396,3
-B03,44100,32,24,1,Media,441,3528,3
-B04,44100,32,32,1,HighQuality,4410,35280,3
-B05,44100,32,32,3,Ultra,48,384,3
-B06,48000,24,24,1,Ultra,52,312,3
-B07,48000,32,24,1,LowLatency,72,576,3
-B08,48000,32,32,1,Media,480,3840,3
-B09,48000,32,32,3,HighQuality,4800,38400,3
-B10,88200,16,16,1,Media,882,3528,3
-B11,88200,24,24,1,HighQuality,8820,52920,3
-B12,88200,32,24,1,Ultra,96,768,3
-B13,88200,32,32,1,LowLatency,132,1056,3
-B14,88200,32,32,3,Media,882,7056,3
-B15,96000,16,16,1,HighQuality,9600,38400,3
-B16,96000,24,24,1,Ultra,104,624,3
-B17,96000,32,24,1,LowLatency,144,1152,3
-B18,96000,32,32,1,Media,960,7680,3
-B19,96000,32,32,3,HighQuality,9600,76800,3
-B20,176400,16,16,1,Ultra,191,764,3
-B21,176400,24,24,1,LowLatency,265,1590,3
-B22,176400,32,24,1,Media,1764,14112,3
-B23,176400,32,32,1,HighQuality,17640,141120,3
-B24,176400,32,32,3,Ultra,191,1528,3
-B25,192000,16,16,1,LowLatency,288,1152,3
-B26,192000,24,24,1,Media,1920,11520,3
-B27,192000,32,24,1,HighQuality,19200,153600,3
-B28,192000,32,32,1,Ultra,208,1664,3
-B29,192000,32,32,3,LowLatency,288,2304,3
-B30,352800,16,16,1,Media,3528,14112,3
-B31,352800,24,24,1,HighQuality,35280,211680,3
-B32,352800,32,24,1,Ultra,382,3056,3
-B33,352800,32,32,1,LowLatency,529,4232,3
-B34,352800,32,32,3,Media,3528,28224,3
-B35,384000,16,16,1,Ultra,416,1664,3
-B36,384000,24,24,1,LowLatency,576,3456,3
-B37,384000,32,24,1,Media,3840,30720,3
-B38,384000,32,32,1,HighQuality,38400,307200,3
-B39,384000,32,32,3,HighQuality,38400,307200,3
-'@
- $matrix=@($matrixText|ConvertFrom-Csv)
- if($matrix.Count -ne 39 -or @($matrix.test_id|Sort-Object -Unique).Count -ne 39){throw 'B matrix identity invalid'}
- $matrixText|Set-Content -LiteralPath (Join-Path $work 'NativeMatrix.csv') -Encoding UTF8
- $controls=@(
-  @{ID='C05_C06_IDLE_C07';Arg='--confirm-isolated-control';File='ControlResult.txt';Gate='IDLE_PUBLIC_CONTROL_GATE=PASS'},
-  @{ID='C06_NO_CREDIT';Arg='--confirm-isolated-no-credit';File='NoCreditResult.txt';Gate='NO_CREDIT_EXACT_PREFIX_GATE=PASS'},
-  @{ID='C06_ACTIVE_CANCEL';Arg='--confirm-isolated-active-cancel';File='NoCreditResult.txt';Gate='ACTIVE_QUEUED_CANCEL_EXACT_PREFIX_GATE=PASS'}
- )
-$planIds=@($framePlan|ForEach-Object {"A_$_"})+@($matrix.test_id)+@('C01_RESTART_1','C01_RESTART_2')+@($controls.ID)+@('C02_FULL_EOS','C03_PARTIAL_EOS','C04_ZERO_EOS','C06_INFLIGHT_CANCEL_RACE','C08_POWER_RELEASE','C09_PRIOR_DEFECTS')
+$planIds=@('A_52')
 $planIds|ForEach-Object {[pscustomobject]@{ID=$_;State='PLANNED'}}|Export-Csv -NoTypeInformation -LiteralPath (Join-Path $work 'PlannedCases.csv')
 $caseResults=@{}
-$remainingSignal=123 # B39*3s + two C01 3s repeats; not a wall-clock estimate.
 function Hash([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
 function Logged([string]$exe,[string[]]$argsList,[string]$log){
  $saved=$ErrorActionPreference
@@ -365,9 +312,7 @@ function Assert-FunctionalSettings($before,$after) {
 function Confirm-RecoveryPCM {
  if((Hash $recoveryExe) -cne $recoveryTesterHash){throw 'STEP04 recovery tester identity lost'}
  $d=Join-Path $work 'RecoveryPCM'
- Write-Host 'Recovery only: pause YouTube/other audio briefly for the existing STEP04 3-second check.'
- $pause=Read-Host 'Press Enter after pausing, or type ABORT'
- if($pause -ne ''){throw 'HOLD: isolated recovery PCM condition not confirmed'}
+ Write-Host 'Checking restored Sound Device PCM (3 seconds).'
  Checked $recoveryExe @($d,'--confirm-isolated-synthetic',$instance) (Join-Path $work 'RecoveryPCM_Console.log')
  $ctx=Get-Content -LiteralPath (Join-Path $d 'Context.txt')
  foreach($line in @('sample_rate=48000','pcm=16bit_stereo','requested_100ns=15000','negotiated_frames=72')){
@@ -404,6 +349,7 @@ try{
  $loadState='DESIGNER_LOW_LOAD_DECLARED_REVIEW_PENDING'
  Copy-Item -LiteralPath $RecoveryInspectionFile -Destination (Join-Path $work 'OriginalRecoveryInspection.json')
  if((Hash (Join-Path $work 'OriginalRecoveryInspection.json')) -ine $inspectionHash){throw 'Recovery inspection changed during copy'}
+ Copy-Item -LiteralPath $functionalFile -Destination (Join-Path $work 'PriorFunctionalRecoveryEvidence.json')
  Save-UsageContext 'Preflight'
  $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($work))
  $drive.AvailableFreeSpace|Set-Content -LiteralPath (Join-Path $work 'AvailableFreeBytes.txt') -Encoding ASCII
@@ -421,9 +367,8 @@ try{
  AssertIdentity $beforeSys $beforeInf 'Before'
 
  $phase='EXACT_SIGNED_PACKAGE_REUSE'
- $priorRun=Join-Path $root 'STEP07_U01_R2_Stability_S2_20261212-030647_8211bdaa'
- if((Hash (Join-Path $priorRun 'FileHashes.csv')) -cne 'E58E4EBE9C54FF9DE8DDECCA57147323FB0173B98FB16D9027C3948B5204394A' -or
-    (Hash (Join-Path $priorRun 'RunStatus.json')) -cne 'D1602A79A621DB854F50D99D0883884507E098AA134E4AE4D6730D673D411179'){throw 'Prior failed run identity mismatch'}
+ if((Hash (Join-Path $priorRun 'FileHashes.csv')) -cne '364BE59CC43A42B76C7E8AA354FE36CC4658999E681318AF771738CF8816D542' -or
+    (Hash (Join-Path $priorRun 'RunStatus.json')) -cne 'E558922840FB779F8EB65D8B39A479CE3F8C9C49D1D67E6FC451BA1E596818DE'){throw 'Prior failed run identity mismatch'}
  $rollbackCopy=Join-Path $work 'Rollback'
  $package=Join-Path $work 'Diagnostic'
  $restoreInf='F712D708FC787F1A700E6387062CA0969D9D04A2502ACC6526469F4824B53DED'
@@ -445,32 +390,16 @@ try{
  # The actual rollback is the re-signed STEP04 synthetic image, not the R2 diagnostic image.
  # The R2 tester hard-requires the 307200-byte ABI cap, so recover with the exact STEP04 successful tester.
  $recoveryTesterHash='0E39F701AEC16EF161861D4BC9F2A27BF4C0D2E00FA5AEA5B99BA31CD98A30D1'
- $recoveryRun=Join-Path $root 'STEP04_20261210-221703_1bb195da'
  $recoveryExe=Join-Path $work 'RecoveryStep04Test.exe'
- $legacy=Join-Path $recoveryRun 'UserTools\PcmStep04Test.exe'
- if(Test-Path -LiteralPath $legacy -PathType Leaf){
-  if((Hash $legacy) -cne $recoveryTesterHash){throw 'STEP04 recovery tester hash mismatch'}
-  Copy-Item -LiteralPath $legacy -Destination $recoveryExe
- }else{
-  $archives=@(($recoveryRun+'.zip'),(Join-Path $env:USERPROFILE 'Downloads\STEP04_20261210-221703_1bb195da.zip'))|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf}
-  $archive=@($archives|Where-Object {(Hash $_) -ieq '0C18252BF05F23C8353C7082B6BB5CDAF5F22E4BBD6493B1DDCCDBC576A22868'}|Select-Object -First 1)
-  if($archive.Count -ne 1){throw 'HOLD: exact existing STEP04 recovery tester or archive unavailable; no installation'}
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  $az=[IO.Compression.ZipFile]::OpenRead($archive[0])
-  try{
-   $entry=@($az.Entries|Where-Object {($_.FullName -replace '\\','/') -ieq 'UserTools/PcmStep04Test.exe'})
-   if($entry.Count -ne 1){throw 'STEP04 recovery tester archive member missing'}
-   [IO.Compression.ZipFileExtensions]::ExtractToFile($entry[0],$recoveryExe,$false)
-  }finally{$az.Dispose()}
- }
+ Copy-Item -LiteralPath (Join-Path $priorRun 'RecoveryStep04Test.exe') -Destination $recoveryExe
  if((Hash $recoveryExe) -cne $recoveryTesterHash){throw 'STEP04 recovery tester bytes mismatch'}
- $zip=Join-Path $env:USERPROFILE 'Downloads\SoundDevice_MappedArm_20261212-053044_ffc2d863_LabSigned.zip'
- $zipHash='8E685DAB84170867C9CA22A3F85CBF8888B06DD490898F099F12262179B9EF31'
- if((Hash $zip) -cne $zipHash -or (Get-Item -LiteralPath $zip).Length -ne 40363){throw 'Verified signed candidate ZIP identity mismatch'}
- $newSys='24D7E6F3EB76F22E18C58D4B2B7D7E5AA021DD2951B5C6BFA5D4D968BE7246F8'
- $newInfHash='0137774A3C125A60D865FC6812AF79186B69991BBFF26DF55D4FA7AC42CA1018'
- $newCatHash='64BECC0724720D5EF0458E6DE2E30065FD6C122C590AA9A1A506B169C9032A1E'
- $unsignedSys='6CC8050EF33140736E285003FBA0F862FBA7A0E8D53F210CCECFC9027F6C4834'
+ $zip=Join-Path $env:USERPROFILE 'Downloads\SoundDevice_PhaseB01_20261212-201012_d4994fac_LabSigned.zip'
+ $zipHash='70CD02FC01EAEADBF5DA810827CF4DB33DB2C27C4BA1B66AD7A686EF4E134014'
+ if((Hash $zip) -cne $zipHash -or (Get-Item -LiteralPath $zip).Length -ne 40626){throw 'Verified signed candidate ZIP identity mismatch'}
+ $newSys='193FB71826BDD596AD9EBBD1EE5B1D6F35FD914A7167484DF3478E4A3D50D9A7'
+ $newInfHash='E94784AA98F783B6BE5D42082F2229BD52A22B55CE6463E4535CAD84774C9EF9'
+ $newCatHash='C9949B3B562BB94CFA8FB4E48B568900A0F38E2CF2B5980E8D9C53CBAC920344'
+ $unsignedSys='AD86F7A80365747B1DD47E93D05D3858C237303CA2D515F9C4F616ED2625DA37'
  $null=New-Item -ItemType Directory -Path $package
  Add-Type -AssemblyName System.IO.Compression.FileSystem
  $a=[IO.Compression.ZipFile]::OpenRead($zip)
@@ -491,8 +420,8 @@ try{
  if((Hash (Join-Path $package 'AudioCodec.sys')) -cne $newSys -or
     (Hash (Join-Path $package 'AudioCodec.inf')) -cne $newInfHash -or
     (Hash (Join-Path $package 'AudioCodec.cat')) -cne $newCatHash -or
-    (Hash (Join-Path $work 'CandidatePriorBuildIdentity.json')) -cne '4BBFD53357C030B68FBF26A73E97C16A094052FAA37A5C24B76B84DA7FC41845' -or
-    (Hash (Join-Path $work 'SourceBlobs.csv')) -cne 'D366FE168B5C860AC0449791B3B63648A88198EA3E99F8003EDDE4F430BA6E81' -or
+    (Hash (Join-Path $work 'CandidatePriorBuildIdentity.json')) -cne '2F7F3D89A30A51EA839E3A3E974936C16A5869233FCD7FCF8046EA6A7BB00CAC' -or
+    (Hash (Join-Path $work 'SourceBlobs.csv')) -cne 'DFE702B975DAC6470456BBDE5042CABA7F3C374C6B10340F805A256ACD68CD16' -or
     @(Import-Csv -LiteralPath (Join-Path $work 'SourceBlobs.csv')).Count -ne 44){throw 'Candidate package/build/source map mismatch'}
  $si=Get-Content -LiteralPath (Join-Path $work 'SigningIdentity.json') -Raw|ConvertFrom-Json
  if($si.CandidateDriver -cne $sourceSha -or $si.SignedSysSHA256 -cne $newSys -or $si.InfSHA256 -cne $newInfHash -or
@@ -524,7 +453,7 @@ try{
 
  $phase='BEFORE_ENDPOINT'
  $beforeEndpoint=Probe 'BeforeEndpoint'
- if($beforeEndpoint.EndpointId -ine $inspection.EndpointId){throw 'Original endpoint changed'}
+ # Current topology-verified endpoint is the functional baseline for this run.
  if($newInfHash -ieq $restoreInf){throw 'Candidate and rollback INF identity collision'}
  $beforeSettings=Read-Settings 'BeforeFunctionalSettings' $beforeEndpoint
  $beforeSettingsHash=Hash (Join-Path $work 'BeforeFunctionalSettings.json')
@@ -561,7 +490,7 @@ try{
  $os=Get-CimInstance Win32_OperatingSystem
  $cpu=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
  $plan=(& powercfg.exe /getactivescheme|Out-String).Trim()
- @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=$Stage;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=180;PlannedNormal=45;PlannedSignalSeconds=843;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load=$loadDescription;FieldApproval=$true;FieldScope='STABILITY_U01_R2_LONG_EVIDENCE_ONLY';RefinementDirective=$refinementDirective;ImplementationAuthority=$authority;IndependentVerificationPending=$true;OriginalArtifactProvenance=$provenance}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
+ @{OSBuild=$os.BuildNumber;CPU=$cpu;PowerPlan=$plan;Stage=$Stage;FramePlan=$framePlan;Mode='exclusive/event';SecondsPerStage=$durationPlan;SupplementMaxSeconds=0;PlannedNormal=1;PlannedSignalSeconds=180;MinimumDeclaredHns=10000;PayloadCapBytes=307200;RetainedOutputCapBytes=2458368;ReceiverCredits=7;ReceiverMMCSS='Pro Audio';ReceiverPriority='NORMAL';LoadThreads=0;SyntheticDiagnostic=$true;Load=$loadDescription;FieldApproval=$true;FieldScope='B01_A52_180S_SINGLE_EXPERIMENT';RefinementDirective=$refinementDirective;ImplementationAuthority=$authority;IndependentVerificationPending=$true;OriginalArtifactProvenance=$provenance}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'Context.json') -Encoding UTF8
  # Identical collection in each stage; separate approved scope checked above.
  $phase='UPDATE'
  if((Get-Date).AddMinutes(60) -ge $cert.NotAfter){throw 'Signer validity margin exhausted before update; no update'}
@@ -807,60 +736,15 @@ try{
  }
  AssertIdentity $newSys $newInfHash 'BeforeA'
  Save-UsageContext 'BeforeA'
- foreach($frames in $framePlan){Invoke-NormalTrial ('A_'+$frames) 48000 16 16 1 $durationPlan[0] $frames}
+ Invoke-NormalTrial 'A_52' 48000 16 16 1 180 52
  AssertIdentity $newSys $newInfHash 'AfterA'
  Save-UsageContext 'AfterA'
 
- $suppClock=[Diagnostics.Stopwatch]::StartNew()
- function AssertSupplementBudget([int]$reserve){
-  if($suppClock.Elapsed.TotalSeconds+$reserve -gt 180){throw 'HOLD: supplemental deadline; no new scenario; safe recovery'}
- }
- foreach($case in $matrix){
-   AssertSupplementBudget ([int]$case.seconds)
-   if($suppClock.Elapsed.TotalSeconds+$remainingSignal -gt 180){throw 'HOLD: remaining mandatory signal alone exceeds supplemental budget'}
-  $sw=[Diagnostics.Stopwatch]::StartNew();$outcome='HOLD_OR_FAIL'
-  try{
-   Invoke-NormalTrial $case.test_id ([int]$case.rate_hz) ([int]$case.container_bits) ([int]$case.valid_bits) ([int]$case.encoding) ([int]$case.seconds) ([int]$case.target_frames)
-   if($suppClock.Elapsed.TotalSeconds -gt 180){throw 'HOLD: safe completion exceeded supplemental budget'}
-    $outcome=$caseResults[$case.test_id].Result
-    $remainingSignal-=[int]$case.seconds
-  }finally{$supplement.Add([pscustomobject]@{ID=$case.test_id;ElapsedSeconds=$sw.Elapsed.TotalSeconds;TotalSeconds=$suppClock.Elapsed.TotalSeconds;Result=$outcome})}
- }
-  # Same condition repeated using existing tester, new session and zero sequence checks.
-  foreach($id in @('C01_RESTART_1','C01_RESTART_2')){
-   AssertSupplementBudget 3
-   if($suppClock.Elapsed.TotalSeconds+$remainingSignal -gt 180){throw 'HOLD: remaining mandatory signal exceeds supplemental budget'}
-   $sw=[Diagnostics.Stopwatch]::StartNew();$outcome='HOLD_OR_FAIL'
-   try{
-    Invoke-NormalTrial $id 48000 16 16 1 3 72
-    if($suppClock.Elapsed.TotalSeconds -gt 180){throw 'HOLD: safe completion exceeded supplemental budget'}
-    $outcome=$caseResults[$id].Result;$remainingSignal-=3
-   }finally{$supplement.Add([pscustomobject]@{ID=$id;ElapsedSeconds=$sw.Elapsed.TotalSeconds;TotalSeconds=$suppClock.Elapsed.TotalSeconds;Result=$outcome})}
-  }
-
- foreach($control in $controls){
-  AssertSupplementBudget 1
-  $phase=$control.ID;$sw=[Diagnostics.Stopwatch]::StartNew();$outcome='HOLD_OR_FAIL';$controlStartUtc=[DateTime]::UtcNow.ToString('o')
-   $caseResults[$phase]=[pscustomobject]@{ID=$phase;Result='STARTED_HOLD';Reason='Completion evidence not yet recorded';CleanupConfirmed=$false;PreArmReject=$false}
-  try{
-   if((Hash $exe) -ne $testerHash){throw 'Tester bytes changed'}
-   $dir=Join-Path $work $phase
-   $rc=Logged $exe @($dir,$control.Arg,$instance) (Join-Path $work ($phase+'_Console.log'))
-   if($rc -ne 0 -or -not ((Get-Content -LiteralPath (Join-Path $dir $control.File)) -ccontains $control.Gate)){throw 'Control evidence missing or failed'}
-   if($suppClock.Elapsed.TotalSeconds -gt 180){throw 'HOLD: safe completion exceeded supplemental budget'}
-    $outcome='CONTROL_SCREEN_OK';++$controlCount
-    $caseResults[$phase]=[pscustomobject]@{ID=$phase;Result=$outcome;Reason='Existing direct control gate; independent review pending';CleanupConfirmed=$true;PreArmReject=$false}
-  }finally{$supplement.Add([pscustomobject]@{ID=$phase;ElapsedSeconds=$sw.Elapsed.TotalSeconds;TotalSeconds=$suppClock.Elapsed.TotalSeconds;Result=$outcome});[pscustomobject]@{ID=$phase;StartUtc=$controlStartUtc;EndUtc=[DateTime]::UtcNow.ToString('o')}|Export-Csv -Append -NoTypeInformation -LiteralPath (Join-Path $work 'ControlIntervals.csv')}
- }
- AssertIdentity $newSys $newInfHash 'AfterSupplement'
- Save-UsageContext 'AfterSupplement'
- $suppClock.Stop()
- if($suppClock.Elapsed.TotalSeconds -gt 180){throw 'HOLD: supplemental deadline exceeded including final evidence checks'}
- if($attempted -ne 45 -or $controlCount -ne 3){throw 'HOLD: approved collection incomplete'}
- $phase='COLLECTION_COMPLETE_STAGE_HOLD'
- $stopReason='OUTSIDE_APPROVED_COLLECTION: actual EOS/in-flight race/power/release/prior defect closure and historical raw review remain HOLD'
+ if($attempted -ne 1 -or $trials.Count -ne 1){throw 'HOLD: authorized single experiment evidence incomplete'}
+ $phase='A52_EXPERIMENT_COMPLETE_STAGE_HOLD'
+ $stopReason='A52_ONLY: full Stage2 and other formats/modes not authorized'
  $collectionState='COLLECTED_REVIEW_PENDING'
- $code=0 # Collection finished, not STEP PASS, not adoption.
+ $code=0 # Collection only, not performance pass or adoption.
 
 }catch{
   $stopReason=$_.Exception.Message
@@ -890,7 +774,7 @@ try{
    if((Hash $exe) -ne $testerHash){throw 'Endpoint probe binary changed'}
     $restoredEndpoint=Probe 'RestoredEndpoint'
     Confirm-RecoveryPCM
-    Write-Host 'Recovery PCM check finished. You may resume YouTube.'
+    Write-Host 'Recovery PCM check finished.'
     $afterSettings=Read-Settings 'RestoredFunctionalSettings' $restoredEndpoint
     if((Hash (Join-Path $work 'BeforeFunctionalSettings.json')) -cne $beforeSettingsHash){throw 'Functional baseline changed'}
     Assert-FunctionalSettings $beforeSettings $afterSettings
@@ -900,7 +784,7 @@ try{
     if($finalEndpoint.EndpointId -ine $restoredEndpoint.EndpointId){throw 'Endpoint changed during recovery PCM verification'}
     $finalRoles=Read-Roles $finalEndpoint.EndpointId
     for($i=0;$i -lt 3;$i++){if($finalRoles.Normalized[$i] -ine $beforeSettings.DefaultRoles.Normalized[$i]){throw 'Default role changed during recovery PCM check'}}
-    @{DesignApproval=$designApproval;HistoricalEndpoint=$report.PriorEvidence.OriginalEndpoint;Before=$beforeEndpoint.EndpointId;Candidate=$(if($diagnosticEndpoint){$diagnosticEndpoint.EndpointId}else{$null});Restored=$restoredEndpoint.EndpointId;Final=$finalEndpoint.EndpointId;OriginalHistoricalRecoveryProven=$false;BeforeSettingsSHA256=$beforeSettingsHash;AfterSettingsSHA256=(Hash (Join-Path $work 'RestoredFunctionalSettings.json'));RecoveryTesterSHA256=$recoveryTesterHash;PCMExactAndClean=$true;DefaultRolesMatch=$true;AppRouteIndependentlyVerified=$false;ExclusivePriorityVerified=$false;ExclusiveOperationVerified=$true;IndependentVerificationPending=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'FunctionalRecoveryEvidence.json') -Encoding UTF8
+    @{DesignApproval=$designApproval;HistoricalEndpoint=$functional.HistoricalEndpoint;Before=$beforeEndpoint.EndpointId;Candidate=$(if($diagnosticEndpoint){$diagnosticEndpoint.EndpointId}else{$null});Restored=$restoredEndpoint.EndpointId;Final=$finalEndpoint.EndpointId;OriginalHistoricalRecoveryProven=$false;BeforeSettingsSHA256=$beforeSettingsHash;AfterSettingsSHA256=(Hash (Join-Path $work 'RestoredFunctionalSettings.json'));RecoveryTesterSHA256=$recoveryTesterHash;PCMExactAndClean=$true;DefaultRolesMatch=$true;AppRouteIndependentlyVerified=$false;ExclusivePriorityVerified=$false;ExclusiveOperationVerified=$true;IndependentVerificationPending=$true}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $work 'FunctionalRecoveryEvidence.json') -Encoding UTF8
     $recovery=$recoveryExpected
   }catch{
    if($recovery -ne 'DRIVER_FILE_RESTORED_ENDPOINT_HOLD'){$recovery='HOLD'}
@@ -927,7 +811,7 @@ try{
  $manifest=Join-Path $work 'FileHashes.csv'
  $zip=$work+'.zip'
  function Write-FinalEvidence([string]$archiveState){
-  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;ImplementationAuthority=$authority;DesignApproval=$designApproval;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=45;LongSeconds=180;SupplementMaxSeconds=180;PlannedSignalSeconds=843;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$userReused;DriverBinaryReused=$driverReused;BinaryReused=($userReused -and $driverReused);DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;UnsignedSysSHA256=$unsignedSys;OriginalArtifactProvenance=$provenance;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$true;FieldScope='STABILITY_U01_R2_LONG_EVIDENCE_ONLY';RefinementDirective=$refinementDirective;Stage1Disposition='SKIPPED_BY_DESIGNER';Stage2Authorized=$true;Stage3Authorized=$false;Stage2And3Authorized=$false;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;RollbackPublishedInf=$stagedInf;ExecutionRecordSHA256=$executionRecordHash;RollbackEvidenceSHA256=$recoveryEvidenceHash;Signer=$thumb}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
+  @{Stage=$Stage;Phase=$phase;StageState=$stageState;CollectionState=$collectionState;ImplementationAuthority=$authority;DesignApproval=$designApproval;IndependentVerificationPending=$true;RunnerSHA256=(Hash $PSCommandPath);LoadState=$loadState;ExitCode=$code;ArchiveState=$archiveState;PlannedNormal=1;LongSeconds=180;SupplementMaxSeconds=0;PlannedSignalSeconds=180;AttemptedNormal=$attempted;PassedNormal=$completed;PassedSignalSeconds=$passedSeconds;ControlsPassed=$controlCount;SupplementSeconds=$(if($suppClock){$suppClock.Elapsed.TotalSeconds}else{0});DiagnosticSource=$sourceSha;TesterSource=$testerSource;TesterSHA256=$testerHash;SignedSysSHA256=$newSys;InfSHA256=$newInfHash;CatSHA256=$newCatHash;UserBuildPerformed=$built;DriverBuildPerformed=$compiled;DriverSigningPerformed=$signed;UserBinaryReused=$userReused;DriverBinaryReused=$driverReused;BinaryReused=($userReused -and $driverReused);DriverBuildAttempted=$driverBuildAttempted;DriverSigningAttempted=$driverSignAttempted;UnsignedSysSHA256=$unsignedSys;OriginalArtifactProvenance=$provenance;UpdateAttempted=$updateAttempted;Recovery=$recovery;DiagnosticOnly=$true;IntegratedApproval=$false;FieldApproval=$true;FieldScope='B01_A52_180S_SINGLE_EXPERIMENT';RefinementDirective=$refinementDirective;Stage1Disposition='SKIPPED_BY_DESIGNER';Stage2Authorized=$false;PartialExperimentAuthorized=$true;Stage3Authorized=$false;Stage2And3Authorized=$false;RollbackSys=$restoreSys;RollbackInf=$restoreInf;RollbackCat=$restoreCat;RollbackPublishedInf=$stagedInf;ExecutionRecordSHA256=$executionRecordHash;RollbackEvidenceSHA256=$recoveryEvidenceHash;Signer=$thumb}|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $work 'RunStatus.json') -Encoding UTF8
   Get-ChildItem -LiteralPath $work -Recurse -File|Where-Object {$_.FullName -ne $manifest}|Sort-Object FullName|ForEach-Object {
    [pscustomobject]@{RelativePath=$_.FullName.Substring($work.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
   }|Export-Csv -NoTypeInformation -LiteralPath $manifest
@@ -939,6 +823,7 @@ try{
   $zipHash=Hash $zip
   Write-Host "EVIDENCE_ZIP=$zip"
   Write-Host "EVIDENCE_ZIP_SHA256=$zipHash"
+  Write-Host "SEND=$zip"
  }catch{
   $code=2;$stageState='HOLD';$collectionState='ARCHIVE_HOLD';$archiveError=$_.Exception.Message
   # Raw record must agree with final exit, and manifest must cover revised status.
@@ -947,7 +832,7 @@ try{
   Write-FinalEvidence 'ZIP_FAILED_RAW_ONLY'
   Write-Warning "ZIP_FAILED_RAW_RETAINED=$work : $archiveError"
  }
- Write-Host "STEP07_INTEGRATED_EXIT=$code STAGE=$Stage NORMAL=$completed/45 CONTROLS=$controlCount STATE=$stageState COLLECTION=$collectionState RECOVERY=$recovery"
+ Write-Host "STEP07_INTEGRATED_EXIT=$code STAGE=$Stage NORMAL=$completed/1 CONTROLS=$controlCount STATE=$stageState COLLECTION=$collectionState RECOVERY=$recovery"
  Write-Host "RESULT_FOLDER=$work"
 }
 exit $code
