@@ -1,0 +1,8 @@
+# STEP05·06·07 — 한정 원인 계측 재실행 차단 및 기존 결과 회수
+[English](U01_R2_R64_BOUNDED_CAUSAL_REENTRY_HOLD.md)
+
+2026-12-12 KST. [입력 제거 runner](https://github.com/jjh212/SoundDevice/blob/626c41e178b4b4c67d9919131a5381bda446a37a/docs/development/STEP05/Run_R2_BoundedCausalTrace.ps1). 제출 ZIP STEP07_R64_BoundedCause_20261212-181247_0799d92b.zip, 505225 bytes, SHA256 4AF62E86F263C20448DB89BD6D311B45A3873AE6FD832461C322A84B9AC6A0D2, 콘솔 일치. ZIP 31개 항목 중 manifest 제외 30개 파일 길이/SHA256 전수 일치, manifest SHA256 FD53680AC7E7006A3FAD9B06FC13453BDE9B033BE857B352B36B66845DF1F7D2. Runner git blob 931101d4ccbec8962affba8d5212704824e19fac 일치. 원자료 비공개 보존.
+
+RunStatus ExitCode=2, Collection=INCOMPLETE_HOLD, Recovery=NOT_NEEDED, Captures=[]; SHA256 4800CD5135AC43A83036475D7F6A5C4053675889654CF6AFDDED56E3F82F38A1. Failure: Live endpoint changed since last functional recovery. 기존 rollback SYS 423B0D835D128C24CB6F4B5A08F9CF18A5C3127B4D7AE00322534CF0E1EFC0CB / INF F712D708FC787F1A700E6387062CA0969D9D04A2502ACC6526469F4824B53DED, oem104.inf, ROOT/MEDIA/0002, Running 일치. BeforeEndpoint topology Match=1, GUID f0fe2304-1a84-4312-a5de-b91be01a74b7, 기존 MappedArm 결과 최종 GUID 4190cc45-11a9-462e-bb47-00994c4fa505와 다름. 기존 runner L467에서 중단, L488~505 marker 및 update 이전. 이번 재실행에서 장치 변경/계측 없음. 현재 기능 복구 PCM/설정 동등성의 독립 검증은 이전 실제 계측 결과가 있어야 가능하다.
+
+설계자가 직전 실행의 복구 prompt를 보고했으므로 그 실행이 이미 장치 업데이트 및 복구 단계에 도달했다는 근거가 있다. 다만 실제 이전 실행의 marker, 시험 완료, 종료, 추적 및 ZIP은 이번 자료에 없으며 직접 확인하지 않았다. 181247 ZIP은 원인 계측 자료가 아니다. 180307 ZIP 역시 컴파일 실패 자료다. 두 실패 사이의 최초 실제 계측 폴더/ZIP 및 분할본을 기존 현장 자료에서 회수한다. 이전 콘솔이 아직 복구 입력 대기라면 Enter로 완료(부하 설정 개입 없음). 중복 설치, marker 삭제, GUID gate 우회, 새 계측, 재빌드/서명 금지. 제품과 실행기 추가 변경 없음. 2차 FAIL, 3차/STEP08 금지.
