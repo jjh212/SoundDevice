@@ -676,6 +676,11 @@ CStreamEngine::ScheduleNextPass()
     const bool lowFrameCandidate = legacyLowFrameCandidate ||
         (m_DeferRenderCatchup && m_R52LowFrameCandidate);
     const ULONGLONG lowFrameFloor = 7500;
+    // Preserve the live negotiated byte-rate lookup and exact cumulative
+    // deadline above. Only reuse immutable divisions for the same geometry.
+    const bool usePeriodCache = m_DeferRenderCatchup &&
+        m_RenderPeriodBytesPerSec && m_RenderPeriodBytesPerSec == bytesPerSecond &&
+        m_RenderPeriodPacketSize == m_PacketSize;
     delay = -(LONGLONG)(nextPacketTime - currentTime);
 
     // If the delay isn't negative, this means we lost some time (e.g. broken into kernel debugger). Update
@@ -687,7 +692,8 @@ CStreamEngine::ScheduleNextPass()
         // Preserve the existing capture path and all on-time scheduling.
         if (m_DeferRenderCatchup)
         {
-            const ULONGLONG packetPeriod = (ULONGLONG)m_PacketSize * HNS_PER_SEC / bytesPerSecond;
+            const ULONGLONG packetPeriod = usePeriodCache ? m_RenderPeriodHns :
+                (ULONGLONG)m_PacketSize * HNS_PER_SEC / bytesPerSecond;
             const ULONGLONG positivePeriod = packetPeriod ? packetPeriod : 1;
             if (lowFrameCandidate && m_LastRenderNotifyHns &&
                 m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
@@ -735,10 +741,12 @@ CStreamEngine::ScheduleNextPass()
     {
         const ULONGLONG numerator = (ULONGLONG)m_PacketSize * HNS_PER_SEC;
         const ULONGLONG denominator = 2ull * bytesPerSecond;
-        const ULONGLONG halfPeriod = (numerator + denominator - 1) / denominator;
+        const ULONGLONG halfPeriod = usePeriodCache ? m_RenderHalfPeriodHns :
+            (numerator + denominator - 1) / denominator;
         // Apply the 650us research floor only for packet periods >= 1ms.
         // Preserve R2 half-period rule for shorter periods outside this study.
-        const ULONGLONG period = numerator / bytesPerSecond;
+        const ULONGLONG period = usePeriodCache ? m_RenderPeriodHns :
+            numerator / bytesPerSecond;
         const ULONGLONG r3FloorHns = (period >= 10000 && halfPeriod < 6500) ? 6500 : halfPeriod;
         const ULONGLONG floorHns = lowFrameCandidate && r3FloorHns < lowFrameFloor ? lowFrameFloor : r3FloorHns;
         const ULONGLONG earliest = m_LastRenderNotifyHns + floorHns;
@@ -931,6 +939,11 @@ PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketSize, PACX_RTPACKET* Packets)
 {
     PAGED_CODE();
+    // Allocation/failure/reallocation starts with no reusable geometry.
+    m_RenderPeriodBytesPerSec = 0;
+    m_RenderPeriodPacketSize = 0;
+    m_RenderPeriodHns = 0;
+    m_RenderHalfPeriodHns = 0;
     if (!PacketCount || !PacketSize) return STATUS_INVALID_PARAMETER;
     NTSTATUS status = CStreamEngine::AllocateRtPackets(PacketCount, PacketSize, Packets);
     if (NT_SUCCESS(status)) {
@@ -973,6 +986,14 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
             const ULONG frames = m_PacketSize / f.blockAlign;
             const ULONGLONG mapped = (52ull * f.sampleRate + 24000ull) / 48000ull;
             const ULONGLONG period = (ULONGLONG)m_PacketSize * HNS_PER_SEC / f.avgBytesPerSec;
+            // Same unsigned arithmetic as ScheduleNextPass, calculated once
+            // after validating the negotiated format and actual MDL bounds.
+            const ULONGLONG numerator = (ULONGLONG)m_PacketSize * HNS_PER_SEC;
+            const ULONGLONG denominator = 2ull * f.avgBytesPerSec;
+            m_RenderPeriodHns = period;
+            m_RenderHalfPeriodHns = (numerator + denominator - 1) / denominator;
+            m_RenderPeriodPacketSize = m_PacketSize;
+            m_RenderPeriodBytesPerSec = f.avgBytesPerSec;
             const bool legacy48k16 = f.sampleRate == 48000 && f.encoding == 1 &&
                 f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
             m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mapped;
@@ -993,6 +1014,10 @@ VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
     m_R52LowFrameCandidate = false;
     m_R52WakeLeadAllowed = false;
+    m_RenderPeriodBytesPerSec = 0;
+    m_RenderPeriodPacketSize = 0;
+    m_RenderPeriodHns = 0;
+    m_RenderHalfPeriodHns = 0;
     CStreamEngine::FreeRtPackets(Packets, PacketCount);
 }
 
