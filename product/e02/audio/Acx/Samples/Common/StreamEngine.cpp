@@ -250,6 +250,10 @@ CStreamEngine::PrepareHardware()
     WDF_OBJECT_ATTRIBUTES_INIT(&timerAttributes);
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&timerAttributes, STREAM_TIMER_CONTEXT);
     timerAttributes.ParentObject = m_Stream;
+    // WDF timer cleanup runs at PASSIVE_LEVEL before parent stream cleanup.
+    // This is also the lifetime anchor when the timer is unused by D01.
+    if (m_DeferRenderCatchup)
+        timerAttributes.EvtCleanupCallback = DeadlineTimerCleanup;
 
     status = WdfTimerCreate(&timerConfig, &timerAttributes, &m_NotificationTimer);
     if (!NT_SUCCESS(status))
@@ -292,6 +296,7 @@ CStreamEngine::ReleaseHardware()
     //
     // Pause to Stop.
     //
+    StopDeadlineWorker();
     if (m_NotificationTimer)
     {
         WdfTimerStop(m_NotificationTimer, TRUE);
@@ -344,6 +349,7 @@ CStreamEngine::Pause()
     //
     // Run to Pause.
     //
+    StopDeadlineWorker();
     WdfTimerStop(m_NotificationTimer, TRUE);
 
     // Save the position we paused at.
@@ -378,6 +384,13 @@ CStreamEngine::Run()
         goto exit;
     }
 
+    if (m_DeadlineEligible)
+    {
+        status = StartDeadlineWorker();
+        if (!NT_SUCCESS(status))
+            goto exit; // No silent switch to the old backend.
+    }
+
     m_PeakMeter.StartStream();
     if (m_pCircuitPeakmeter)
     {
@@ -404,6 +417,8 @@ CStreamEngine::Run()
     ScheduleNextPass();
 
     m_CurrentState = AcxStreamStateRun;
+    if (m_DeadlineThread)
+        KeSetEvent(&m_DeadlineStart, IO_NO_INCREMENT, FALSE);
     status = STATUS_SUCCESS;
 
 exit:
@@ -557,11 +572,140 @@ CStreamEngine::s_EvtStreamPassCallback(
     timerCtx = GetStreamTimerContext(Timer);
     This = timerCtx->StreamEngine;
 
-    // R5: observe original timer wake, never process a packet before the
-    // R4 notification-return spacing floor. Early wake only re-arms the timer.
+    This->HandleStreamWake();
+}
+
+// Research D01 worker uses a synchronization EX_TIMER directly, without an
+// expiry callback or a shared work-item thread. Stop has index 0 in both waits.
+// The first RUN clock starts only after the dedicated worker is ready.
+NTSTATUS CStreamEngine::StartDeadlineWorker()
+{
+    PAGED_CODE();
+    ASSERT(!m_DeadlineThread && !m_DeadlineTimer);
+    if (m_DeadlineThread || m_DeadlineTimer)
+        return STATUS_INVALID_DEVICE_STATE;
+
+    KeInitializeEvent(&m_DeadlineStop, NotificationEvent, FALSE);
+    KeInitializeEvent(&m_DeadlineReady, NotificationEvent, FALSE);
+    KeInitializeEvent(&m_DeadlineStart, NotificationEvent, FALSE);
+    m_DeadlineTargetHns = 0;
+    m_DeadlineLocalWaitUsed = false;
+    m_DeadlineTimer = ExAllocateTimer(nullptr, nullptr, EX_TIMER_HIGH_RESOLUTION);
+    if (!m_DeadlineTimer)
+        return STATUS_INSUFFICIENT_RESOURCES;
+
+    OBJECT_ATTRIBUTES attributes;
+    InitializeObjectAttributes(&attributes, nullptr, OBJ_KERNEL_HANDLE, nullptr, nullptr);
+    NTSTATUS status = PsCreateSystemThread(&m_DeadlineThread, SYNCHRONIZE,
+        &attributes, nullptr, nullptr, DeadlineThreadStart, this);
+    if (!NT_SUCCESS(status))
+    {
+        ExDeleteTimer(m_DeadlineTimer, TRUE, TRUE, nullptr);
+        m_DeadlineTimer = nullptr;
+        m_DeadlineThread = nullptr;
+        return status;
+    }
+
+    // The handle is private and has SYNCHRONIZE access. Establish an object
+    // reference for the nonalertable rundown wait before releasing Start.
+    status = ObReferenceObjectByHandle(m_DeadlineThread, SYNCHRONIZE, *PsThreadType,
+        KernelMode, reinterpret_cast<PVOID*>(&m_DeadlineThreadObject), nullptr);
+    if (!NT_SUCCESS(status))
+    {
+        KeSetEvent(&m_DeadlineStop, IO_NO_INCREMENT, FALSE);
+        (void)ZwWaitForSingleObject(m_DeadlineThread, FALSE, nullptr);
+        ZwClose(m_DeadlineThread);
+        m_DeadlineThread = nullptr;
+        ExDeleteTimer(m_DeadlineTimer, TRUE, TRUE, nullptr);
+        m_DeadlineTimer = nullptr;
+        return status;
+    }
+    // No locks held by the worker while signaling Ready or waiting for Start.
+    (void)KeWaitForSingleObject(&m_DeadlineReady, Executive, KernelMode, FALSE, nullptr);
+    return STATUS_SUCCESS;
+}
+
+VOID CStreamEngine::StopDeadlineWorker()
+{
+    PAGED_CODE();
+    if (!m_DeadlineThread)
+    {
+        ASSERT(!m_DeadlineTimer);
+        return;
+    }
+    KeSetEvent(&m_DeadlineStop, IO_NO_INCREMENT, FALSE);
+    // An indefinite nonalertable KernelMode wait on the referenced thread
+    // object completes only after thread termination.
+    const NTSTATUS status = KeWaitForSingleObject(m_DeadlineThreadObject,
+        Executive, KernelMode, FALSE, nullptr);
+    ASSERT(status == STATUS_SUCCESS);
+    UNREFERENCED_PARAMETER(status);
+    ObDereferenceObject(m_DeadlineThreadObject);
+    m_DeadlineThreadObject = nullptr;
+    ZwClose(m_DeadlineThread);
+    m_DeadlineThread = nullptr;
+    ExDeleteTimer(m_DeadlineTimer, TRUE, TRUE, nullptr);
+    m_DeadlineTimer = nullptr;
+    m_DeadlineTargetHns = 0;
+    m_DeadlineLocalWaitUsed = false;
+}
+
+VOID CStreamEngine::DeadlineTimerCleanup(WDFOBJECT Object)
+{
+    PAGED_CODE();
+    auto context = GetStreamTimerContext((WDFTIMER)Object);
+    if (context->StreamEngine)
+        context->StreamEngine->StopDeadlineWorker();
+}
+
+VOID CStreamEngine::DeadlineThreadStart(PVOID Context)
+{
+    auto self = static_cast<CStreamEngine*>(Context);
+    // PsCreateSystemThread starts in a critical region; this is an ordinary
+    // passive thread, not a DPC and not a shared system worker.
+    KeLeaveCriticalRegion();
+    PVOID startObjects[] = { &self->m_DeadlineStop, &self->m_DeadlineStart };
+    KeSetEvent(&self->m_DeadlineReady, IO_NO_INCREMENT, FALSE);
+    const NTSTATUS start = KeWaitForMultipleObjects(2, startObjects, WaitAny,
+        Executive, KernelMode, FALSE, nullptr, nullptr);
+    if (start == STATUS_WAIT_1)
+    {
+        PVOID waitObjects[] = { &self->m_DeadlineStop, self->m_DeadlineTimer };
+        while (KeWaitForMultipleObjects(2, waitObjects, WaitAny,
+            Executive, KernelMode, FALSE, nullptr, nullptr) == STATUS_WAIT_1)
+        {
+            if (KeReadStateEvent(&self->m_DeadlineStop))
+                break;
+            self->HandleStreamWake();
+        }
+    }
+    PsTerminateSystemThread(STATUS_SUCCESS);
+}
+
+BOOLEAN CStreamEngine::ArmStreamTimer(LONGLONG Delay, ULONGLONG AbsoluteWakeHns)
+{
+    if (!m_DeadlineTimer)
+        return WdfTimerStart(m_NotificationTimer, Delay);
+
+    // Retain the selected absolute QPC-derived wake deadline. Recompute at
+    // the actual arm, rather than adding worker/trace computation time.
+    const ULONGLONG now = KSCONVERT_PERFORMANCE_TIME(
+        m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+    const ULONGLONG remaining = AbsoluteWakeHns > now ? AbsoluteWakeHns - now : 1;
+    if (m_R5WakeDueHns)
+        m_R5WakeDueHns = now + remaining;
+    return ExSetTimer(m_DeadlineTimer, -(LONGLONG)remaining, 0, nullptr);
+}
+
+VOID CStreamEngine::HandleStreamWake()
+{
+    // R5.2 wake observation is kept before any local deadline wait.
+    auto This = this;
+    if (m_DeadlineTimer && KeReadStateEvent(&m_DeadlineStop))
+        return;
     if (This->m_R5FloorHns)
     {
-        const ULONGLONG now = KSCONVERT_PERFORMANCE_TIME(
+        ULONGLONG now = KSCONVERT_PERFORMANCE_TIME(
             This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
         if (This->m_R5WakeDueHns)
         {
@@ -579,6 +723,24 @@ CStreamEngine::s_EvtStreamPassCallback(
             }
 #endif
         }
+        // At most one local wait per packet, <=40us, only on the dedicated
+        // passive worker. Larger guard remainders retain the cancellable
+        // high-resolution re-arm. Never clamp the initial advance to the floor.
+        if (m_DeadlineTimer && !m_DeadlineLocalWaitUsed)
+        {
+            const ULONGLONG target = now < m_R5FloorHns ?
+                m_R5FloorHns : m_DeadlineTargetHns;
+            const ULONGLONG remainder = target > now ? target - now : 0;
+            if (remainder && remainder <= 400)
+            {
+                m_DeadlineLocalWaitUsed = true;
+                if (KeReadStateEvent(&m_DeadlineStop))
+                    return;
+                KeStallExecutionProcessor((ULONG)((remainder + 9) / 10));
+                now = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart,
+                    KeQueryPerformanceCounter(NULL));
+            }
+        }
         if (now < This->m_R5FloorHns)
         {
 #if defined(SDPCM_SYNTHETIC_TRACE)
@@ -588,7 +750,7 @@ CStreamEngine::s_EvtStreamPassCallback(
             const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
                 This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
             const ULONGLONG remaining = This->m_R5FloorHns > arm ? This->m_R5FloorHns-arm : 1;
-            const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
+            const BOOLEAN pending = ArmStreamTimer(-(LONGLONG)remaining, This->m_R5FloorHns);
             ASSERT(pending == FALSE);
             UNREFERENCED_PARAMETER(pending);
             return;
@@ -596,7 +758,10 @@ CStreamEngine::s_EvtStreamPassCallback(
         This->m_R5FloorHns = 0;
     }
 
-    // Call the StreamPassCallback for the engine
+    // A stop racing with a pass is joined before teardown; do not start
+    // another pass if cancellation was already observed.
+    if (m_DeadlineTimer && KeReadStateEvent(&m_DeadlineStop))
+        return;
     This->StreamPassCallback();
 }
 
@@ -789,6 +954,11 @@ CStreamEngine::ScheduleNextPass()
     // relative time at arm, and protect actual processing with the callback floor.
     m_R5FloorHns = 0;
     m_R5WakeDueHns = 0;
+    if (m_DeadlineTimer)
+    {
+        m_DeadlineTargetHns = currentTime + (ULONGLONG)(-delay);
+        m_DeadlineLocalWaitUsed = false;
+    }
     if (lowFrameCandidate && (legacyLowFrameCandidate ? m_PacketSize != 192 : m_R52WakeLeadAllowed) &&
         m_LastRenderNotifyHns &&
         m_LastRenderNotifyHns >= m_StartTime && m_LastRenderNotifyHns <= currentTime)
@@ -805,7 +975,8 @@ CStreamEngine::ScheduleNextPass()
     }
 
     // Start the timer for our next pass! Note the timer isn't periodic.
-    inTimerQueue = WdfTimerStart(m_NotificationTimer, delay);
+    inTimerQueue = ArmStreamTimer(delay,
+        m_R5WakeDueHns ? m_R5WakeDueHns : m_DeadlineTargetHns);
 
     // We shouldn't be scheduling our next pass if the timer was previously still pending
     ASSERT(inTimerQueue == FALSE);
@@ -926,6 +1097,7 @@ PAGED_CODE_SEG
 CRenderStreamEngine::~CRenderStreamEngine()
 {
     PAGED_CODE();
+    StopDeadlineWorker();
     DetachDelivery();
 }
 
@@ -940,6 +1112,7 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
 {
     PAGED_CODE();
     // Allocation/failure/reallocation starts with no reusable geometry.
+    m_DeadlineEligible = false;
     m_RenderPeriodBytesPerSec = 0;
     m_RenderPeriodPacketSize = 0;
     m_RenderPeriodHns = 0;
@@ -998,6 +1171,7 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
                 f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
             m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mapped;
             m_R52WakeLeadAllowed = m_R52LowFrameCandidate;
+            m_DeadlineEligible = period >= 10000 && frames == mapped;
         }
         PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
                            allocation, m_FirstPacketOffset);
@@ -1010,6 +1184,8 @@ PAGED_CODE_SEG
 VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount)
 {
     PAGED_CODE();
+    StopDeadlineWorker();
+    m_DeadlineEligible = false;
     PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, TRUE);
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
     m_R52LowFrameCandidate = false;

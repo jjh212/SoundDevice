@@ -258,6 +258,27 @@ protected:
     ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
     ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time
     ULONGLONG           m_R5WakeLeadHns = 0; // bounded wake-excess estimate
+    // Research D01: only the validated 52-frame mapped Ultra geometry uses
+    // the waitable timer worker. Lifecycle owners join it before freeing data.
+    bool                m_DeadlineEligible = false;
+    PEX_TIMER           m_DeadlineTimer = nullptr;
+    HANDLE              m_DeadlineThread = nullptr;
+    PETHREAD            m_DeadlineThreadObject = nullptr;
+    KEVENT              m_DeadlineStop;
+    KEVENT              m_DeadlineReady;
+    KEVENT              m_DeadlineStart;
+    ULONGLONG           m_DeadlineTargetHns = 0;
+    bool                m_DeadlineLocalWaitUsed = false;
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    NTSTATUS StartDeadlineWorker();
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    VOID StopDeadlineWorker();
+    static VOID DeadlineThreadStart(PVOID Context);
+    static EVT_WDF_OBJECT_CONTEXT_CLEANUP DeadlineTimerCleanup;
+    __drv_maxIRQL(DISPATCH_LEVEL)
+    BOOLEAN ArmStreamTimer(LONGLONG Delay, ULONGLONG AbsoluteWakeHns);
+    __drv_maxIRQL(DISPATCH_LEVEL)
+    VOID HandleStreamWake();
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;
