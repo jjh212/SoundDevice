@@ -393,33 +393,62 @@ function Assert-StagedRollback {
 }
 # Non-audio snapshot is created before rollback, even when later recovery
 # hangs or a worker is still alive. Do not imply a final complete manifest.
+# 7-Zip is the only archive backend; no .NET/Compress-Archive fallback.
+function Resolve-7Zip {
+ $p=Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+ if(Test-Path -LiteralPath $p -PathType Leaf){return $p}
+ $cmd=Get-Command 7z.exe -CommandType Application -ErrorAction SilentlyContinue|Select-Object -First 1
+ if($cmd){return $cmd.Source}
+ throw '7-Zip (7z.exe) not found. Existing evidence is retained.'
+}
+function New-7ZipArchive([string]$folder,[string]$dest,[string]$format,[switch]$Split) {
+ $seven=Resolve-7Zip
+ $options=@('a',('-t'+$format),'-mx=3','-y','-bsp0')
+ if($Split){$options+= '-v400m'}
+ Push-Location -LiteralPath $folder
+ try{
+  Checked $seven ($options+@($dest,'.\*')) ($dest+'.create.log')
+ }finally{Pop-Location}
+ $first=if($Split){$dest+'.001'}else{$dest}
+ if(-not(Test-Path -LiteralPath $first -PathType Leaf)){throw "7-Zip archive missing: $first"}
+ Checked $seven @('t','-bsp0',$first) ($dest+'.test.log')
+}
+function Export-Review7Zip([string]$dest,[string]$state,[switch]$Strict,[string]$RawIdentity='') {
+ # Stage only non-audio evidence outside the experiment tree. Preserve the
+ # staging folder on failure, without modifying the collected originals.
+ $stage=$dest+'.stage.'+[guid]::NewGuid().ToString('N')
+ New-Item -ItemType Directory -Path $stage|Out-Null
+ $skipped=New-Object 'System.Collections.Generic.List[string]'
+ foreach($f in Get-ChildItem -LiteralPath $experiment -Recurse -File){
+  if($f.Name -in @('P1.etl','P2.bin','MockSpool.bin')){continue}
+  $rel=Rel $experiment $f.FullName
+  $target=Safe-Join $stage $rel
+  try{
+   $beforeLength=$f.Length;$beforeWrite=$f.LastWriteTimeUtc
+   $sourceStream=[IO.File]::Open($f.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+   try{
+    New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force|Out-Null
+    $output=[IO.File]::Open($target,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    try{$sourceStream.CopyTo($output)}finally{$output.Dispose()}
+    $after=Get-Item -LiteralPath $f.FullName
+    if($after.Length -ne $beforeLength -or $after.LastWriteTimeUtc -ne $beforeWrite -or (Get-Item -LiteralPath $target).Length -ne $beforeLength){throw 'Source changed or copy incomplete'}
+   }finally{$sourceStream.Dispose()}
+  }catch{
+   if(Test-Path -LiteralPath $target){Remove-Item -LiteralPath $target -Force}
+   $skipped.Add("UNAVAILABLE $rel : $($_.Exception.Message)")
+   if($Strict){throw}
+  }
+ }
+ $status=@("State=$state","VerifiedCollection=$verifiedCollection",'Archive backend=7-Zip; audio omitted.','Pre-recovery snapshot does not assert final recovery.')
+ Atomic-Text (Join-Path $stage 'CaptureSnapshotStatus.txt') (($status+@($skipped)) -join [Environment]::NewLine)
+ if($RawIdentity){Atomic-Text (Join-Path $stage 'RawArchiveIdentity.txt') $RawIdentity}
+ New-7ZipArchive $stage $dest 'zip'
+ Remove-Item -LiteralPath $stage -Recurse -Force
+}
 function Export-ObservationSnapshot([string]$state) {
  if($script:snapshotMade -or -not $observerStarted){return}
  $dest=$experiment+'_'+$stamp+'_CaptureReview.zip'
- Add-Type -AssemblyName System.IO.Compression.FileSystem
- $archive=[IO.Compression.ZipFile]::Open($dest,[IO.Compression.ZipArchiveMode]::Create)
- $skipped=New-Object 'System.Collections.Generic.List[string]'
- try{
-  foreach($f in Get-ChildItem -LiteralPath $experiment -Recurse -File){
-   if($f.Name -in @('P1.etl','P2.bin','MockSpool.bin')){continue}
-   $rel=Rel $experiment $f.FullName
-   try{
-    # Capture only stable readable files; incomplete/open files are explicitly
-    # listed, never silently presented as verified evidence.
-    $beforeLength=$f.Length;$beforeWrite=$f.LastWriteTimeUtc
-    $sourceStream=[IO.File]::Open($f.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
-    try{
-     $entry=$archive.CreateEntry($rel,[IO.Compression.CompressionLevel]::Optimal)
-     $output=$entry.Open()
-     try{$sourceStream.CopyTo($output)}finally{$output.Dispose()}
-    }finally{$sourceStream.Dispose()}
-    $after=Get-Item -LiteralPath $f.FullName
-    if($after.Length -ne $beforeLength -or $after.LastWriteTimeUtc -ne $beforeWrite){$skipped.Add("CHANGED $rel")}
-   }catch{$skipped.Add("UNAVAILABLE $rel : $($_.Exception.Message)")}
-  }
-  $entry=$archive.CreateEntry('CaptureSnapshotStatus.txt');$writer=[IO.StreamWriter]::new($entry.Open())
-  try{$writer.WriteLine("State=$state");$writer.WriteLine("VerifiedCollection=$verifiedCollection");$writer.WriteLine('Pre-recovery snapshot; final recovery/whole archive not asserted. Audio omitted.');foreach($item in $skipped){$writer.WriteLine($item)}}finally{$writer.Dispose()}
- }finally{$archive.Dispose()}
+ Export-Review7Zip $dest $state
  $script:snapshotMade=$true
  Write-Host "CAPTURE_REVIEW_AVAILABLE=$dest SHA256=$(Hash $dest)"
 }
@@ -511,6 +540,8 @@ function Install-ForTrials {
 try{
  New-Item -ItemType Directory -Path $work -Force|Out-Null
  Write-Host "RESULT_ROOT=$experiment"
+ $seven=Resolve-7Zip
+ Write-Host "ARCHIVE_BACKEND=$seven"
  Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $work 'Run_STEP08_T01_Stable180.ps1')
  $finalRoot='D:\SoundDeviceLab\P01_Final68f180'
  $finalReceipt=Read-Json (Join-Path $finalRoot 'TesterContract.json')
@@ -686,35 +717,24 @@ exit /b %errorlevel%
    $archiveBase=$experiment+'_'+$stamp
    $manifest=Join-Path $experiment 'FileHashes.csv'
    New-Manifest $experiment $manifest @($manifest)
-   Add-Type -AssemblyName System.IO.Compression.FileSystem
-   $zip=$archiveBase+'.zip'
-   [IO.Compression.ZipFile]::CreateFromDirectory($experiment,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
-   $zipHash=Hash $zip
-   $reviewZip=$archiveBase+'_Review.zip'
-   $review=[IO.Compression.ZipFile]::Open($reviewZip,[IO.Compression.ZipArchiveMode]::Create)
-   try{
-    foreach($file in Get-ChildItem -LiteralPath $experiment -Recurse -File){
-     if($file.Name -in @('P1.etl','P2.bin')){continue}
-     [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($review,$file.FullName,(Rel $experiment $file.FullName),[IO.Compression.CompressionLevel]::Optimal)
-    }
-    $entry=$review.CreateEntry('RawArchiveIdentity.txt');$writer=[IO.StreamWriter]::new($entry.Open())
-    try{$writer.WriteLine("RawArchive=$([IO.Path]::GetFileName($zip))");$writer.WriteLine("SHA256=$zipHash");$writer.WriteLine("Bytes=$((Get-Item -LiteralPath $zip).Length)")}finally{$writer.Dispose()}
-   }finally{$review.Dispose()}
-   Write-Host "SEND_REVIEW_ONLY=$reviewZip SHA256=$(Hash $reviewZip)"
-   $parts=@()
-   if((Get-Item -LiteralPath $zip).Length -gt 400MB){
-    $seven=Join-Path $env:ProgramFiles '7-Zip\7z.exe'
-    if(-not(Test-Path -LiteralPath $seven)){throw '7-Zip unavailable; raw archive retained'}
-    & $seven a -t7z -mx=0 -v400m ($zip+'.7z') $zip
-    if($LASTEXITCODE -ne 0){throw 'Split failed; raw archive retained'}
-    $parts=@(Get-ChildItem -LiteralPath $archiveParent -File -Filter ([IO.Path]::GetFileName($zip)+'.7z.*')|Sort-Object Name)
-    if($parts.Count -lt 2){throw 'Split files missing'}
-    for($i=0;$i -lt $parts.Count;$i++){
-     if($parts[$i].Name -cne ([IO.Path]::GetFileName($zip)+'.7z'+('.{0:D3}' -f ($i+1))) -or $parts[$i].Length -le 0 -or ($i -lt $parts.Count-1 -and $parts[$i].Length -ne 400MB)){throw 'Split part sequence/size mismatch'}
-    }
+   # Direct 7z volume archive: no intermediate ZIP, no recompression.
+   $raw=$archiveBase+'.7z'
+   New-7ZipArchive $experiment $raw '7z' -Split
+   # Enumerate by prefix and match exact numeric suffix separately.
+   $parts=@(Get-ChildItem -LiteralPath $archiveParent -File -Filter ([IO.Path]::GetFileName($raw)+'.*')|Where-Object {$_.Name -match '\.\d{3,}$'}|Sort-Object Name)
+   if(-not $parts.Count){throw '7-Zip volumes missing'}
+   for($i=0;$i -lt $parts.Count;$i++){
+    if($parts[$i].Name -cne ([IO.Path]::GetFileName($raw)+('.{0:D3}' -f ($i+1))) -or $parts[$i].Length -le 0 -or $parts[$i].Length -gt 400MB -or ($i -lt $parts.Count-1 -and $parts[$i].Length -ne 400MB)){throw '7-Zip volume sequence/size mismatch'}
    }
-   Atomic-Json ($archiveBase+'_Transfer.json') @{RawArchive=$zip;RawSHA256=$zipHash;Parts=@($parts|ForEach-Object {@{Name=$_.Name;Bytes=$_.Length}});ReviewArchive=$reviewZip;ReviewSHA256=(Hash $reviewZip);RawPolicy='LOCAL ONLY; actual app PCM; do not upload or publish';Recovery=$recovery;RecoveryJournalRetained=(Test-Path -LiteralPath $journal)}
-   Write-Host "LOCAL_RAW=$zip SHA256=$zipHash"
+   $volumes=@($parts|ForEach-Object {@{Name=$_.Name;Bytes=$_.Length;SHA256=(Hash $_.FullName)}})
+   $identity=[ordered]@{Format='7z';Compressor='7-Zip';FirstVolume=$parts[0].Name;VolumeBytes=400MB;Parts=$volumes}
+   $rawIdentity=$identity|ConvertTo-Json -Depth 8
+   $reviewZip=$archiveBase+'_Review.zip'
+   Export-Review7Zip $reviewZip 'FINAL_WITH_RECOVERY_DISPOSITION' -Strict -RawIdentity $rawIdentity
+   $reviewHash=Hash $reviewZip
+   Write-Host "SEND_REVIEW_ONLY=$reviewZip SHA256=$reviewHash"
+   Atomic-Json ($archiveBase+'_Transfer.json') @{Compressor='7-Zip';RawFormat='7z';RawArchive=$parts[0].FullName;RawSHA256=$volumes[0].SHA256;RawSHA256Scope='First volume only; see Parts for all SHA256';Parts=$volumes;ReviewArchive=$reviewZip;ReviewSHA256=$reviewHash;RawPolicy='LOCAL ONLY; actual app PCM; do not upload or publish';Recovery=$recovery;RecoveryJournalRetained=(Test-Path -LiteralPath $journal)}
+   Write-Host "LOCAL_RAW_FIRST_VOLUME=$($parts[0].FullName) VOLUMES=$($parts.Count)"
   }catch{$code=2;Write-Warning "ARCHIVE_HOLD: $($_.Exception.Message); repeat command without new measurement"}
  }
  Write-Host "T01_EXIT=$code OBSERVER_EXIT=$($collection.ObserverExit) P01=$($collection.P01) RECOVERY=$recovery"
