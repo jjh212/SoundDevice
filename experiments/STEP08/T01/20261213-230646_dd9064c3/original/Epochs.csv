@@ -1,0 +1,2 @@
+epoch,begin_qpc,end_qpc,worker_exit,forced,analysis_exit,frames,tail_frames,terminal_reason,route,meta_valid
+1,343013538979,343359380697,0,0,0,719984,612,2,1,1
