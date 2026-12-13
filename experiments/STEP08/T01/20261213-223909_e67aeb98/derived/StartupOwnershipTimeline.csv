@@ -1,0 +1,23 @@
+sequence,qpc,kind,packet,bytes_or_current,detail,ntstatus,interpretation
+3,326480316405,13,4294967295,0,0,3221225485,unparsed request before allocation
+5,326480316531,2,4294967295,408,4096,0,configure 2 slots
+6,326480339431,16,0,0,2,0,base Run before
+7,326480339513,3,4294967295,0,0,0,source RUN
+8,326480339596,10,4294967295,0,0,0,bind
+9,326480339615,16,1,0,3,0,base Run after
+10,326480340783,13,1,0,3,0,KS write packet1
+11,326480340877,14,1,0,3,0,ACX callback packet1
+12,326480340961,15,1,0,515,0,slot1 valid only
+13,326480357212,6,0,0,0,3221225534,packet0 invalid
+14,326480357637,13,2,1,66051,0,KS write packet2
+15,326480357657,14,2,1,66051,0,ACX callback packet2
+16,326480357663,15,2,1,66307,0,both slots valid
+17,326480373497,6,1,408,1,0,packet1 valid fault retained
+18,326480374034,13,3,2,131331,0,KS write packet3
+19,326480374049,14,3,2,131331,0,ACX callback packet3
+20,326480374053,15,3,2,131843,0,registration success
+21,326480383713,6,2,408,1,0,packet2 valid fault retained
+22,326480388747,13,4,3,197123,0,KS write packet4
+23,326480388763,14,4,3,197123,0,ACX callback packet4
+24,326480388767,15,4,3,197379,0,registration success
+25,326480400395,6,3,408,1,0,packet3 valid fault retained

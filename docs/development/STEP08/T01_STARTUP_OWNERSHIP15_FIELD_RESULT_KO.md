@@ -1,0 +1,23 @@
+# STEP08 — StartupOwnership15 실측 실패 및 최초 KS 요청·ACX 콜백 일치 확인
+[English](T01_STARTUP_OWNERSHIP15_FIELD_RESULT.md)
+
+2026-12-13 KST. [구현](T01_STARTUP_OWNERSHIP15_IMPLEMENTATION_KO.md) 8bfe134e311991bbdaef4e203b1f5d9dfccf1835, 독립 지시 4bfd9551552ebe62e409c2a2272131d199d55bf5. 실험 20261213-223909_85c0c42c/run 20261213-223909_e67aeb98. T01 FAIL_OR_UNPROVEN, T02 보류. 진단 실험은 새 원인분리 정보를 확보했으나 공급 실패. 기존 SingleHost 성공 후보 보존.
+
+## 실행 및 실제 결과
+제품/관측기 cc076c1d8a0f86df522bd8e676d074f257aac585, runner cec7cd13257a353676bb1a5e7ab2a7bf3e3d6681/blob7f0829203b90f53bf4bdda285258fba7b2a133b4. Windows 증분 빌드/기존 인증서 서명/설치/mock/15초 관측/복구/7z 완료. observer C4101 1건. 실제 SYS SHA256 1997E36592FF0E1F78B296DE84CF17D28E03DF066D5135DA09AFF8D511616927, INF 2D6B596D81D07D7902AFF74EAB50518ACE64A280B0EB34F4EF8B824D7DFC60FA, CAT F5A3156FB5A35301FDB2C7FCFBC203B8ED9F8B5F92A5BF38D7CF30AFE646DD5B, observer A79C24CD334DEFF7AD6E286440DA0EE126BD5A00AEBCA1313BC2DB259580DD1B. 기존 signer 0E68E3B06A37FF62454387597B7BB463242015CB 재사용. runner exit0, observer exit1.
+- 48kHz/24bit/24 container stereo, 2×408B ACX packets=68f. WASAPI legal target68, init/start 성공, buffer148f, preroll ReleaseBuffer 성공 QPC326480334488, Start begin326480334560/end326480341106. 1881924 submitted frames,27673 events, timeout0, requester_failed0/invalidation0. 공급 성공 증거 아님.
+- Enter326722342176/cutoff326872342176,10MHz,15000ms. 준비 실패3, 관측 성공0, P1/P2 0, B31 3(최초 packet0, 후속334/839 valid slot이지만 fault 유지), reason6. format notices0/generation0, 준비 미확증. 48kHz 고정에서도 최초 오류 재현. 준비 시작→Enter26.3957475s(설정 포함). ARM hold326500919693, 관측 ARM0, 반복 억제 성공. 460 lifecycle rows, 166 observation, source1 only, max RUN1, lost/malformed/sequence discontinuity0. 관측기 종료 전 마지막 source trace row까지 fault1. 공유 엔진 snapshots 5개: 초기2 current480/no active; 후속3 current68/requester1/Chrome0. 관측 구간 추가 snapshot 없음; Chrome 실제 기여/라우팅/최종 mixer 입증 불가. Chrome이 관측 내내 미재생했다고 단정하지 않음.
+- P01 불충족, P02~06 정상 공급 기반 비교 불가. 복구 PCM144072/144072 exact, SELF_RECOVERY=PASS, FUNCTIONAL_CORE_PASS_ROUTING_DIFFERENCE_RECORDED, journal 없음. 의도적 routing 차이 기록. 후보 독점 회귀 미실행.
+
+## 새 핵심 증거
+[원본 SourceLifecycle 상태](/experiments/STEP08/T01/20261213-223909_e67aeb98/original/SourceLifecycleStatus.txt), [최초 경계](/experiments/STEP08/T01/20261213-223909_e67aeb98/original/epoch_1/Boundary.csv), [파생 startup timeline](/experiments/STEP08/T01/20261213-223909_e67aeb98/derived/StartupOwnershipTimeline.csv).
+1. seq3 kind13 QPC326480316405, packet MAXULONG, STATUS_INVALID_PARAMETER(0xc000000d), base state0, packetCount0: **할당 전 파싱 실패 1건**. 이 값은 원요청 패킷 번호가 아니라 진단 sentinel. 실제 요청 종류/verb/size/번호 및 완료 상태 미확정. seq4 stop/reset, seq5 configure.
+2. seq6 base Run 전 state2/current0/slots0, seq7 source RUN, seq8 bind, seq9 base Run 후 state3/current0/slots0. QPC326480339615에서 base RUN 완료. seq10 KS packet1 QPC326480340783, seq11 ACX callback packet1 QPC326480340877, seq12 registration SUCCESS QPC326480340961 detail515=state3+slot1 mask2+next0. 실제 base RUN 후 첫 확인된 KS write가 packet1이며 ACX도 같은 번호를 받음.
+3. seq13 packet0 invalid QPC326480357212, STATUS_DATA_ERROR. 이후 seq14~24 KS2/3/4와 콜백2/3/4 및 등록 결과 성공, seq17/21/25 packet1/2/3 valid인데 submission_fault1. 확인된 4개 KS→ACX callback 번호 대응 4/4 일치. GetCurrentPacket kind17 0건(호출 부재를 모든 OS 경계의 부재로 확대 해석하지 않음). 최초 오류 후 정상 slot 등록은 지속되나 fault가 남아 P2 없음.
+4. 확인 가능한 원요청에서 packet0→callback 누락이 발견되지 않았다. 그러나 seq3 미해석 요청 및 실제 첫 slot0 PCM 소유권은 미확정. WASAPI preroll 성공은 해당 slot0 release 증거 아님. KS 요청 누락/실제 유효 PCM 부재/ACX 프리롤 계약 차이를 구분할 추가 근거 필요. packet1을 slot0으로 재해석하거나 ARM을 늦추거나 fault reset, 샘플 누락·복제·생성 금지. 이번 결과로 수정 확정하지 않음.
+
+## 무결성
+libarchive로 실제 원본 219/Review212/CaptureReview184 파일 추출. raw manifest218/218 size/hash 일치, Review 존재209/209 일치, 9개 P1.etl/P2.bin/MockSpool.bin 의도 제외. raw 2057449B SHA256 7A1B4F54FD03834F2A03479F739C00C5FE4744A90E68F078A43BA59B10C63294; Review1001283B C9408807E44B538D1ED9BEDB6EF134A3608B42FC6E9974766BDE8844941EEA98; CaptureReview950405B AAAD397A6A94D0A146405D47B36A171D55A74FDC972D5B91C0C9D9C064B782D4. 전달 해시 전부 일치. 공개 가능한 원본5개 Git blob 일치 확인 후 등록 및 파생 timeline. SourceLifecycle.csv SHA256 7092479aff943ca5fd0b5f9d3acd7fa54a8b68a4bab82d57b5a8c78d36ac86be, Request_1/Request.log 307f311f95fceccc1037b45ee6315768c026d3b7bdce77a540d8b6150f0ca307, epoch_2/Boundary.csv 215903f878c3ddf3f070aa01bcd4f24e86a8c237f1cf1e01c9269a3cfca3b7c2, epoch_3/Boundary.csv 6072eb00b8e3638dd4e83f74bea752bd88cd6020e0e5431d91fccc2177d8207b. 전체 PCM/ETL/archives 공개 금지, 설계자 로컬 보존. 성공 PCM 없음; ETL 공식 독립 재디코딩 미수행.
+
+## 다음 구현
+SingleHost68f 공급 성공 기반 유지. 할당 전 seq3의 미해석 요청을 실제 property verb/size 및 요청 lifecycle 근거와 비교하여 최초 유효 release 의미 확정. 최초 packet0 실재 소유권 증거 확보 전 제품 등록 변경 금지. 이번 실패만 반복하는 시험 금지. 사용자 재생 조작 요구 금지. 현재 결과 등록 외 제품/관측기 추가 변경 없음. 독립 검증 요청.
