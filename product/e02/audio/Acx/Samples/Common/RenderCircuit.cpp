@@ -574,6 +574,10 @@ Return Value:
         pinCfg.Communication = AcxPinCommunicationSink;
         pinCfg.Category = &KSCATEGORY_AUDIO;
         pinCfg.PinCallbacks = &pinCallbacks;
+        // T01 candidate: this virtual sink has one physical render boundary.
+        // Advertise capacity to ACX before stream creation, not by choosing an app.
+        // Shared coexistence must be proven; a rejected client is not a pass.
+        pinCfg.MaxStreams = 1;
 
         WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, CODEC_PIN_CONTEXT);
         attributes.EvtCleanupCallback = CodecR_EvtPinContextCleanup;

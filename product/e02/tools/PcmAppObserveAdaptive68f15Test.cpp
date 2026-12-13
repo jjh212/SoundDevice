@@ -823,7 +823,9 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
         x=render->ReleaseBuffer(n,0);
         if(FAILED(x)){if(requestInvalidated(x))state->reopen.store(true);probeHr(o,"render_release_buffer",x);o.flush();hr(x,"request ReleaseBuffer");}submitted+=n;
     };
+    o<<"preroll_begin_qpc="<<qpc()<<"\npreroll_frames="<<buffer<<'\n';o.flush();
     fill(buffer);
+    o<<"preroll_release_success_qpc="<<qpc()<<'\n';o.flush();
     bool started=false;struct StopGuard{IAudioClient3* c;bool& started;std::ostream& o;~StopGuard(){if(started){o<<"stop_begin_qpc="<<qpc()<<'\n';auto h=c->Stop();probeHr(o,"stop",h);o<<"stop_end_qpc="<<qpc()<<'\n';o.flush();}}} guard{c.Get(),started,o};
     if(obsolete()){o<<"disposition=WINDOW_CLOSED_BEFORE_START\n";return;}
     o<<"start_begin_qpc="<<qpc()<<'\n';o.flush();h=c->Start();o<<"start_end_qpc="<<qpc()<<'\n';probeHr(o,"start",h);o.flush();if(requestInvalidated(h))state->reopen.store(true);hr(h,"request Start");started=true;
@@ -925,7 +927,7 @@ static bool exportSourceDiag(const fs::path& root,uint64_t lost,uint64_t start,u
 
 struct LiveSourceState {
     std::mutex lock;
-    uint64_t seq=0,zeroSession=0,zeroTick=0,acceptedSession=0,acceptedId=0,acceptedTick=0;
+    uint64_t seq=0,lastTick=0,zeroSession=0,zeroTick=0,acceptedSession=0,acceptedId=0,acceptedTick=0;
     uint32_t running=UINT32_MAX,acceptedRate=0;
     bool discontinuity=false;
     // Only actual source lifecycle snapshots can clear a proven fault.
@@ -948,7 +950,7 @@ static VOID WINAPI onLiveSource(PEVENT_RECORD e){
     for(;;){
         auto it=st->pending.find(st->seq+1);if(it==st->pending.end())break;
         auto v=it->second;st->pending.erase(it);++st->seq;
-        auto tick=diag64(v,4),session=diag64(v,10);st->running=v[12];
+        auto tick=diag64(v,4),session=diag64(v,10);st->running=v[12];st->lastTick=tick;
         const auto id=diag64(v,6);
         // ARM rows have no source id; do not clear a source fault on re-ARM.
         // STOP/destroy or a real source state change may remove the blocker.
@@ -997,6 +999,16 @@ public:
             win(EnableTraceEx2(h_,&SourceDiagProvider,EVENT_CONTROL_CODE_ENABLE_PROVIDER,TRACE_LEVEL_VERBOSE,0,0,0,nullptr),"EnableTrace SourceLive");
         }catch(...){stop();throw;}
     }
+    bool queryHealthy(ULONG& status,uint64_t& loss){
+        // Query the existing ETW controller's real loss counters. Do not reuse
+        // the live session's start/stop properties or impose a silence timeout.
+        struct Query { EVENT_TRACE_PROPERTIES props; wchar_t logger[256]; wchar_t file[1792]; } q{};
+        q.props.Wnode.BufferSize=sizeof(q);q.props.LoggerNameOffset=offsetof(Query,logger);q.props.LogFileNameOffset=offsetof(Query,file);
+        status=h_?ControlTraceW(h_,name_.c_str(),&q.props,EVENT_TRACE_CONTROL_QUERY):ERROR_INVALID_HANDLE;
+        loss=uint64_t(q.props.EventsLost)+q.props.LogBuffersLost+q.props.RealTimeBuffersLost;
+        if(loss){std::lock_guard<std::mutex> l(state->lock);state->discontinuity=true;}
+        return status==ERROR_SUCCESS&&!loss&&state->opened.load()&&!state->done.load();
+    }
     void stop(){
         if(h_){ULONG r=ControlTraceW(h_,name_.c_str(),p_,EVENT_TRACE_CONTROL_STOP);h_=0;
             lost=uint64_t(p_->EventsLost)+p_->LogBuffersLost+p_->RealTimeBuffersLost+(r!=ERROR_SUCCESS);}
@@ -1025,7 +1037,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     if(!mock)requester=std::thread(requestSequence,reqState,root,std::wstring(adapter),start);
     struct RequestGuard{std::shared_ptr<RequestState> state;std::thread& t;~RequestGuard(){state->stop.store(true);if(t.joinable())t.detach();}} requestGuard{reqState,requester};
     bool readinessSeen=false;uint64_t zeroProofTick=0,readyTick=0;
-    unsigned previousArmHold=0;
+    unsigned previousArmHold=0;bool traceQueryOK=false;uint64_t evidenceAfter=0;
     std::vector<Attempt> attempts;std::vector<FormatNotice> notices;
     auto noticeState=std::make_shared<NoticeState>();std::thread watcher;
     if(!mock)watcher=std::thread(watchFormats,noticeState,root,std::wstring(adapter));
@@ -1047,7 +1059,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         while(noticeCount<snap.size()){auto tick=snap[noticeCount++].tick;notify<<tick<<','<<ms(LONGLONG(tick)-LONGLONG(start))<<'\n';notify.flush();notices.push_back({tick});retryAt=now;changed=true;}
         const uint64_t mixGeneration=noticeState->mixGeneration.load();
         if(mixGeneration!=seenMixGeneration){seenMixGeneration=mixGeneration;changed=true;event("ACTUAL_MIX_DESCRIPTOR_CHANGED",attempts.size(),std::to_string(mixGeneration));}
-        if(changed){reqState->generation.fetch_add(1);if(prompted)reqState->allow.store(true);}
+        if(changed){evidenceAfter=now;reqState->generation.fetch_add(1);if(prompted)reqState->allow.store(true);}
     };
     for(;;){
         auto now=nowQ();collectNotices(now);
@@ -1059,9 +1071,14 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         // Observe the proven driver blocker independently of worker existence.
         // Keep the global deadline and source trace alive while no ARM is useful.
         unsigned armHold=0;
-        if(!mock&&sourceTrace){
+        if(!mock&&sourceTrace&&now>=displayAt){
+            ULONG status=0;uint64_t loss=0;const bool healthy=sourceTrace->queryHealthy(status,loss);
+            if(healthy!=traceQueryOK||!healthy)event(healthy?"SOURCE_TRACE_QUERY_OK":"SOURCE_TRACE_QUERY_UNCERTAIN",attempts.size(),"status="+std::to_string(status)+" loss="+std::to_string(loss));
+            traceQueryOK=healthy;
+        }
+        if(!mock&&sourceTrace&&traceQueryOK){
             auto& st=*sourceTrace->state;std::lock_guard<std::mutex> l(st.lock);
-            if(st.seq&&!st.discontinuity&&st.pending.empty()){
+            if(st.opened.load()&&!st.done.load()&&st.seq&&!st.discontinuity&&st.pending.empty()&&st.lastTick>=evidenceAfter){
                 if(st.running>1&&st.running!=UINT32_MAX)armHold=1;
                 else if(st.running==1&&!st.faultedRunning.empty())armHold=2;
             }
@@ -1076,7 +1093,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             const UINT32 rate=reqState->activeRate.load(),target=mapped68(rate);
             const uint64_t generation=reqState->generation.load(),attempt=reqState->attemptTick.load();
             {std::lock_guard<std::mutex> l(st.lock);
-                if(!st.discontinuity&&st.pending.empty()&&session){
+                if(traceQueryOK&&st.opened.load()&&!st.done.load()&&!st.discontinuity&&st.pending.empty()&&st.lastTick>=evidenceAfter&&session){
                     permit=!reqState->allow.load()&&get32(view.p->stage)==Waiting&&st.running==0&&st.zeroSession==session&&st.zeroTick;
                     zero=st.zeroTick;
                     const uint64_t engine=uint64_t(get64(view.p->engine68Tick)),last=uint64_t(get64(view.p->last)),checked=nowQ();
