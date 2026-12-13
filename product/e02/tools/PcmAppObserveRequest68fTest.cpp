@@ -694,6 +694,7 @@ static void requestOne(const fs::path& root,const std::wstring& adapter,const st
     sessionsEvidence(d.Get(),dir/L"SessionsBefore.csv",&other,&req,&chrome);
     o<<"chrome_before="<<chrome<<"\nother_before="<<other<<"\nrequester_before="<<req<<'\n';o.flush();
     if(other){o<<"disposition=OTHER_ACTIVE_DO_NOT_REQUEST\n";state->failed.store(true);return;}
+    o<<"order_evidence="<<(phase==1?(chrome?"CHROME_ALREADY_ACTIVE_NOT_REQUESTER_FIRST":"NO_CHROME_ACTIVE_BEFORE_REQUEST"):(chrome?"CHROME_ACTIVE_BEFORE_REQUEST":"CHROME_NOT_ACTIVE_BEFORE_REQUEST"))<<'\n';o.flush();
     requestSnapshot(d.Get(),o,"BEFORE_INIT");
     Handle event;event.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);if(!event.h)win(GetLastError(),"request event");
     ComPtr<IAudioClient3> c;HRESULT h=d->Activate(__uuidof(IAudioClient3),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf()));probeHr(o,"activate",h);o.flush();hr(h,"request client3");
@@ -702,7 +703,7 @@ static void requestOne(const fs::path& root,const std::wstring& adapter,const st
     if(!w.p)throw std::runtime_error("null mix format");
     probeFormat(o,"mix",w.p);probePeriods(c.Get(),w.p,"mix",o);
     bool float32=w.p->wFormatTag==WAVE_FORMAT_IEEE_FLOAT;
-    if(w.p->wFormatTag==WAVE_FORMAT_EXTENSIBLE&&w.p->cbSize>=22)float32=IsEqualGUID(reinterpret_cast<WAVEFORMATEXTENSIBLE*>(w.p)->SubFormat,KSDATAFORMAT_SUBTYPE_IEEE_FLOAT)!=0;
+    if(w.p->wFormatTag==WAVE_FORMAT_EXTENSIBLE&&w.p->cbSize>=22)float32=IsEqualGUID(reinterpret_cast<WAVEFORMATEXTENSIBLE*>(w.p)->SubFormat,GUID{0x00000003,0x0000,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}})!=0;
     if(w.p->nSamplesPerSec!=48000||w.p->nChannels!=2||w.p->wBitsPerSample!=32||w.p->nBlockAlign!=8||!float32){
         o<<"disposition=NOT_48K_STEREO_FLOAT32_MIX_NO_REQUEST\n";o.flush();state->failed.store(true);return;
     }
@@ -773,6 +774,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     const uint64_t start=nowQ(),deadline=start+uint64_t(freq)*(mock?3:180);
     {std::ofstream f(root/L"ObservationStart.txt");f<<"start_qpc="<<start<<"\nqpc_frequency="<<freq<<"\nplanned_deadline_qpc="<<deadline<<'\n';}
     uint64_t cutoff=deadline,stopSignal=0;bool stopped=false,early=false,blocked=false;
+    requestPid=GetCurrentProcessId();
     auto reqState=std::make_shared<RequestState>();std::thread requester;
     if(!mock)requester=std::thread(requestSequence,reqState,root,std::wstring(adapter),start);
     struct RequestGuard{std::shared_ptr<RequestState> state;std::thread& t;~RequestGuard(){state->stop.store(true);if(t.joinable())t.detach();}} requestGuard{reqState,requester};
@@ -849,7 +851,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         if(now>=displayAt){
             displayAt=now+uint64_t(freq);
             try{auto v=appResource();supervisorResources<<v.q<<','<<v.cpu<<','<<v.idle<<','<<v.kernel<<','<<v.user<<','<<v.ws<<','<<v.priv<<','<<v.peak<<'\n';supervisorResources.flush();}catch(const std::exception& e){event("SUPERVISOR_RESOURCE_ERROR",attempts.size(),"counter unavailable");}
-            auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?((now>=uint64_t(get64(p->last))&&now-std::min(now,uint64_t(get64(p->last)))>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
+            auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:180)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
             std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" last_gap_ms="<<recentGap<<" P01=PENDING ESC=STOP\n"<<std::flush;
