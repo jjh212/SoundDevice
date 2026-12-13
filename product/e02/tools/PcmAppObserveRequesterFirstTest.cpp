@@ -610,7 +610,7 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
         // No numerical acceptance threshold; correlate with session/lifecycle
         // and exact P1/P2 comparison. No protected/unselected PCM access.
         {std::ofstream out(dir/L"MixedSignalMarkers.csv");
-         out<<"first_p1_qpc,last_p1_qpc,first_p2_qpc,last_p2_qpc,first_frame,frames,p1_equals_p2,requester_left_997,requester_right_1499,chrome_left_431,chrome_right_659,left_rms,right_rms\n";
+         out<<"first_p1_qpc,last_p1_qpc,first_p2_qpc,last_p2_qpc,first_frame,frames,p1_equals_p2,requester_left_997,requester_right_1499,exploratory_left_431,exploratory_right_659,left_rms,right_rms\n";
          constexpr double tau=6.2831853071795864769;constexpr unsigned n=48000;
          std::array<double,4> cs{},sn{};double sumL=0,sumR=0;uint32_t count=0;uint64_t first=0,fp1=0,fp2=0,lp1=0,lp2=0,expected=0;bool equal=true;
          auto reset=[&](){cs={};sn={};sumL=sumR=0;count=0;equal=true;};
@@ -921,46 +921,6 @@ public:
     }
     ~LiveSourceTrace(){stop();}
 };
-static void makeChromeSignal(const fs::path& root){
-    // Original nonprotected 45-second stereo tone. No browser automation or
-    // autoplay override; one deliberate click, media ends automatically.
-    constexpr uint32_t rate=48000,n=rate*45,bytes=n*4;
-    std::ofstream wav(root/L"ChromeSignal.wav",std::ios::binary);
-    auto u16=[&](uint16_t v){wav.write(reinterpret_cast<const char*>(&v),2);};
-    auto u32=[&](uint32_t v){wav.write(reinterpret_cast<const char*>(&v),4);};
-    wav.write("RIFF",4);u32(36+bytes);wav.write("WAVEfmt ",8);u32(16);u16(1);u16(2);u32(rate);u32(rate*4);u16(4);u16(16);wav.write("data",4);u32(bytes);
-    constexpr double tau=6.2831853071795864769;
-    for(uint32_t k=0;k<n;++k){
-        double gain=.01*std::min({1.0,double(k)/480.0,double(n-1-k)/480.0});
-        int16_t l=int16_t(std::lround(32767*gain*std::sin(tau*431.0*(k%rate)/rate)));
-        int16_t r=int16_t(std::lround(32767*gain*std::sin(tau*659.0*(k%rate)/rate)));
-        wav.write(reinterpret_cast<const char*>(&l),2);wav.write(reinterpret_cast<const char*>(&r),2);
-    }
-    wav.close();if(!wav)throw std::runtime_error("Chrome signal WAV");
-    std::ofstream html(root/L"ChromeSignal.html");
-    html<<R"HTML(<!doctype html><html lang="ko"><meta charset="utf-8"><title>DSDPCM 68f Chrome test</title>
-<style>body{font:24px system-ui;margin:10vh auto;max-width:760px;padding:24px}button{font:inherit;padding:24px;width:100%}p{line-height:1.6}</style>
-<h1>DSDPCM 68f Chrome test</h1><p>68f 선행 확인 후 열린 시험 페이지입니다. 아래 버튼을 한 번 누르세요. 45초 후 자동 종료됩니다. YouTube는 재생하지 마세요.</p>
-<button id="go">시험 음원 재생 (START)</button><p id="status">재생 대기</p><audio id="a" preload="none"></audio>
-<script>const a=document.getElementById('a'),b=document.getElementById('go'),s=document.getElementById('status');b.onclick=async()=>{b.disabled=true;a.src='ChromeSignal.wav';try{await a.play();s.textContent='재생 중 - 45초 후 자동 종료';}catch(e){s.textContent='재생 실패: '+e;b.disabled=false;}};a.onended=()=>{s.textContent='재생 종료. 그대로 두세요.';a.removeAttribute('src');a.load();};a.onerror=()=>{s.textContent='시험 음원 오류. 콘솔 로그 확인.';};</script></html>)HTML";
-    html.flush();if(!html)throw std::runtime_error("Chrome signal page");
-}
-static bool launchChromeSignal(const fs::path& root,uint64_t releaseTick){
-    auto now=nowQ();if(now>=releaseTick)return false;
-    auto expires=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()+int64_t(1000.0*double(releaseTick-now)/freq);
-    const auto page=root/L"ChromeSignal.html";
-    std::ifstream f(page,std::ios::binary);std::string html((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());f.close();
-    const auto pos=html.rfind("</html>");if(pos==std::string::npos)return false;
-    html.insert(pos,"<script>const expires="+std::to_string(expires)+";function expire(){if(Date.now()>=expires){b.disabled=true;if(a.hasAttribute('src')){a.pause();a.removeAttribute('src');a.load();}s.textContent='Test window ended.';return true;}return false;}b.addEventListener('click',e=>{if(expire()){e.preventDefault();e.stopImmediatePropagation();}},true);setInterval(expire,250);expire();</script>");
-    {std::ofstream w(page,std::ios::binary|std::ios::trunc);w<<html;w.flush();if(!w)return false;}
-    wchar_t path[32768]{};DWORD n=GetEnvironmentVariableW(L"SDPCM_REQUEST_CHROME_EXE",path,DWORD(std::size(path)));
-    if(!n||n>=std::size(path)||!fs::is_regular_file(path))return false;
-    std::wstring cmd=quote(path)+L" --new-window "+quote((root/L"ChromeSignal.html").wstring());
-    STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
-    if(!CreateProcessW(path,cmd.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi))return false;
-    CloseHandle(pi.hThread);CloseHandle(pi.hProcess);return true;
-}
-
 static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     bool mock=mockKind!=0;
     if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new output directory required");
@@ -968,7 +928,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     std::ofstream supervisorResources(root/L"SupervisorResources.csv");supervisorResources<<"qpc,process_cpu_100ns,system_idle_100ns,system_kernel_100ns,system_user_100ns,working_set_bytes,private_bytes,peak_working_set_bytes\n";
     auto event=[&](const char* name,size_t n,const std::string& detail){events<<qpc()<<','<<name<<','<<n<<','<<detail<<'\n';events.flush();};
     std::unique_ptr<LiveSourceTrace> sourceTrace;
-    if(!mock){makeChromeSignal(root);try{sourceTrace=std::make_unique<LiveSourceTrace>(root/L"SourceLifecycle.etl");}catch(const std::exception& e){logText(root/L"SourceLifecycleError.txt",e.what());}}
+    if(!mock){try{sourceTrace=std::make_unique<LiveSourceTrace>(root/L"SourceLifecycle.etl");}catch(const std::exception& e){logText(root/L"SourceLifecycleError.txt",e.what());}}
     const uint64_t start=nowQ(),deadline=start+uint64_t(freq)*(mock?3:180);
     {std::ofstream f(root/L"ObservationStart.txt");f<<"start_qpc="<<start<<"\nqpc_frequency="<<freq<<"\nplanned_deadline_qpc="<<deadline<<'\n';}
     uint64_t cutoff=deadline,stopSignal=0;bool stopped=false,early=false,blocked=false;
@@ -976,7 +936,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     auto reqState=std::make_shared<RequestState>();std::thread requester;
     if(!mock)requester=std::thread(requestSequence,reqState,root,std::wstring(adapter),start);
     struct RequestGuard{std::shared_ptr<RequestState> state;std::thread& t;~RequestGuard(){state->stop.store(true);if(t.joinable())t.detach();}} requestGuard{reqState,requester};
-    bool chromePageAttempted=false,chromePageLaunched=false;uint64_t zeroProofTick=0,joinCueTick=0;
+    bool joinCueIssued=false;uint64_t zeroProofTick=0,joinCueTick=0;
     std::vector<Attempt> attempts;std::vector<FormatNotice> notices;
     auto noticeState=std::make_shared<NoticeState>();std::thread watcher;
     if(!mock)watcher=std::thread(watchFormats,noticeState,root,std::wstring(adapter));
@@ -1008,19 +968,16 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
                     permit=!reqState->allow.load()&&get32(view.p->stage)==Waiting&&st.running==0&&st.zeroSession==session&&st.zeroTick;
                     zero=st.zeroTick;
                     uint64_t engine=uint64_t(get64(view.p->engine68Tick)),last=uint64_t(get64(view.p->last));
-                    join=reqState->allow.load()&&!chromePageAttempted&&st.running==1&&st.acceptedSession==session&&st.acceptedTick>zeroProofTick&&st.acceptedId&&
+                    join=reqState->allow.load()&&!joinCueIssued&&st.running==1&&st.acceptedSession==session&&st.acceptedTick>zeroProofTick&&st.acceptedId&&
                          engine>zeroProofTick&&now>=engine&&now-engine<=uint64_t(freq)*3&&
                          last>zeroProofTick&&now>=last&&now-last<=uint64_t(freq)&&get32(view.p->rate)==48000&&get32(view.p->packet)==68&&get64(view.p->frames)>0;
                     accepted=st.acceptedTick;id=st.acceptedId;
                 }
             }
             if(permit){zeroProofTick=zero;event("RUN_ZERO_ARM_CONFIRMED",attempts.size(),std::to_string(zero));reqState->allow.store(true);}
-            if(join){chromePageAttempted=true;joinCueTick=nowQ();
+            if(join){joinCueIssued=true;joinCueTick=nowQ();
                 event("REQUESTER_FIRST_68F_READY",attempts.size(),"source="+std::to_string(id)+" accepted_qpc="+std::to_string(accepted));
-                try{chromePageLaunched=launchChromeSignal(root,start+uint64_t(freq)*150);}catch(const std::exception& e){event("CHROME_PAGE_ERROR",attempts.size(),e.what());}
-                event(chromePageLaunched?"CHROME_PAGE_LAUNCHED":"CHROME_PAGE_LAUNCH_FAILED",attempts.size(),"actual playback must be observed");
-                std::cout<<"\n68f READY: Click START on the Chrome test page. Do not play YouTube.\n"<<std::flush;
-                if(!chromePageLaunched)std::wcout<<L"Chrome launch failed. Open this page in Chrome only: "<<(root/L"ChromeSignal.html").wstring()<<L"\n"<<std::flush;
+                std::cout<<"\n========== 68f READY: PLAY YOUTUBE NOW ==========\n"<<std::flush;
             }
         }
         if(mockKind==1&&now-start>=uint64_t(freq)*2){esc=true;}
@@ -1074,7 +1031,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:180)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
-            std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" last_gap_ms="<<recentGap<<" P01=PENDING ESC=STOP"<<(!mock&&!stopped?(chromePageAttempted?" | 68f READY: Chrome test page START once; see page path if launch failed":reqState->allow.load()?" | WAIT 68f evidence; keep Chrome audio closed":" | WAIT driver RUN=0; keep Chrome audio closed"):"")<<"\n"<<std::flush;
+            std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" last_gap_ms="<<recentGap<<" P01=PENDING ESC=STOP"<<(!mock&&!stopped?(now>=start+uint64_t(freq)*150?" | REQUEST RELEASED / observe recovery":joinCueIssued?(now>=start+uint64_t(freq)*130?" | YouTube: pause if possible; observation continues":" | 68f READY: PLAY YOUTUBE NOW (once)") :reqState->allow.load()?" | WAIT 68f evidence; YouTube paused":" | WAIT driver RUN=0; YouTube paused"):"")<<"\n"<<std::flush;
         }
         Sleep(25);
     }
@@ -1138,7 +1095,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     // transition may be right-censored with no new PCM at cutoff.
     {std::ofstream f(root/L"Unrecovered.csv");f<<"last_active_epoch,last_p2_qpc,cutoff_qpc,elapsed_ms,notices_after_last,disposition\n";if(prev<attempts.size()){auto& a=attempts[prev].timing;unsigned n=0;for(auto& x:notices)if(x.tick>a.last&&x.tick<=cutoff)++n;f<<prev+1<<','<<a.last<<','<<cutoff<<','<<ms(LONGLONG(cutoff)-LONGLONG(a.last))<<','<<n<<",END_TAIL_REVIEW_REQUIRED\n";}else f<<"0,0,"<<cutoff<<",,"<<notices.size()<<",NO_PCM_UNPROVEN\n";}
     std::ofstream result(root/L"Results.txt");
-    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds=180\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\nchrome_join_cue_qpc="<<joinCueTick<<"\nchrome_page_launched="<<chromePageLaunched<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict=REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW\ntransition_review_required=1\n";
+    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds=180\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\nchrome_join_cue_qpc="<<joinCueTick<<"\nmanual_youtube_cue_issued="<<joinCueIssued<<"\nchrome_source_identity=NOT_CONTROLLED_YOUTUBE"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict=REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW\ntransition_review_required=1\n";
     return auditOK&&passed?0:1;
 }
 int wmain(int argc,wchar_t** argv){
