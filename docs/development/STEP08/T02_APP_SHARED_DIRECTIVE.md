@@ -22,6 +22,15 @@
 
 64 is an app UI setting, not assumed actual negotiated packet size. Verify actual shared opening and PCM delivery. Preserve Acer X34 P default output.
 
+## Fixed execution sequence — same six steps as T01
+1. DJMAX is already playing.
+2. Designer executes one command.
+3. Runner loads the driver.
+4. Runner prompts to retain Acer X34 P as Windows default, select Sound Device directly in DJMAX and configure Sound Device sample rate.
+5. Designer completes necessary settings and presses Enter. Automatic advance preparation is the implementer's responsibility; Enter signals setup completion.
+6. Measure for 180 seconds after Enter.
+No timed playback start/restart, extra input or separate preparation command. Existing safety rules remain in force.
+
 ## Implementation
 1. Reuse FirstRelease15 candidate3f0e864c160ef55df78dc6bc2cd0c86dd001ec16 and signed SYS SHA256 5DC6A71D9835FF886391C4A820DF06D9E656107305D06E9E3CB887E29F03CFEC. Preserve successful algorithm, MaxStreams=1, mapping and protection/exclusive contracts. Reuse tester/runner, adapt only necessary T02 app identity/routing conditions. No unnecessary product edits/build/signing.
 2. Provide one command. Verify actual DJMAX direct selection/shared opening and P1/P2 delivery during normal playback. Requester-only signal is not DJMAX success. Preserve app/system security and anti-cheat rules. If prohibited under existing rules, do not execute actual game test; distinguish permitted path verification and record reason. No bypass.
