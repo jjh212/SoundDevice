@@ -10,7 +10,7 @@ if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDr
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
 $authority='669f423b6705c346ca7dc79ce0836a738811eb6b'
-$Stage=2
+$Stage=8
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
 $runLock=[IO.File]::Open((Join-Path $root 'AudioCodecFieldUpdate.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 # Independent final root; never migrate, merge or modify prior experiment evidence.
@@ -262,7 +262,7 @@ public static class SdpcmDefaultRoles {
      if(state!=1 || String.IsNullOrEmpty(ids[i])) throw new InvalidOperationException("Inactive default endpoint");
     } catch (Exception ex) {
      // Explicit STEP08 routing selection may change defaults; record unavailable roles.
-     ids[i]="COMMUNICATIONS_UNAVAILABLE:"+ex.HResult.ToString("X8");
+     ids[i]="ROLE_UNAVAILABLE:"+ex.HResult.ToString("X8");
     } finally { if(d!=null) Marshal.ReleaseComObject(d); }
    }
    return ids;
@@ -287,8 +287,7 @@ function Read-Settings([string]$label,$endpoint) {
 }
 function Assert-FunctionalSettings($before,$after) {
  if($before.DeviceFormatBase64 -cne $after.DeviceFormatBase64){throw 'HOLD: Sound Device shared default format differs'}
- # Explicitly selected exclusive render endpoint is independent of the communications role.
- # Keep console/multimedia and device-format checks; report communications differences only.
+ # T01 intentionally changes default routing; preserve observations without claiming restoration.
  for($i=0;$i -lt 2;$i++){
   if($before.DefaultRoles.Normalized[$i] -ine $after.DefaultRoles.Normalized[$i]){Write-Warning "T01 intentional routing: default output role $i differs; recorded, no automatic setting change"}
  }
@@ -298,7 +297,7 @@ function Assert-FunctionalSettings($before,$after) {
 }
 function Communications-Match($before,$after){
  $a=[string]$before.DefaultRoles.Normalized[2];$b=[string]$after.DefaultRoles.Normalized[2]
- return [bool]($a -and $b -and $a -notlike 'COMMUNICATIONS_UNAVAILABLE:*' -and $b -notlike 'COMMUNICATIONS_UNAVAILABLE:*' -and $a -ieq $b)
+ return [bool]($a -and $b -and $a -notlike 'ROLE_UNAVAILABLE:*' -and $b -notlike 'ROLE_UNAVAILABLE:*' -and $a -ieq $b)
 }
 
 function Confirm-RecoveryPCM([string]$label='RecoveryPCM') {
@@ -435,7 +434,7 @@ function Recover-Active {
  $afterSettings=Read-Settings ($tag+'_AfterSettings') $final
  Assert-FunctionalSettings $before $afterSettings
  $communicationsMatch=Communications-Match $before $afterSettings
- $consoleMultimediaMatch=($before.DefaultRoles.Normalized[0] -ieq $afterSettings.DefaultRoles.Normalized[0] -and $before.DefaultRoles.Normalized[1] -ieq $afterSettings.DefaultRoles.Normalized[1] -and $afterSettings.DefaultRoles.Normalized[0] -notlike 'COMMUNICATIONS_UNAVAILABLE:*' -and $afterSettings.DefaultRoles.Normalized[1] -notlike 'COMMUNICATIONS_UNAVAILABLE:*')
+ $consoleMultimediaMatch=($before.DefaultRoles.Normalized[0] -ieq $afterSettings.DefaultRoles.Normalized[0] -and $before.DefaultRoles.Normalized[1] -ieq $afterSettings.DefaultRoles.Normalized[1] -and $afterSettings.DefaultRoles.Normalized[0] -notlike 'ROLE_UNAVAILABLE:*' -and $afterSettings.DefaultRoles.Normalized[1] -notlike 'ROLE_UNAVAILABLE:*')
  Atomic-Json (Join-Path $work ($tag+'_PASS.json')) @{Journal=$j;PCMExactAndClean=$true;DefaultRolesMatch=($communicationsMatch -and $consoleMultimediaMatch);ConsoleMultimediaMatch=$consoleMultimediaMatch;CommunicationsRoleMatch=$communicationsMatch;CommunicationsRoleAdvisoryOnly=$true;DeviceFormatMatch=$true;ActualAppRouteVerified=$false;ExclusivePriorityVerified=$false;LoadedMemoryAttestation=$false}
  Copy-Item -LiteralPath $journal -Destination (Join-Path $work ($tag+'_Journal.json'))
  Remove-Item -LiteralPath $journal
@@ -606,8 +605,8 @@ exit /b %errorlevel%
    $collection=[ordered]@{ContractSHA256=$contractHash;Observation=(Rel $experiment $observation);ManifestSHA256=(Hash $mf);ObserverExit=$rc;P01=$(if(Test-Path -LiteralPath (Join-Path $observation 'Results.txt')){(@(Get-Content -LiteralPath (Join-Path $observation 'Results.txt')|Where-Object {$_ -match '^P01='}) -join '')}else{'UNPROVEN'});UTC=[DateTime]::UtcNow.ToString('o')}
    Atomic-Json $collectionFile $collection
    $collected=$true
-   Write-Host 'Pause the YouTube video before driver restoration (also if observer failed).'
-   $null=Read-Host 'When playback is paused, press Enter'
+   Write-Host 'Close the YouTube playback tab before driver restoration (also if observer failed).'
+   $null=Read-Host 'When the playback tab is closed, press Enter'
    Save-UsageContext 'T01_After'
    Assert-Binding $newSys $newInfHash $newCatHash 'T01_After'
    Recover-Active
