@@ -116,7 +116,7 @@ static void appTiming(const std::vector<AppObservation>& rows,const fs::path& di
 #include <functional>
 #include <mutex>
 struct FormatNotice {uint64_t tick;};
-class FormatWatch final : public IMMNotificationClient {
+class FormatWatch : public IMMNotificationClient {
     volatile LONG refs_=1;
     std::wstring target_;
     std::mutex mutex_;
@@ -197,7 +197,7 @@ static int observeEpoch(const fs::path& dir,const wchar_t* adapter,uint64_t dead
             for(;;){
                 bool progress=consumer.pump(100,receive);auto now=uint64_t(qpc());
                 if(now-res.back().q>=uint64_t(freq))res.push_back(appResource());
-                if(first&&now-first>=uint64_t(freq)*2&&!sampleSessions.load())sampleSessions.store(true);
+                if(first&&!sampleSessions.load())sampleSessions.store(true);
                 if(now>=deadline){window=true;stopAt=now;break;}
                 if(!progress||now-lastStatusCheck>=uint64_t(freq)){
                     lastStatusCheck=now;auto state=consumer.status();
@@ -212,7 +212,7 @@ static int observeEpoch(const fs::path& dir,const wchar_t* adapter,uint64_t dead
         try{terminal=consumer.stopAndDrain(receive);terminalValid=true;}catch(const std::exception& e){stopError=e.what();}
         try{res.push_back(appResource());}catch(...){resourceValid=false;}
         trace.stop();cancelSessions.store(true);if(sessionWorker.joinable())sessionWorker.join();
-        try{defaultAfter=defaultEvidence(d.Get(),dir/L"DefaultAfter.txt");sessionsEvidence(d.Get(),dir/L"SessionsAfter.csv");}catch(const std::exception& e){std::ofstream x(dir/L"RouteEvidenceError.txt");x<<e.what();}
+        try{defaultAfter=defaultEvidence(d.Get(),dir/L"DefaultAfter.txt");auto afterChrome=sessionsEvidence(d.Get(),dir/L"SessionsAfter.csv");if(!chromeActive)chromeActive=afterChrome;}catch(const std::exception& e){std::ofstream x(dir/L"RouteEvidenceError.txt");x<<e.what();}
         // Capture ends here. Defer expensive PCM audit until all epochs finish.
         // Client and trace objects are destroyed before the next ARM.
         timing.arm=arm;timing.first=first;timing.last=last;
@@ -286,7 +286,7 @@ int wmain(int argc,wchar_t** argv){
         }
         auto end=uint64_t(qpc());
         hr(registration.en->UnregisterEndpointNotificationCallback(registration.watch.Get()),"unregister format notification");registration.registered=false;
-        auto notices=registration.watch->snapshot();
+        auto notices=registration.watch.Get()->snapshot();
         {std::ofstream f(root/L"FormatNotifications.csv");f<<"qpc,ms_from_start\n";for(auto& n:notices)f<<n.tick<<','<<(double(n.tick)-double(start))*1000.0/double(freq)<<'\n';}
         {std::ofstream f(root/L"FormatTransitions.csv");f<<"old_epoch,new_epoch,old_rate,old_container,old_valid,old_encoding,new_rate,new_container,new_valid,new_encoding,old_last_p2_qpc,new_first_p1_qpc,new_first_p2_qpc,new_arm_qpc,format_notification_qpc,notification_candidates,notification_to_new_p2_ms,old_to_new_p2_ms,arm_to_new_p2_ms\n";for(size_t i=1;i<timings.size();++i){auto a=timings[i-1],b=timings[i];if(!a.last||!b.first)continue;uint64_t nt=0;unsigned count=0;for(auto& n:notices)if(n.tick>=a.first&&n.tick<=b.first&&(i==1||n.tick>timings[i-2].last)){if(n.tick>=a.last||n.tick>=a.arm){nt=n.tick;++count;}}f<<i<<','<<i+1<<','<<a.rate<<','<<a.bits<<','<<a.valid<<','<<a.encoding<<','<<b.rate<<','<<b.bits<<','<<b.valid<<','<<b.encoding<<','<<a.last<<','<<b.firstP1<<','<<b.first<<','<<b.arm<<',';if(count==1)f<<nt;f<<','<<count<<',';if(count==1)f<<ms(b.first-nt);f<<',';if(b.first>=a.last)f<<ms(b.first-a.last);f<<',';if(b.first>=b.arm)f<<ms(b.first-b.arm);f<<'\n';}}
         std::cout<<"OBSERVATION ENDED: pause/close YouTube; auditing epochs.\n"<<std::flush;
