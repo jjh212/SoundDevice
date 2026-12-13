@@ -317,7 +317,7 @@ void Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes, 
         case Arm: {
             auto entry = SoleDevice();
             if (c->retiring || c != gControl || !entry || !entry->online ||
-                entry->running || c->status.state != StateOpen ||
+                entry->running > 1 || c->status.state != StateOpen ||
                 Queued(c) < c->caps.min_arm_credits)
                 result = STATUS_INVALID_DEVICE_STATE;
             else c->status.state = StateArmed;
@@ -765,6 +765,36 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
         PcmSubmission submission = slot;
         if (slot.valid && slot.packet == packet) slot.valid = FALSE;
         c = gControl;
+        // STEP08: ARM may occur after RUN. Bind at the next actual P1
+        // packet under the existing lock; do not replay or reset the source.
+        // No saved source pointer is needed before this callback.
+        if (Active(c) && c->status.state == StateArmed && !c->source && s->running) {
+            auto entry = SoleDevice();
+            if (!entry || !entry->online || entry->device != s->device) {
+                Terminate(c, StateFault, ReasonDeviceRemovedOrPower);
+                return;
+            }
+            if (entry->running != 1) {
+                Terminate(c, StateFault, ReasonMultipleSources);
+                return;
+            }
+            if (s->protectedContent) {
+                Terminate(c, StateFault, ReasonProtection);
+                return;
+            }
+            if (!SourceValid(s)) {
+                Terminate(c, StateFault, ReasonFormatUnsupportedOrChanged);
+                return;
+            }
+            if (!valid || s->submissionFault) {
+                SourceFault(s, ReasonSubmissionInvalid, packet);
+                // SourceFault cannot terminate an unbound epoch.
+                Terminate(c, StateFault, ReasonSubmissionInvalid, packet, true);
+                return;
+            }
+            c->source = s;
+            TRACE_BOUNDARY(s, 21, packet, packet, 0, 0, STATUS_SUCCESS);
+        }
         if (!Active(c) || c->source != s) return;
         if (s->protectedContent) {
             Terminate(c, StateFault, ReasonProtection);
