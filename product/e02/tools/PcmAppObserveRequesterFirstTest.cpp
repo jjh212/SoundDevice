@@ -5,6 +5,8 @@
 #undef wmain
 #include <audiopolicy.h>
 #include <set>
+#include <iterator>
+#include <map>
 
 static std::wstring endpointId(IMMDevice* d) {
     LPWSTR p=nullptr; hr(d->GetId(&p),"GetId");
@@ -849,6 +851,7 @@ struct LiveSourceState {
     uint64_t seq=0,zeroSession=0,zeroTick=0,acceptedSession=0,acceptedId=0,acceptedTick=0;
     uint32_t running=UINT32_MAX;
     bool discontinuity=false;
+    std::map<uint64_t,std::array<uint32_t,44>> pending;
     std::atomic<bool> done{false},opened{false};
 };
 static VOID WINAPI onLiveSource(PEVENT_RECORD e){
@@ -859,12 +862,18 @@ static VOID WINAPI onLiveSource(PEVENT_RECORD e){
     if(e->UserDataLength!=sizeof(a)){st->discontinuity=true;return;}
     std::memcpy(a.data(),e->UserData,sizeof(a));
     if(a[0]!=1||a[1]<1||a[1]>12){st->discontinuity=true;return;}
-    auto seq=diag64(a,2),tick=diag64(a,4),session=diag64(a,10);
-    if(st->seq&&seq!=st->seq+1)st->discontinuity=true;
-    st->seq=seq;st->running=a[12];
-    if(a[1]==7&&a[12]==0&&a[13]&&a[14]==1&&a[32]==0&&a[33]==0){st->zeroSession=session;st->zeroTick=tick;}
-    if(a[1]==12&&a[12]==1&&a[15]&&a[16]&&!a[17]&&a[18]&&a[20]==48000&&a[25]&&a[30]==68*a[25]&&a[33]==0){
-        st->acceptedSession=session;st->acceptedId=diag64(a,6);st->acceptedTick=tick;
+    const auto seq=diag64(a,2);
+    if(!seq){st->discontinuity=true;return;}
+    if(!st->seq)st->seq=seq-1;
+    if(seq<=st->seq||!st->pending.emplace(seq,a).second||st->pending.size()>4096){st->discontinuity=true;return;}
+    for(;;){
+        auto it=st->pending.find(st->seq+1);if(it==st->pending.end())break;
+        auto v=it->second;st->pending.erase(it);++st->seq;
+        auto tick=diag64(v,4),session=diag64(v,10);st->running=v[12];
+        if(v[1]==7&&v[12]==0&&v[13]&&v[14]==1&&v[32]==0&&v[33]==0){st->zeroSession=session;st->zeroTick=tick;}
+        if(v[1]==12&&v[12]==1&&v[15]&&v[16]&&!v[17]&&v[18]&&v[20]==48000&&v[25]&&v[30]==68*v[25]&&v[33]==0){
+            st->acceptedSession=session;st->acceptedId=diag64(v,6);st->acceptedTick=tick;
+        }
     }
 }
 class LiveSourceTrace {
@@ -936,7 +945,14 @@ static void makeChromeSignal(const fs::path& root){
 <script>const a=document.getElementById('a'),b=document.getElementById('go'),s=document.getElementById('status');b.onclick=async()=>{b.disabled=true;a.src='ChromeSignal.wav';try{await a.play();s.textContent='재생 중 - 45초 후 자동 종료';}catch(e){s.textContent='재생 실패: '+e;b.disabled=false;}};a.onended=()=>{s.textContent='재생 종료. 그대로 두세요.';a.removeAttribute('src');a.load();};a.onerror=()=>{s.textContent='시험 음원 오류. 콘솔 로그 확인.';};</script></html>)HTML";
     html.flush();if(!html)throw std::runtime_error("Chrome signal page");
 }
-static bool launchChromeSignal(const fs::path& root){
+static bool launchChromeSignal(const fs::path& root,uint64_t releaseTick){
+    auto now=nowQ();if(now>=releaseTick)return false;
+    auto expires=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()+int64_t(1000.0*double(releaseTick-now)/freq);
+    const auto page=root/L"ChromeSignal.html";
+    std::ifstream f(page,std::ios::binary);std::string html((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());f.close();
+    const auto pos=html.rfind("</html>");if(pos==std::string::npos)return false;
+    html.insert(pos,"<script>const expires="+std::to_string(expires)+";function expire(){if(Date.now()>=expires){b.disabled=true;if(a.hasAttribute('src')){a.pause();a.removeAttribute('src');a.load();}s.textContent='Test window ended.';return true;}return false;}b.addEventListener('click',e=>{if(expire()){e.preventDefault();e.stopImmediatePropagation();}},true);setInterval(expire,250);expire();</script>");
+    {std::ofstream w(page,std::ios::binary|std::ios::trunc);w<<html;w.flush();if(!w)return false;}
     wchar_t path[32768]{};DWORD n=GetEnvironmentVariableW(L"SDPCM_REQUEST_CHROME_EXE",path,DWORD(std::size(path)));
     if(!n||n>=std::size(path)||!fs::is_regular_file(path))return false;
     std::wstring cmd=quote(path)+L" --new-window "+quote((root/L"ChromeSignal.html").wstring());
@@ -988,7 +1004,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             auto& st=*sourceTrace->state;uint64_t zero=0,accepted=0,id=0;bool permit=false,join=false;
             const uint64_t session=uint64_t(get64(view.p->session));
             {std::lock_guard<std::mutex> l(st.lock);
-                if(!st.discontinuity&&session){
+                if(!st.discontinuity&&st.pending.empty()&&session){
                     permit=!reqState->allow.load()&&get32(view.p->stage)==Waiting&&st.running==0&&st.zeroSession==session&&st.zeroTick;
                     zero=st.zeroTick;
                     uint64_t engine=uint64_t(get64(view.p->engine68Tick)),last=uint64_t(get64(view.p->last));
@@ -1001,9 +1017,10 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             if(permit){zeroProofTick=zero;event("RUN_ZERO_ARM_CONFIRMED",attempts.size(),std::to_string(zero));reqState->allow.store(true);}
             if(join){chromePageAttempted=true;joinCueTick=nowQ();
                 event("REQUESTER_FIRST_68F_READY",attempts.size(),"source="+std::to_string(id)+" accepted_qpc="+std::to_string(accepted));
-                try{chromePageLaunched=launchChromeSignal(root);}catch(const std::exception& e){event("CHROME_PAGE_ERROR",attempts.size(),e.what());}
+                try{chromePageLaunched=launchChromeSignal(root,start+uint64_t(freq)*150);}catch(const std::exception& e){event("CHROME_PAGE_ERROR",attempts.size(),e.what());}
                 event(chromePageLaunched?"CHROME_PAGE_LAUNCHED":"CHROME_PAGE_LAUNCH_FAILED",attempts.size(),"actual playback must be observed");
                 std::cout<<"\n68f READY: Click START on the Chrome test page. Do not play YouTube.\n"<<std::flush;
+                if(!chromePageLaunched)std::wcout<<L"Chrome launch failed. Open this page in Chrome only: "<<(root/L"ChromeSignal.html").wstring()<<L"\n"<<std::flush;
             }
         }
         if(mockKind==1&&now-start>=uint64_t(freq)*2){esc=true;}
@@ -1057,7 +1074,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:180)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
-            std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" last_gap_ms="<<recentGap<<" P01=PENDING ESC=STOP"<<(!mock&&!stopped?(chromePageLaunched?" | Chrome test page: click START once":reqState->allow.load()?" | WAIT 68f evidence; keep Chrome audio closed":" | WAIT driver RUN=0; keep Chrome audio closed"):"")<<"\n"<<std::flush;
+            std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" last_gap_ms="<<recentGap<<" P01=PENDING ESC=STOP"<<(!mock&&!stopped?(chromePageAttempted?" | 68f READY: Chrome test page START once; see page path if launch failed":reqState->allow.load()?" | WAIT 68f evidence; keep Chrome audio closed":" | WAIT driver RUN=0; keep Chrome audio closed"):"")<<"\n"<<std::flush;
         }
         Sleep(25);
     }
@@ -1076,7 +1093,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\n";return ok?0:1;
     }
     bool sourceDiagOK=false;
-    if(sourceTrace){sourceTrace->stop();try{sourceDiagOK=exportSourceDiag(root,sourceTrace->lost,start,cutoff);}catch(const std::exception& e){logText(root/L"SourceLifecycleError.txt",e.what());}}
+    if(sourceTrace){sourceTrace->stop();{std::lock_guard<std::mutex> l(sourceTrace->state->lock);std::ofstream f(root/L"LiveSourceStatus.txt");f<<"last_contiguous_seq="<<sourceTrace->state->seq<<"\npending_rows="<<sourceTrace->state->pending.size()<<"\nrealtime_discontinuity="<<sourceTrace->state->discontinuity<<"\nrealtime_done="<<sourceTrace->state->done.load()<<"\n";}try{sourceDiagOK=exportSourceDiag(root,sourceTrace->lost,start,cutoff);}catch(const std::exception& e){logText(root/L"SourceLifecycleError.txt",e.what());}}
     std::cout<<"Observation ended; auditing saved epochs.\n"<<std::flush;
     if(!live)for(auto& a:attempts)if(a.orphan){
         // Exact logger name and owning PID only. Cleanup is deliberately
