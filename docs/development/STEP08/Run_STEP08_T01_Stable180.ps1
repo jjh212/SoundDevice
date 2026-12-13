@@ -28,8 +28,8 @@ $contractFile=Join-Path $experiment 'ExperimentContract.json'
 $testerReceipt=Join-Path $experiment 'TesterContract.json'
 $hardware='ROOT\AudioCodec'
 $sourceSha='1b54d5327a48c39e5bd0917b99e281bb69a4e7d0'
-$testerSource='24832858deed889b717c9693d39ade240ce8fecd'
-$testerBlob='c521c13459c07b92954b481732884306c5abe652'
+$testerSource='088daee4d8ef5e058831193b2bfc74cc8bcbf700'
+$testerBlob='54766471cac54437755c1b81883232fad8fb5ca8'
 $frozenTesterSource='fe6860492e00ef737db92b62dddaf9e7464a5ac3'
 $frozenTesterHash='C27A3D7C2482EF9862DFCFA0AB88A6CD5C0844FEFFF00D421413D868A47110D8'
 $newSys='5E1EEF88CBF9CF3EFEB6C913E0CAC6CC96E4ED37701CE1F2B4EA3ADB3EDDF380';$newInfHash='0A358EEE6ADFFAFB3E4481C90B7BCA60A138C5C78357900D8CCB746C4976CA85';$newCatHash='2FACF6D34A0C773A0E31A40561105174D98428DB5D279AEB1F82C6C9B218E206'
@@ -45,7 +45,7 @@ $p01Run=Join-Path $root 'STEP07_P01_Turn01_20261212-220440_5b0671f5'
 $latest=Join-Path $root 'STEP07_P02_C02_20261213-013103_1c2745dd'
 $packageOrigin=Join-Path $root 'STEP07_P01_Turn01_20261212-215209_a0ea0d36'
 $collectionFile=Join-Path $experiment 'Collection.json'
-$done=@{};$collection=$null;$verifiedCollection=$false
+$done=@{};$collection=$null;$verifiedCollection=$false;$snapshotMade=$false;$observation=$null;$observerStarted=$false
 $sessions=New-Object 'System.Collections.Generic.HashSet[uint64]'
 $phase='PREFLIGHT';$code=2;$recovery='NOT_NEEDED';$ready=$false;$epoch=0;$archiveState='NOT_STARTED';$testerHash=$null;$contractHash=$null;$err=$null;$recoveryInProgress=$false
 $loadState='ENVIRONMENT_RECORD_ONLY_NO_LOAD_REQUIREMENT'
@@ -391,6 +391,38 @@ function Assert-StagedRollback {
  if((Hash (Join-Path $stagedDir 'AudioCodec.sys')) -cne $restoreSys -or (Hash (Join-Path $stagedDir 'AudioCodec.inf')) -cne $restoreInf -or (Hash (Join-Path $stagedDir 'AudioCodec.cat')) -cne $restoreCat -or (Hash (Join-Path "$env:windir\INF" $stagedInf)) -cne $restoreInf){throw 'Exact staged rollback identity lost'}
  if((Hash (Join-Path $rollbackCopy 'AudioCodec.sys')) -cne $restoreSys -or (Hash (Join-Path $rollbackCopy 'AudioCodec.inf')) -cne $restoreInf -or (Hash (Join-Path $rollbackCopy 'AudioCodec.cat')) -cne $restoreCat){throw 'Rollback package changed'}
 }
+# Non-audio snapshot is created before rollback, even when later recovery
+# hangs or a worker is still alive. Do not imply a final complete manifest.
+function Export-ObservationSnapshot([string]$state) {
+ if($script:snapshotMade -or -not $observerStarted){return}
+ $dest=$experiment+'_'+$stamp+'_CaptureReview.zip'
+ Add-Type -AssemblyName System.IO.Compression.FileSystem
+ $archive=[IO.Compression.ZipFile]::Open($dest,[IO.Compression.ZipArchiveMode]::Create)
+ $skipped=New-Object 'System.Collections.Generic.List[string]'
+ try{
+  foreach($f in Get-ChildItem -LiteralPath $experiment -Recurse -File){
+   if($f.Name -in @('P1.etl','P2.bin','MockSpool.bin')){continue}
+   $rel=Rel $experiment $f.FullName
+   try{
+    # Capture only stable readable files; incomplete/open files are explicitly
+    # listed, never silently presented as verified evidence.
+    $beforeLength=$f.Length;$beforeWrite=$f.LastWriteTimeUtc
+    $input=[IO.File]::Open($f.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    try{
+     $entry=$archive.CreateEntry($rel,[IO.Compression.CompressionLevel]::Optimal)
+     $output=$entry.Open()
+     try{$input.CopyTo($output)}finally{$output.Dispose()}
+    }finally{$input.Dispose()}
+    $after=Get-Item -LiteralPath $f.FullName
+    if($after.Length -ne $beforeLength -or $after.LastWriteTimeUtc -ne $beforeWrite){$skipped.Add("CHANGED $rel")}
+   }catch{$skipped.Add("UNAVAILABLE $rel : $($_.Exception.Message)")}
+  }
+  $entry=$archive.CreateEntry('CaptureSnapshotStatus.txt');$writer=[IO.StreamWriter]::new($entry.Open())
+  try{$writer.WriteLine("State=$state");$writer.WriteLine("VerifiedCollection=$verifiedCollection");$writer.WriteLine('Pre-recovery snapshot; final recovery/whole archive not asserted. Audio omitted.');foreach($item in $skipped){$writer.WriteLine($item)}}finally{$writer.Dispose()}
+ }finally{$archive.Dispose()}
+ $script:snapshotMade=$true
+ Write-Host "CAPTURE_REVIEW_AVAILABLE=$dest SHA256=$(Hash $dest)"
+}
 function Assert-NoLiveTester {
  if(@(Get-Process -Name PcmAppObserveStable180Test,PcmAppObserve180Test,PcmAppObserveTest,PcmFinal68f180Test,PcmPeriodSelect30Test,PcmPeriodCompare60Test,PcmPeriodExploreTest,PcmPSeriesTest,RecoveryStep04Test -ErrorAction SilentlyContinue).Count){throw 'A previous test process is still running; no driver update'}
 }
@@ -621,13 +653,16 @@ exit /b %errorlevel%
    $phase='T01_OBSERVE'
    Write-Host '180s: play/pause/stop/resume and change format freely. Focus console and press ESC to stop early.'
    $observation=Join-Path $work 'T01'
+   $observerStarted=$true
    $rc=Logged $exe @($observation,'--observe-nonprotected-chrome',$instance) (Join-Path $work 'T01_Console.log')
    if(-not(Test-Path -LiteralPath $observation)){throw "Observer failed before evidence directory, exit=$rc"}
+   Assert-NoLiveTester
    $mf=Join-Path $observation 'FileHashes.csv'
    New-Manifest $observation $mf @($mf)
    $collection=[ordered]@{ContractSHA256=$contractHash;Observation=(Rel $experiment $observation);ManifestSHA256=(Hash $mf);ObserverExit=$rc;P01=$(if(Test-Path -LiteralPath (Join-Path $observation 'Results.txt')){(@(Get-Content -LiteralPath (Join-Path $observation 'Results.txt')|Where-Object {$_ -match '^P01='}) -join '')}else{'UNPROVEN'});UTC=[DateTime]::UtcNow.ToString('o')}
    Atomic-Json $collectionFile $collection
    $collected=$true;$verifiedCollection=$true
+   try{Export-ObservationSnapshot 'COLLECTED_BEFORE_RECOVERY'}catch{Write-Warning "CAPTURE_REVIEW_SNAPSHOT_FAILED: $($_.Exception.Message)"}
    Save-UsageContext 'T01_After'
    # Observation evidence committed before recovery; no manual close/Enter.
    Recover-Active
@@ -639,6 +674,7 @@ exit /b %errorlevel%
  $err=$_.Exception.Message;Write-Warning "$phase : $err"
  if(Test-Path -LiteralPath $work){Atomic-Text (Join-Path $work 'Failure.txt') $err}
 }finally{
+ if($observerStarted -and -not $snapshotMade){try{Export-ObservationSnapshot 'PARTIAL_OR_PRE_RECOVERY'}catch{Write-Warning "CAPTURE_REVIEW_SNAPSHOT_FAILED: $($_.Exception.Message)"}}
  if($ready -and -not $recoveryInProgress -and (Test-Path -LiteralPath $journal)){
   try{Recover-Active}catch{$code=2;$recovery='HOLD';Write-Warning "RECOVERY_HOLD: $($_.Exception.Message)"}
  }elseif(Test-Path -LiteralPath $journal){$code=2;$recovery='HOLD';Write-Warning 'RECOVERY_HOLD: journal retained'}
@@ -664,6 +700,7 @@ exit /b %errorlevel%
     $entry=$review.CreateEntry('RawArchiveIdentity.txt');$writer=[IO.StreamWriter]::new($entry.Open())
     try{$writer.WriteLine("RawArchive=$([IO.Path]::GetFileName($zip))");$writer.WriteLine("SHA256=$zipHash");$writer.WriteLine("Bytes=$((Get-Item -LiteralPath $zip).Length)")}finally{$writer.Dispose()}
    }finally{$review.Dispose()}
+   Write-Host "SEND_REVIEW_ONLY=$reviewZip SHA256=$(Hash $reviewZip)"
    $parts=@()
    if((Get-Item -LiteralPath $zip).Length -gt 400MB){
     $seven=Join-Path $env:ProgramFiles '7-Zip\7z.exe'
@@ -678,7 +715,6 @@ exit /b %errorlevel%
    }
    Atomic-Json ($archiveBase+'_Transfer.json') @{RawArchive=$zip;RawSHA256=$zipHash;Parts=@($parts|ForEach-Object {@{Name=$_.Name;Bytes=$_.Length}});ReviewArchive=$reviewZip;ReviewSHA256=(Hash $reviewZip);RawPolicy='LOCAL ONLY; actual app PCM; do not upload or publish';Recovery=$recovery;RecoveryJournalRetained=(Test-Path -LiteralPath $journal)}
    Write-Host "LOCAL_RAW=$zip SHA256=$zipHash"
-   Write-Host "SEND_REVIEW_ONLY=$reviewZip SHA256=$(Hash $reviewZip)"
   }catch{$code=2;Write-Warning "ARCHIVE_HOLD: $($_.Exception.Message); repeat command without new measurement"}
  }
  Write-Host "T01_EXIT=$code OBSERVER_EXIT=$($collection.ObserverExit) P01=$($collection.P01) RECOVERY=$recovery"
