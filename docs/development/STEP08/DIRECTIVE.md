@@ -2,10 +2,10 @@
 English | [한국어](DIRECTIVE_KO.md)
 
 ## Objective
-**Establish actual acquisition and independent consumption compatibility for browsers, games, streaming and music playback.**
+**Verify acquisition-mode compatibility in actual applications and validate the lossless supply performance established in STEP05/06/07 under real application use.**
 
 ## Governing rules and identity
-Repository jjh212/SoundDevice, branch `codex/e02-product-development`. [Overall directive](../../IMPLEMENTATION_DIRECTIVE.md) · [Schedule](../../E02_DEVELOPMENT_SCHEDULE.md) · [Constitution](../../../AGENTS.md).
+Repository jjh212/SoundDevice, branch `codex/step05-07-problem-refinement`. [Overall directive](../../IMPLEMENTATION_DIRECTIVE.md) · [Schedule](../../E02_DEVELOPMENT_SCHEDULE.md) · [Constitution](../../../AGENTS.md).
 Before starting, record the preceding independent approval SHA and actual product SHA. Registration of this document is not authorization to start.
 
 ## Mandatory reuse
@@ -31,10 +31,30 @@ Apply designer-approved policy in [overall directive §4.1–4.3](../../IMPLEMEN
 - Record actual sustained P1→P2 supply, actual mode, accuracy/continuity, supply period and latency at evidenced boundaries for supported apps/formats. Separate shared latency from exclusive performance and assess low-latency feasibility for rhythm games. Reuse valid STEP05 instrumentation/evidence; without app-original/timing evidence, mark T01/T02 and app-original identity unverified. Do not substitute nominal periods for measured latency.
 - Do not execute/bypass anti-cheat games in test-signing state or protected content. If a game or TIDAL actual environment meets a prohibited condition, record non-execution reason and verify only the equivalent route with a permitted independent test program/unprotected signal. Never mark the target app verified on that basis. No standalone UI development or unapproved ABI changes.
 
+### Fixed settings and acquisition boundary
+Windows shared: set Windows default output to DSDPCM (Sound-Device), app inherits default. App shared: select DSDPCM (Sound-Device) explicitly in app, exclusive OFF. App exclusive: same explicit selection, exclusive ON. Standalone app-selected tests use a separate physical DAC as Windows default; concurrent shared/priority tests use Sound Device as default. Shared supplies PCM actually delivered to P1 by Windows Audio Engine; exclusive supplies actually negotiated app PCM, both unchanged P1→P2. No direct interpretation of Sound Control Panel settings, device-side resampling or bit-depth conversion. Distinguish actual exclusive opening from setting ON.
+
+### Seven fixed scenarios
+| ID | YouTube | DJMAX | TIDAL | Check |
+|---|---|---|---|---|
+| T01 | Windows shared | — | — | Default route |
+| T02 | — | App shared | — | App-selected route |
+| T03 | — | — | App exclusive | Exclusive route |
+| T04 | Windows shared | App shared | — | Concurrent mixer output |
+| T05 | Windows shared | — | App shared | Concurrent mixer output |
+| T06 | Windows shared | — | App exclusive | Priority, isolation, shared restoration |
+| T07 | Separate physical DAC | — | App exclusive | No noise/contamination during other default DAC playback |
+
+T06: YouTube playing then TIDAL exclusive request; TIDAL exclusive playing then YouTube request; shared restoration after exclusive release. Record actual OS preemption policy and app reconnection. Do not conflate normal transition epoch termination/restart with abnormal interruption. Retain second exclusive-open rejection and feedback prevention. T04/T05 verify lossless post-mixer PCM, not pre-mixer app originals.
+
+### STEP05–07 performance revalidation
+Designer decision (2026-12-13): FIX all four modes (Ultra, Low-latency, Media, High-quality) at 68f referenced to 48kHz (1.416667ms), round-half-up mapping to actual negotiated rate, retain 1ms declaration. Adopt successful P01 baseline `1cc792f2c234e2e0985143571127f1b17b3d6677` (no C01/C02/C03). P01 100% lossless PCM and uninterrupted supply is the sole supply-performance gate; measure, record and compare all P02–P06. End cumulative individual gates and sequential refinement. Preserve mandatory format, lifecycle, compatibility, safety and recovery requirements of each step.
+Inherit actual approved results from [final 180s baseline test](../STEP05/PROBLEM_REFINEMENT/P01_FINAL_68F_180S_DIRECTIVE.md). Separate signal generation from observation in existing tester to observe real app signals; reuse P1/P2 PCM comparison and timing/resource instrumentation. Mandatory: compatibility requirements and P01 100% exact PCM, zero abnormal interruption/errors. Measure and compare P02 clock/phase/recovery, P03 intervals/>2T, P04 jitter P99/MAX, P05 T01/T12/T02 P50/P99/MAX and P06 CPU/memory. Numerical misses alone do not disqualify. Mark T01/T02 unmeasured without P0 reference signal/timing evidence; no estimates as substitutes. Record actual negotiated format, app version, routing, load, duration, sample counts and boundary differences; compare only comparable conditions directly. App-original bit-perfect requires actual app-output evidence. Full P1→P2 sequence comparison remains mandatory. Minimally correct actual compatibility defects only. Scenario durations are not yet fixed; no arbitrary new numerical gates.
+
 ## Prohibitions
 No protected-content bypass, anti-cheat game testing in test-signing state, high-latency loopback fallback, mandatory particular mode or unauthorized system changes. Retain the common prohibitions and preservation rules of the overall directive.
 
 ## Completion criteria
-Sustained acquisition/delivery in supported ordinary real apps; verify endpoint routing and conditions preventing duplicate playback/feedback; disclose failures, unknowns and limits
+Seven compatibility scenarios; actual negotiated format, routing, exclusive priority, restoration and isolation; P01 100%; measure all P02–P06 and compare against final 180s baseline. Disclose failures, unsupported, unmeasured and limitations.
 
 Register pinned product SHA, actual changes or evidence that no change is required, self-check/actual confirmation results and remaining defects on GitHub; request independent verification. Verifier decides progression. Reuse valid existing evidence and never mark unverified facts PASS. Work budgets are managed separately in the schedule.

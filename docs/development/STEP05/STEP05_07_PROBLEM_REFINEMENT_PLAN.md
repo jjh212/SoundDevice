@@ -5,6 +5,20 @@
 [Constitution](../../../AGENTS.md) · [Overall directive](../../IMPLEMENTATION_DIRECTIVE.md) · [Schedule](../../E02_DEVELOPMENT_SCHEDULE.md) · [STEP05](DIRECTIVE.md) · [STEP06](../STEP06/DIRECTIVE.md) · [STEP07](../STEP07/DIRECTIVE.md).
 This reorganizes the sequence and scope of individual technical experiments, not product design, acceptance criteria or STEP order. Registration performs no product changes or field execution.
 
+## Current execution plan — designer decision 2026-12-13
+Designer decision (2026-12-13): FIX all four modes (Ultra, Low-latency, Media, High-quality) at 68f referenced to 48kHz (1.416667ms), round-half-up mapping to actual negotiated rate, retain 1ms declaration. Adopt successful P01 baseline `1cc792f2c234e2e0985143571127f1b17b3d6677` (no C01/C02/C03). P01 100% lossless PCM and uninterrupted supply is the sole supply-performance gate; measure, record and compare all P02–P06. End cumulative individual gates and sequential refinement. Preserve mandatory format, lifecycle, compatibility, safety and recovery requirements of each step.
+
+68f passed P01 8/8 in the 30s selection test. Final 180s measured acceptance and STEP05–07 completion remain pending.
+
+- 30s selection: 52/56/60/64/68f ×8 rates; P01 passes 52/60/64/68f; reject 56f, adopt 68f. [Measured results](PROBLEM_REFINEMENT/P01_PERIOD_SELECTION_30S_RESULT.md).
+- Final test: 68f ×8 rates, 180 continuous seconds each, 24 minutes. [Final directive](PROBLEM_REFINEMENT/P01_FINAL_68F_180S_DIRECTIVE.md). No per-mode repetition or former 32×60s/focused-long additional gate.
+- P01 8/8 mandatory. Measure, record and compare all P02–P06. Numerical misses alone do not disqualify. Former 20ppm/2ms and mode-specific values remain historical references only.
+- Verify mandatory STEP06 format and STEP07 lifecycle/control contracts using valid existing evidence. No PASS without evidence. After mandatory completion, STEP08 validates compatibility and final measured performance in real use.
+- Preserve safety/recovery/raw-evidence rules. Minimally correct actual defects only.
+
+## Below: former plan preserved verbatim — historical, not active instructions
+Conflicting sequential P refinement, cumulative gates, 52/72/480/4800 mapping, 32-case tests and numerical targets below are superseded by the current plan above. Preserve original text and success/failure/experiment evidence.
+
 ## 0. Designer-mandated operating principles (2026-12-12)
 
 1. **The objective is to pass STEP05–07 by refining and correcting the product.** Individual research, experiments, verification and documentation are means to that end, not independent objectives.
