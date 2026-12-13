@@ -1,0 +1,24 @@
+# STEP08 — T02 180초 실측: 480f PCM 무손실 공급 성공, 독립 요청기 미실행 및 68f 미달
+[English](T02_REFERENCE180_RETEST_FIELD_RESULT.md)
+
+2026-12-14 KST. [재시험 지시](T02_REFERENCE180_PREFLIGHT_RETEST_DIRECTIVE_KO.md) c675ce8881be4e90aa3ce7559518e481a27acdbe, 구현 0b69828f5a3cc7ccf44e514b90423a20143d853d. Experiment 20261214-001336_38618f56/run20261214-002851_56819d7d. **P01 실제 공급 epoch PASS, 통합 FAIL_OR_UNPROVEN. 180초 480f 무손실 공급은 확인, 68f 독립 참조 경로는 미완료.**
+
+## 실행·외부 거부
+제품 3f0e864c160ef55df78dc6bc2cd0c86dd001ec16, SYS SHA256 5DC6A71D9835FF886391C4A820DF06D9E656107305D06E9E3CB887E29F03CFEC, 관측기 15FBAEA8D9A1F0D5A9D844237BD10F732E8632583A7CBBCBE2F46574B8F3E237. 실행기 9fa55d07effaa2cd01894471fe8784b1465596f6/blob6d16cf84c439caf9815ad945180cef6a7fc8fcc9. 기존 빌드·서명 재사용, DriverBuildPerformed=false/DriverSigningPerformed=false. Mock 및 SYS/CAT/INF 서명 검사 성공, 정상 devcon update 성공. 실제 외부 설치 거부 관측되지 않음. 전체 안티치트 호환성 또는 정상 출시 서명 입증은 아님.
+- GameProcessNameObservation.json UTC2026-12-13T15:29:48.6185672Z(KST 2026-12-14 00:29:48), DJMAX RESPECT V PID12520 1건 기록. 게임 실행 또는 안티치트 조작을 시험기가 수행하지 않았다. 이후 실제 게임 관련 활성 세션이 관측되어 당초 독립 참조 조건과 다르다. 이 사실을 숨기지 않되 의도된 정식 DJMAX 시험 성공으로 승격하지 않음.
+- Request_1/Request.log: requester PID16916, QPC391949182730, EXPECTED_PHYSICAL_DEFAULT_NOT_CONFIRMED. Acer 이름 검사에서 요청기 자체 종료, WASAPI InitializeSharedAudioStream까지 도달하지 못함. role0/1/2 조회 HRESULT0이나 target 및 기대 physical 이름 match 모두0. DefaultSample188/188 모두 동일. 실제 기본 출력은 Sound Device가 아닌 별도 동일 endpoint ID였으나 실제 friendly name 원문이 기록되지 않아 Acer 아닌 장치인지 명칭 불일치인지 미확정. 외부 거부가 아닌 관측기 자체 조건 불충족.
+- Sound Device 세션 샘플188건 중 PID12520 inactive8/active180; active requester0, Chrome0, other1. SharedEngine 관측 내165/165 current480/48kHz, target68 LEGAL, requester0, other1. 따라서 DJMAX 프로세스와 동일 PID의 대상 endpoint 활성 세션 및 실제 PCM 공급 동시 확인. 실제 개별 원음 독립 참조/최종 믹서 및 game gameplay 상태 미확증. 원래 참조 신호는 공급하지 않음. 보호 콘텐츠 우회 또는 추가 실제 게임 시험 없음.
+
+## PCM 공급
+Enter392171951194/cutoff393971951194,10MHz, 180000ms. 실제 48kHz PCM24/24 stereo, two2880B packets=480f(10ms). 1 epoch, worker exit0, forced0, failed_attempts0, route0, analysis_exit1, preparation confirmed0, format notices0. SourceLifecycle627행, 관측562, 단일 source id7, max RUN1, fault0, ETW loss/malformed/gap0. B32 initial unsubmitted1, 최초 실제 acx_packet1, B11/B13/B31=0. 최초 slot0의 유효 PCM 부재는 여전히 독립 입증되지 않음.
+- P1/P2 records19667/19667, frames9440160/9440160 exact; prep798720, observed8640000, drain1440. 변형/누락/추가/metadata/sequence 오류0. 18000 observed records per boundary, 모두480f로 target68 mismatch. terminal reason2 정상. P01 epoch PASS, 전체 passed_epochs0/observer exit1/P01 FAIL_OR_UNPROVEN은 route 및 준비/매핑 불충족과 구분.
+- P1/P2 mean9.99998520473/9.99998633813ms, jitter P99 0.6104/0.7369ms, >2T 0/0(실제 T=10ms), unrecovered0/0, rate error +1.47953/+1.36619ppm, phase pp1.2744/1.6055ms. T12 P50/P99/max0.0251/0.4094/0.6617ms. P0 없음(T01/T02 지연 미측정). worker CPU2515.62ms/one-core1.2308%, peak WS13803520/private4485120B. P02~06 비교 자료이며 68f 성능으로 비교하지 않음.
+- 180초 중 실제 format transition0; 다른 rate/전환 복귀/무팝 미검증. 복구144072/144072 exact, SELF_RECOVERY=PASS, journal 없음, FUNCTIONAL_CORE_EVIDENCE_COLLECTED_ROUTE_PRIORITY_UNVERIFIED_REVIEW_PENDING. runner exit0=수집/복구 완료이지 통합 시험 PASS 아님.
+
+## 자료 무결성
+사용자 전송 raw 99617133B SHA256 049D27A5F22BB5B7A94312E85D808E2F0419CDB95D314344A2F34F93E962D2B2, Review1301498B 2B2FBD0B24A0AF42F9CCC6289454EBCF7D7F74D92812794DA46F91BEB9D2540E, CaptureReview1238336B B3A6E672FE5CCB4ADC17B493379952887EFE528ABDF484271416D0CB27D59898, 이전 FailureReview904320B 9E033BCF75A5CB977411CA8D2DF4BEF8E76EEC026FE65CD07615657407183EA9 모두 전송 기록 일치. libarchive 실제 raw761/Review757/Capture729/Failure54 파일 추출. raw manifest760/760, Review 존재754/754 size/hash 일치(PCM 관련6개 의도 제외). 이전 사전차단 archive 자체도 확인. 원음/ETL/전체 archive 공개 등록 금지.
+별도 Python raw 비교: P2 2984B record(8B timestamp+96B Record+2880B PCM), ETL session3/version1/header96/frequency10MHz/frame480/offset0/count2880 chunk 검색. unique19667, duplicate0/extra0/missing0, 각 seq metadata96B+PCM2880B 전수 일치, seq/first_frame/acx_packet1..19667 연속 오류0. ETL 물리적 버퍼 순서 역전1380회 seq 재구성. 공식 Windows ProcessTrace 재실행이 아닌 제한된 raw 검수. 기존 측정기의 loss 상태 이용.
+공개 가능한 실제 원본8개 Git blob 일치 확인 후 experiments/STEP08/T02/20261214-002851_56819d7d/original/에 등록. 추가 원본 SourceLifecycle.csv SHA256 85190f9ea748ad0b35b525bcf58928388d052238949d326265889f6b7224b03a, Boundary.csv cd8977d4b520b272931dd0c81331e15c46340ec4a2448a50dade71e70b8b45f6, SourceLifecycleStatus.txt 1697ce5e2786f1f20dc9dfa630c89f82a0b90ab8e5113025bbf29ba32e21fff1, DelayMetrics.csv d68ba4fbb04ef6c2e7d25c9fc5d8d95e716525ecc3d91a7cbe7f1998d564268e, ObservationScope.txt eef88bf3f60da9cbe47f700690d5303734ede50d3fc0f977a082fcd5b8758401. derived/SessionSummary.csv는 파생 집계.
+
+## 판정 및 후속
+제품 정상 공급 480f 180초의 긍정적 증거 보존. 독립 참조 68f 미달의 직접 원인은 요청기 사전 기본 출력 명칭 확인 실패; 실제 앱 자체의 68f 지원 여부는 별개 미확증. 제품 소스 결함으로 단정하지 않으며 이번 등록 외 수정/재시험 지시 없음. 실제 DJMAX 정식 호환성 미판정(기존 NOT_TESTED_ANTICHEAT 표기는 계획된 정식 시험 미실행을 뜻함; 실제 PID/세션 관측 사실 별도 보존). 독립 검증 요청.

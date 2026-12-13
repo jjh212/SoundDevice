@@ -1,0 +1,9 @@
+role_0_matches_target=0
+role_0_matches_expected_physical=0
+role_0_hr=0
+role_1_matches_target=0
+role_1_matches_expected_physical=0
+role_1_hr=0
+role_2_matches_target=0
+role_2_matches_expected_physical=0
+role_2_hr=0

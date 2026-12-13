@@ -1,0 +1,4 @@
+scope,samples,current_frames,requester_active,other_active,expected_physical_match,interpretation
+all_inactive,8,480,0,0,0,no active target session
+other_active_preparation,15,480,0,1,0,PID12520 active
+observation,165,480,0,1,0,PID12520 active
