@@ -41,11 +41,16 @@ static PhysicalEndpointEvidence physicalEvidence(IMMDevice* ep){
     return v;
 }
 static bool acerModel(const std::wstring& name){
-    std::wstring t;for(wchar_t ch:name)if(!std::iswspace(ch))t+=wchar_t(std::towlower(ch));
     const std::wstring key=L"acerx34p";
-    for(size_t at=t.find(key);at!=std::wstring::npos;at=t.find(key,at+1)){
-        const size_t end=at+key.size();
-        if((at==0||!std::iswalnum(t[at-1]))&&(end==t.size()||!std::iswalnum(t[end])))return true;
+    for(size_t at=0;at<name.size();++at){
+        if(at&&std::iswalnum(name[at-1]))continue;
+        size_t pos=at,k=0;
+        while(k<key.size()&&pos<name.size()){
+            if(std::iswspace(name[pos])){++pos;continue;}
+            if(std::towlower(name[pos])!=key[k])break;
+            ++pos;++k;
+        }
+        if(k==key.size()&&(pos==name.size()||!std::iswalnum(name[pos])))return true;
     }return false;
 }
 static void writePhysical(std::ostream& o,const std::string& p,const PhysicalEndpointEvidence& v){
@@ -844,7 +849,7 @@ static void watchFormats(std::shared_ptr<NoticeState> state,fs::path dir,std::ws
 // Bounded test-only shared render requester. Silent buffers negotiate the
 // public shared period without adding diagnostic tones to app PCM.
 struct RequestState {
-    std::atomic<bool> stop{false},done{false},failed{false},allow{false},reopen{false};
+    std::atomic<bool> stop{false},done{false},failed{false},allow{false},reopen{false},externalRejected{false};
     std::atomic<uint64_t> generation{0},activeGeneration{UINT64_MAX},attemptTick{0};
     std::atomic<UINT32> activeRate{0};
 };
@@ -890,7 +895,7 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     o<<"order_evidence="<<(game?"DJMAX_ALREADY_ACTIVE_PUBLIC_SHARED_REQUEST_ONLY":"REQUESTER_BEFORE_DJMAX_TARGET_SELECTION")<<'\n';o.flush();
     requestSnapshot(d,o,"BEFORE_INIT");
     Handle event;event.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);if(!event.h)win(GetLastError(),"request event");
-    ComPtr<IAudioClient3> c;HRESULT h=d->Activate(__uuidof(IAudioClient3),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf()));probeHr(o,"activate",h);o.flush();hr(h,"request client3");
+    ComPtr<IAudioClient3> c;HRESULT h=d->Activate(__uuidof(IAudioClient3),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf()));probeHr(o,"activate",h);o.flush();if(h==E_ACCESSDENIED)state->externalRejected.store(true);hr(h,"request client3");
     struct Wave{WAVEFORMATEX* p=nullptr;~Wave(){CoTaskMemFree(p);}} w;
     h=c->GetMixFormat(&w.p);probeHr(o,"mix",h);o.flush();hr(h,"request mix");
     if(!w.p)throw std::runtime_error("null mix format");
@@ -909,7 +914,7 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     if(obsolete()){o<<"disposition=WINDOW_CLOSED_BEFORE_INIT\n";return;}
     o<<"initialize_begin_qpc="<<qpc()<<'\n';o.flush();
     h=c->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK,target,w.p,nullptr);
-    o<<"initialize_end_qpc="<<qpc()<<'\n';probeHr(o,"initialize_shared_68",h);o.flush();
+    o<<"initialize_end_qpc="<<qpc()<<'\n';probeHr(o,"initialize_shared_68",h);o.flush();if(h==E_ACCESSDENIED)state->externalRejected.store(true);
     if(FAILED(h)){state->failed.store(true);if(requestInvalidated(h))state->reopen.store(true);o<<"disposition=PUBLIC_SHARED_INITIALIZE_FAILED_NO_FORCE\n";o.flush();requestSnapshot(d,o,"INIT_FAILED");return;}
     h=c->SetEventHandle(event.h);probeHr(o,"set_event",h);o.flush();hr(h,"request SetEventHandle");
     UINT32 buffer=0;h=c->GetBufferSize(&buffer);probeHr(o,"get_buffer_size",h);o<<"buffer_frames="<<buffer<<'\n';o.flush();hr(h,"request buffer size");
@@ -928,7 +933,7 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     o<<"preroll_release_success_qpc="<<qpc()<<'\n';o.flush();
     bool started=false;struct StopGuard{IAudioClient3* c;bool& started;std::ostream& o;~StopGuard(){if(started){o<<"stop_begin_qpc="<<qpc()<<'\n';auto h=c->Stop();probeHr(o,"stop",h);o<<"stop_end_qpc="<<qpc()<<'\n';o.flush();}}} guard{c.Get(),started,o};
     if(obsolete()){o<<"disposition=WINDOW_CLOSED_BEFORE_START\n";return;}
-    o<<"start_begin_qpc="<<qpc()<<'\n';o.flush();h=c->Start();o<<"start_end_qpc="<<qpc()<<'\n';probeHr(o,"start",h);o.flush();if(requestInvalidated(h))state->reopen.store(true);hr(h,"request Start");started=true;
+    o<<"start_begin_qpc="<<qpc()<<'\n';o.flush();h=c->Start();o<<"start_end_qpc="<<qpc()<<'\n';probeHr(o,"start",h);o.flush();if(h==E_ACCESSDENIED)state->externalRejected.store(true);if(requestInvalidated(h))state->reopen.store(true);hr(h,"request Start");started=true;
     state->activeGeneration.store(generation);state->activeRate.store(rate);
     uint64_t last=nowQ();DWORD task=0;
     struct Mmc{HANDLE h=nullptr;~Mmc(){if(h)AvRevertMmThreadCharacteristics(h);}} mm;
@@ -1166,6 +1171,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         auto now=nowQ();collectNotices(now);
         if(noticeState->failed.load()&&!noticeFailureLogged){event("FORMAT_WATCH_UNAVAILABLE",0,"see log");noticeFailureLogged=true;}
         bool enter=false;bool esc=keyboard&&!mock&&enterOrEsc(input,enter);
+        if(!mock&&!stopped&&reqState->externalRejected.load()){event("EXTERNAL_ACCESS_DENIED",attempts.size(),"see request HRESULT; stop without bypass");esc=true;}
         // Readiness is specific to the latest actual format and generation.
         // An old 62f success never qualifies a subsequent 68f/other-rate stream.
         bool currentReady=false;
@@ -1348,7 +1354,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     // transition may be right-censored with no new PCM at cutoff.
     {std::ofstream f(root/L"Unrecovered.csv");f<<"last_active_epoch,last_p2_qpc,cutoff_qpc,elapsed_ms,notices_after_last,disposition\n";if(prev<attempts.size()){auto& a=attempts[prev].timing;unsigned n=0;for(auto& x:notices)if(x.tick>a.last&&x.tick<=cutoff)++n;f<<prev+1<<','<<a.last<<','<<cutoff<<','<<ms(LONGLONG(cutoff)-LONGLONG(a.last))<<','<<n<<",END_TAIL_REVIEW_REQUIRED\n";}else f<<"0,0,"<<cutoff<<",,"<<notices.size()<<",NO_PCM_UNPROVEN\n";}
     std::ofstream result(root/L"Results.txt");
-    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds="<<TransitionObservationSeconds<<"\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<enterReadyTick<<"\nenter_request_generation="<<enterGeneration<<"\nenter_request_rate="<<enterRate<<"\nenter_request_target_frames="<<mapped68(enterRate)<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\napplication_identity=DJMAX_SESSION_EVIDENCE_REVIEW_REQUIRED\nrequester_signal=AUDCLNT_BUFFERFLAGS_SILENT"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\nT02=APP_CONTRIBUTION_AND_MAPPING_REVIEW_REQUIRED\ntransition_review_required=1\n";
+    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds="<<TransitionObservationSeconds<<"\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<enterReadyTick<<"\nenter_request_generation="<<enterGeneration<<"\nenter_request_rate="<<enterRate<<"\nenter_request_target_frames="<<mapped68(enterRate)<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\napplication_identity=DJMAX_SESSION_EVIDENCE_REVIEW_REQUIRED\nrequester_signal=AUDCLNT_BUFFERFLAGS_SILENT"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nexternal_access_denied="<<reqState->externalRejected.load()<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\nT02=APP_CONTRIBUTION_AND_MAPPING_REVIEW_REQUIRED\ntransition_review_required=1\n";
     return auditOK&&passed&&prepared&&mappedObserved&&!reqState->failed.load()?0:1;
 }
 int wmain(int argc,wchar_t** argv){
@@ -1375,7 +1381,7 @@ int wmain(int argc,wchar_t** argv){
             bool spoolOK=false,decodeOK=false;
             {Spool spool(root/L"MockSpool.bin");sdpcm::Record h{};h.payload_bytes=4;uint8_t data[4]={0,0,0,0};spool.push(h,123,data);spool.finish();spoolOK=!spool.failed()&&fs::file_size(root/L"MockSpool.bin")==sizeof(uint64_t)+sizeof(h)+4;}
             {sdpcm::Record h{};h.channels=1;h.container_bits=16;h.valid_bits=16;h.block_align=2;h.encoding=1;uint8_t sample[2]={0,128};double v=0;decodeOK=decodeSample(h,sample,0,v)&&v==-1;}
-            bool physicalNameOK=acerModel(L"Acer X34 P (2- AMD High Definition Audio Device)")&&acerModel(L"Acer X34P")&&!acerModel(L"Acer X34P2")&&!acerModel(L"DSDPCM (Sound-Device)");
+            bool physicalNameOK=acerModel(L"Acer X34 P (2- AMD High Definition Audio Device)")&&acerModel(L"Acer X34P")&&acerModel(L"Acer X34 P AMD High Definition Audio Device")&&!acerModel(L"Acer X34P2")&&!acerModel(L"DSDPCM (Sound-Device)");
             bool mapOK=mapped68(44100)==62&&mapped68(48000)==68&&mapped68(88200)==125&&mapped68(96000)==136&&mapped68(176400)==250&&mapped68(192000)==272&&mapped68(352800)==500&&mapped68(384000)==544&&mapped68(0)==0&&std::string(legal68(68,4,48,480))=="LEGAL"&&std::string(legal68(68,48,48,480))=="ILLEGAL"&&std::string(legal68(68,0,48,480))=="UNKNOWN";
             bool packetOK=packetMatchesMappedPeriod(44100,62,0)&&packetMatchesMappedPeriod(96000,136,0)&&!packetMatchesMappedPeriod(48000,480,0)&&!packetMatchesMappedPeriod(44100,68,0)&&packetMatchesMappedPeriod(48000,20,sdpcm::Eos)&&!packetMatchesMappedPeriod(48000,69,sdpcm::Eos)&&!packetMatchesMappedPeriod(0,0,0);
             bool ok=!esc&&!deadline&&spoolOK&&decodeOK&&mapOK&&packetOK&&physicalNameOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\nmap_and_legality="<<mapOK<<"\npacket_mapping="<<packetOK<<"\nphysical_name_normalization="<<physicalNameOK<<"\n";rc=ok?0:1;
