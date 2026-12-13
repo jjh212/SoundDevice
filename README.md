@@ -39,6 +39,12 @@ DSP, resampling, modulation, EQ, filters, sound-field processing, gain/volume pr
 
 This purpose is the governing criterion for the current development schedule and directives. Existing documents that mandate a particular acquisition method must be revised in accordance with this purpose; preserve historical successes and failures. Record specific schedule amendments and implementation directives separately.
 
+**Current design — designer decision 2026-12-13.** FIX all modes at 68f referenced to 48kHz (1.416667ms); round-half-up mapping to actual negotiated rate; retain 1ms declaration. Adopt successful P01 baseline `1cc792f2c234e2e0985143571127f1b17b3d6677` (no C01/C02/C03). P01 100% lossless PCM and uninterrupted supply is the sole supply-performance gate. Measure, record and compare all P02–P06; end cumulative individual gates and sequential refinement. Prioritize supply stability among qualifying candidates, then latency and resource efficiency. Preserve mandatory format, lifecycle, compatibility, safety and recovery requirements.
+
+Preserve actual PCM delivered by Windows Audio Engine in shared mode and actually negotiated/delivered app PCM in exclusive mode, unchanged P1→P2. No direct Sound Control Panel interpretation or device-side conversion. Distinguish Windows default assignment / app explicit assignment with exclusive OFF / app explicit assignment with exclusive ON.
+
+68f passed P01 8/8 in 30s selection; final measured verdict pending for eight rates ×180 continuous seconds (24 min). No per-mode repetitions. STEP08 combines actual app compatibility and real-use validation against final STEP05–07 measurements. Require P01 100% and compatibility, measure and compare P02–P06; mark T01/T02 unmeasured without P0 evidence.
+
 ## Final product identity — designer-approved (2026-12-10 KST)
 
 | Field | Fixed name |
@@ -55,7 +61,9 @@ Preserve capitalization, spaces, parentheses and hyphens exactly. Apply the rele
 
 ## Status
 
-The E02 72-frame research baseline has been adopted and product development is underway. Research results do not establish final product application compatibility, end-to-end delivery latency, or completion of production signing and distribution. See the [research closure](research/R003_E02_64_CLOSURE.md) and [development schedule](docs/E02_DEVELOPMENT_SCHEDULE.md).
+68f passed P01 8/8 in 30s selection; final measured verdict pending for eight rates ×180 continuous seconds (24 min). No per-mode repetitions. STEP08 combines actual app compatibility and real-use validation against final STEP05–07 measurements. Require P01 100% and compatibility, measure and compare P02–P06; mark T01/T02 unmeasured without P0 evidence.
+
+Preserve E02 72f as historical research evidence.
 
 ## Project documents
 

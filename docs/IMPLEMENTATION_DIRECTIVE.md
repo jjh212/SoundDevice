@@ -1,11 +1,15 @@
 # Sound Device — Overall implementation directive
 English | [한국어](IMPLEMENTATION_DIRECTIVE_KO.md)
 
-2026-12-10 KST. Governed by the [designer-approved purpose](../README.md) and [development constitution](../AGENTS.md). Product branch: `codex/e02-product-development`.
+2026-12-10 KST. Governed by the [designer-approved purpose](../README.md) and [development constitution](../AGENTS.md). Product branch: `codex/step05-07-problem-refinement`.
 
 ## 1. Objective
 **Acquire PCM played on Windows as quickly and accurately as possible at the driver level, and supply it to DSDPCM Sound Engine and DSDPCM Sound Processor with lossless delivery and the lowest achievable latency.**
 Complete an independent Windows PCM supply driver that maximizes time and system resources available to downstream real-time processing. The two products are principal consumers, not exclusive dependencies.
+
+**Current design — designer decision 2026-12-13.** FIX all modes at 68f referenced to 48kHz (1.416667ms); round-half-up mapping to actual negotiated rate; retain 1ms declaration. Adopt successful P01 baseline `1cc792f2c234e2e0985143571127f1b17b3d6677` (no C01/C02/C03). P01 100% lossless PCM and uninterrupted supply is the sole supply-performance gate. Measure, record and compare all P02–P06; end cumulative individual gates and sequential refinement. Prioritize supply stability among qualifying candidates, then latency and resource efficiency. Preserve mandatory format, lifecycle, compatibility, safety and recovery requirements.
+
+68f passed P01 8/8 in 30s selection; final measured verdict pending for eight rates ×180 continuous seconds (24 min). No per-mode repetitions. STEP08 combines actual app compatibility and real-use validation against final STEP05–07 measurements. Require P01 100% and compatibility, measure and compare P02–P06; mark T01/T02 unmeasured without P0 evidence.
 
 ## 2. Product implementation scope
 Windows playback PCM → direct driver acquisition (P1) → lossless low-latency delivery → public PCM consumer interface (P2).
@@ -44,6 +48,8 @@ Principal users are advanced users seeking the lowest latency or highest sound q
 
 Three user-facing routes, two actual acquisition paths (shared/exclusive). Explicit endpoint selection and actual exclusive open are distinct; do not claim mixer bypass or exclusive ownership from explicit selection alone. Explicit app routing takes precedence over default selection for that app, not exclusive ownership over other shared streams.
 
+Preserve actual PCM delivered by Windows Audio Engine in shared mode and actually negotiated/delivered app PCM in exclusive mode, unchanged P1→P2. No direct Sound Control Panel interpretation or device-side conversion. Distinguish Windows default assignment / app explicit assignment with exclusive OFF / app explicit assignment with exclusive ON.
+
 ### 4.2 States and priority
 | ID | State |
 |---|---|
@@ -66,7 +72,7 @@ No standalone Sound Device control panel, settings window or tray UI. Windows an
 | EZ2ON | Yes | No | Application shared |
 | TIDAL | Yes | Yes | Application exclusive (ON), shared (OFF) |
 
-The table is designer-supplied test classification, not verified version-specific app capabilities or product results. Record separate browser/OS per-app routing under actual conditions. Verify representative routes and exclusive preemption/ownership limits in [STEP08](development/STEP08/DIRECTIVE.md). Do not test anti-cheat games in test-signing state or protected content; record limitations. Permitted test programs using equivalent routes may verify the route itself, never substitute for app PASS. Measure actual shared-route latency where boundary evidence permits and assess latency reduction for rhythm games. Do not impose new arbitrary shared numerical limits or force exclusive support. Do not expand ongoing STEP04 or change the existing successful 72-frame baseline.
+The table is designer-supplied test classification, not verified version-specific app capabilities or product results. Record separate browser/OS per-app routing under actual conditions. Verify representative routes and exclusive preemption/ownership limits in [STEP08](development/STEP08/DIRECTIVE.md). Do not test anti-cheat games in test-signing state or protected content; record limitations. Permitted test programs using equivalent routes may verify the route itself, never substitute for app PASS. Measure actual shared-route latency where boundary evidence permits and assess latency reduction for rhythm games. Do not impose new arbitrary shared numerical limits or force exclusive support. Preserve STEP04 and 72f success history. Current STEP08 uses seven YouTube/DJMAX/TIDAL scenarios.
 
 ## 5. Delivery and public consumer contract
 Preserve acquired PCM sample values, frame count/order, channel order, sample rate and valid precision.
@@ -87,6 +93,9 @@ Verify actual delivery with an independent receiver without proprietary DSDPCM d
 | Compatibility | Actual sustained acquisition and consumption for target apps/formats; distinguish failure, unsupported and unverified cases |
 
 These boundaries differ from downstream DSP P0–P8. P0 is the actual PCM supply reference defined by the test (R20 observed submission), P1 actual driver acquisition, P2 actual availability to the independent consumer. T01=P0→P1, T12=P1→P2, T02=P0→P2. Use common or calibrated clocks. Judge T01/T02 and boundary accuracy only where actual P0 data and timing evidence exist. Record unverified app-source identity separately. Never substitute nominal period, buffer capacity or compute time for measured latency. No numerical tolerance for bit-perfect. DAC analog noise is out of scope. Do not mandate existing observations or Sound Processor mode targets as new numerical thresholds for every Sound Device path.
+
+### 6.1 Current measurement contract
+Measure P01 exactness/continuity, P02 clock/phase, P03 intervals/>2T, P04 jitter, P05 T01/T12/T02, P06 CPU/memory. Numerical misses in P02–P06 alone do not disqualify. STEP08 compares with final 180s baseline; full P1→P2 sequence comparison remains mandatory.
 
 ## 7. Common implementation and verification rules
 Reuse working implementations and valid evidence, make only necessary changes, review prior art when selecting new technology, maintain implement→confirm→correct→build/accept sequence. No unnecessary repeated experiments, refactoring or full rebuilds.
