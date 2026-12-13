@@ -153,6 +153,8 @@ struct FormatRegistration {
 #include <condition_variable>
 #include <deque>
 #include <sstream>
+#include <iterator>
+#include <chrono>
 
 // Supervisor and worker are separate processes. All interprocess state is
 // fixed-size, aligned, and accessed using Win32 interlocked operations.
@@ -282,14 +284,14 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
                         }
                         // No source while ARMED is not an error. RUNNING without
                         // P2 is a bounded failed attempt, not a supervisor stop.
-                        if(st.state==sdpcm::StateRunning&&lastPCM&&now-lastPCM>=uint64_t(freq)*3)throw std::runtime_error("running supply timeout 3s");
+                        if(st.state==sdpcm::StateRunning&&now-(lastPCM?lastPCM:m.arm)>=uint64_t(freq)*3)throw std::runtime_error("running supply timeout 3s");
                     }
                 }
                 m.window=shouldStop(shared,deadline)&&!m.sourceEnded;
             }else{m.window=1;}
         }catch(const std::exception& e){m.receiveFailed=1;receiveError=e.what();logText(dir/L"Lifecycle.log",receiveError);}
         set32(shared.stage,Draining);touch(shared);m.stopAt=nowQ();logText(dir/L"Lifecycle.log","STOP_REQUEST");
-        try{m.terminal=consumer.stopAndDrain(receive);m.terminalValid=1;logText(dir/L"Lifecycle.log","STOP_DRAIN_COMPLETE");}
+        try{m.terminal=consumer.stopAndDrain(receive);m.terminalValid=1;if(normalSource(m.terminal.reason))m.sourceEnded=1;logText(dir/L"Lifecycle.log","STOP_DRAIN_COMPLETE");}
         catch(const std::exception& e){m.stopFailed=1;stopError=e.what();logText(dir/L"Lifecycle.log",stopError);}
         if(!armed&&!m.receiveFailed&&!m.window){m.receiveFailed=1;receiveError="ARM_NOT_COMPLETED";}
         touch(shared);try{res.push_back(appResource());}catch(...){m.resourceValid=0;}
@@ -317,6 +319,7 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
 struct EpochTiming {
     uint64_t first=0,last=0,firstP1=0,lastP1=0,arm=0,stop=0,terminal=0,frames=0,tailFrames=0;
     uint32_t rate=0,bits=0,valid=0,encoding=0,channels=0,packet=0,reason=0;
+    uint64_t driverTerminal=0;
     bool exact=false,idle=false,route=false,metaValid=false;
     std::vector<double> first1,last1,first2,last2;
 };
@@ -336,13 +339,13 @@ static void popEdges(const TraceData& p1,const std::vector<AppObservation>& rows
     std::ofstream candidates(dir/L"PopTickCandidates.csv"),summary(dir/L"PopTickEdgeSummary.csv");
     candidates<<"boundary,side,channel,frame,packet_qpc,abs_delta,local_peak,impulse_candidate,attribution\n";
     summary<<"boundary,side,channel,samples,peak_abs,rms,max_delta,zero_samples,candidates,impulses,threshold,baseline_delta_rms,limits\n";
-    if(rows.empty()||!t.rate||!t.channels){summary<<"P1,UNKNOWN,,,,,,,,,,,NO_PCM\nP2,UNKNOWN,,,,,,,,,,,NO_PCM\n";return;}
+    if(!t.rate||!t.channels){summary<<"P1,UNKNOWN,,,,,,,,,,,NO_PCM\nP2,UNKNOWN,,,,,,,,,,,NO_PCM\n";return;}
     using Samples=std::vector<SampleAt>;
     auto collect=[&](bool edge,unsigned ch,bool tail,uint64_t count)->Samples{
-        Samples a; a.reserve(size_t(count));
+        Samples a; a.reserve(size_t(count));bool decodeFailed=false;
         auto add=[&](const sdpcm::Record& h,uint64_t tick,const uint8_t* data,bool backwards){
-            if(tick>cutoff||!h.frame_count)return;
-            for(uint32_t k=0;k<h.frame_count&&a.size()<count;++k){uint32_t i=backwards?h.frame_count-1-k:k;double v=0;if(!decodeSample(h,data+size_t(i)*h.block_align,ch,v)){a.clear();return;}a.push_back({v,h.first_frame+i,tick});}
+            if(decodeFailed||tick>cutoff||!h.frame_count)return;
+            for(uint32_t k=0;k<h.frame_count&&a.size()<count;++k){uint32_t i=backwards?h.frame_count-1-k:k;double v=0;if(!decodeSample(h,data+size_t(i)*h.block_align,ch,v)){a.clear();decodeFailed=true;return;}a.push_back({v,h.first_frame+i,tick});}
         };
         if(edge){
             if(tail){for(auto it=rows.rbegin();it!=rows.rend()&&a.size()<count;++it)add(it->h,it->observed,p2.data()+it->offset+sizeof(uint64_t)+sizeof(sdpcm::Record),true);}
@@ -351,7 +354,7 @@ static void popEdges(const TraceData& p1,const std::vector<AppObservation>& rows
             if(tail){for(auto it=p1.records.rbegin();it!=p1.records.rend()&&a.size()<count;++it){auto& x=it->second;if(x.payload.size()==x.header.payload_bytes)add(x.header,x.header.p1_qpc,x.payload.data(),true);}}
             else for(auto& kv:p1.records){if(a.size()>=count)break;auto& x=kv.second;if(x.payload.size()==x.header.payload_bytes)add(x.header,x.header.p1_qpc,x.payload.data(),false);}
         }
-        if(tail)std::reverse(a.begin(),a.end());return a;
+        if(decodeFailed)a.clear();if(tail)std::reverse(a.begin(),a.end());return a;
     };
     uint64_t n=(t.rate*20ull+999)/1000,baseN=(t.rate*120ull+999)/1000;
     for(unsigned ch=0;ch<t.channels;++ch)for(int tail=0;tail<2;++tail){
@@ -397,8 +400,8 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
         if(h.payload_bytes&&!f.read(reinterpret_cast<char*>(p2.data()+payload),h.payload_bytes))throw std::runtime_error("partial spool payload");
         rows.push_back({h,tick,offset});
         if(h.frame_count){
-            if(tick<=cutoff){if(!t.first){t.first=tick;t.firstP1=h.p1_qpc;t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}
-            t.last=tick;t.lastP1=h.p1_qpc;t.frames+=h.frame_count;}else t.tailFrames+=h.frame_count;
+            if(tick<=cutoff){if(!t.first){t.first=tick;t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}
+            t.last=tick;t.frames+=h.frame_count;}else t.tailFrames+=h.frame_count;
         }
      }}
     const bool window=meta.window!=0,reconnect=meta.sourceEnded!=0,terminalValid=metaValid&&meta.terminalValid,resourceValid=metaValid&&meta.resourceValid;
@@ -406,11 +409,13 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
     const auto terminal=meta.terminal;const auto traceLost=metaValid?meta.traceLost:1;
     const auto arm=meta.arm,first=t.first,last=t.last,stopAt=meta.stopAt;
     const std::string receiveError=(!metaValid||meta.receiveFailed||meta.writerFailed)?"FAILED":"",stopError=(!metaValid||meta.stopFailed)?"FAILED":"";
-    t.arm=arm;t.stop=stopAt;t.terminal=meta.terminalObserved;t.reason=terminal.reason;t.metaValid=metaValid;
+    t.arm=arm;t.stop=stopAt;t.terminal=meta.terminalObserved;t.reason=terminal.reason;t.metaValid=metaValid;t.driverTerminal=terminalValid?terminal.terminal_qpc:0;
         auto p1=loadP1(dir/L"P1.etl",sessionId);
+        for(auto& kv:p1.records){auto& h=kv.second.header;if(!h.frame_count||h.p1_qpc>cutoff)continue;if(!t.firstP1){t.firstP1=h.p1_qpc;if(!t.rate){t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}}t.lastP1=h.p1_qpc;}
         {std::ofstream x(dir/L"Boundary.csv");x<<"version,seq,branch,qpc_lo,qpc_hi,session_lo,session_hi,packet,current,next,running,packet_count,slot_index,slot_valid,slot_packet,flags,eos_bytes,packet_bytes,block_align,eos_submitted,submission_fault,accepted_records,ntstatus,slot_bytes,slot_flags,source_attached\n";for(auto& row:p1.boundary){for(size_t i=0;i<row.size();++i)x<<(i?",":"")<<row[i];x<<'\n';}if(!x)throw std::runtime_error("boundary write");}
         uint64_t matched=0,modified=0,metadata=0,missing=0,extra=0,p1Frames=0,p2Frames=0,sequence=0;
         uint64_t nextFrame=0,nextSeq=0;uint32_t prevPacket=0;bool firstP1=true;
+        uint64_t p2Next=0,p2NextFrame=0;for(auto& row:rows){if(row.h.record_seq!=p2Next||row.h.first_frame!=p2NextFrame)++sequence;p2Next=row.h.record_seq+1;p2NextFrame=row.h.first_frame+row.h.frame_count;}
         for(auto& kv:p1.records){auto& h=kv.second.header;p1Frames+=h.frame_count;if(h.record_seq!=nextSeq||h.first_frame!=nextFrame||(!firstP1&&h.acx_packet!=uint32_t(prevPacket+1)))++sequence;nextSeq=h.record_seq+1;nextFrame=h.first_frame+h.frame_count;prevPacket=h.acx_packet;firstP1=false;}
         for(auto& x:rows){
             p2Frames+=x.h.frame_count;auto it=p1.records.find(x.h.record_seq);
@@ -429,15 +434,15 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
         bool route=chromeActive>0&&defaultAfter;
         bool idle=metaValid&&rows.empty()&&p1.records.empty()&&terminalOk&&chromeActive==0&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!b11&&!b13&&!b31&&receiveError.empty()&&stopError.empty();
         {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":idle?"NO_PCM_UNPROVEN":"FAIL_OR_UNPROVEN")<<"\nT01_ROUTE_EVIDENCE="<<(route?"CHROME_ACTIVE_TARGET_DEFAULT":"UNPROVEN")<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<traceLost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nnormal_source_transition="<<reconnect<<"\nterminal_reason="<<terminal.reason<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
-        {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds=180\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<(rows.empty()?0:rows.back().h.p1_qpc)<<"\nfirst_p1_qpc="<<(rows.empty()?0:rows.front().h.p1_qpc)<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=Windows default endpoint + Chrome active audio session + operator routing; no direct ACX share-mode flag\nP0=UNAVAILABLE\n";
+        {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds=180\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<t.lastP1<<"\nfirst_p1_qpc="<<t.firstP1<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=Windows default endpoint + Chrome active audio session + operator routing; no direct ACX share-mode flag\nP0=UNAVAILABLE\n";
          if(!rows.empty()){auto h=rows.front().h;x<<"sample_rate="<<h.sample_rate_hz<<"\nchannels="<<h.channels<<"\ncontainer_bits="<<h.container_bits<<"\nvalid_bits="<<h.valid_bits<<"\nencoding="<<h.encoding<<"\nblock_align="<<h.block_align<<"\nchannel_mask="<<h.channel_mask<<"\nreference_mapped_68f="<<(68ull*h.sample_rate_hz+24000)/48000<<'\n';std::map<uint32_t,uint64_t> counts;for(auto& v:rows)++counts[v.h.frame_count];for(auto& kv:counts)x<<"actual_frames_"<<kv.first<<"_records="<<kv.second<<'\n';}if(!x)throw std::runtime_error("context write");}
-        if(!rows.empty())appTiming(rows,dir); // failed-run values are partial, never pass evidence
+        if(!rows.empty()){std::vector<AppObservation> observed;for(auto& row:rows)if(row.observed<=cutoff)observed.push_back(row);if(!observed.empty())appTiming(observed,dir);} // failed-run values are partial, never pass evidence
         std::cout<<"P01="<<(exact?"PASS":"FAIL_OR_UNPROVEN")<<" CHROME_ROUTE="<<(route?"OBSERVED":"UNPROVEN")<<" MATCHED="<<matched<<std::endl;
 
     t.exact=exact;t.idle=idle;t.route=route;
     {std::ofstream f(dir/L"ObservationScope.txt");f<<"cutoff_qpc="<<cutoff<<"\nobserved_frames="<<t.frames<<"\npost_cutoff_drain_frames="<<t.tailFrames<<"\nmeta_valid="<<metaValid<<"\n";}
     popEdges(p1,rows,p2,dir,cutoff,t);
-    return exact&&route&&resourceValid?0:idle?3:1;
+    return exact&&route&&resourceValid&&t.frames?0:idle?3:1;
 }
 static std::wstring quote(const std::wstring& s){
     // All arguments here are paths/IDs without embedded quotes or final slash.
@@ -459,7 +464,35 @@ static bool stopOrphanTrace(const fs::path& dir,DWORD pid){
     ULONG rc=ControlTraceW(0,name.c_str(),p,EVENT_TRACE_CONTROL_STOP);
     logText(dir/L"Supervisor.log","orphan trace stop rc="+std::to_string(rc));return rc==ERROR_SUCCESS||rc==ERROR_WMI_INSTANCE_NOT_FOUND;
 }
-struct Attempt {fs::path dir;uint64_t begin=0,end=0;DWORD exit=999;bool forced=false;EpochTiming timing;};
+struct Attempt {fs::path dir;uint64_t begin=0,end=0;DWORD exit=999,pid=0;bool forced=false,orphan=false;EpochTiming timing;};
+struct NoticeState {
+    std::mutex lock;
+    std::vector<FormatNotice> notices;
+    std::atomic<bool> stop{false},done{false},ready{false},failed{false};
+};
+static void watchFormats(std::shared_ptr<NoticeState> state,fs::path dir,std::wstring adapter){
+    HRESULT co=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+    if(FAILED(co)){state->failed.store(true);state->done.store(true);return;}
+    try{
+        FormatRegistration registration;
+        auto target=selectEndpoint(adapter.c_str(),dir);
+        hr(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(registration.en.GetAddressOf())),"format watcher enumerator");
+        registration.watch.Attach(new FormatWatch(endpointId(target.Get())));
+        hr(registration.en->RegisterEndpointNotificationCallback(registration.watch.Get()),"format watch registration");registration.registered=true;
+        state->ready.store(true);
+        do{
+            auto snap=registration.watch.Get()->snapshot();
+            {std::lock_guard<std::mutex> lock(state->lock);state->notices.swap(snap);}
+            if(state->stop.load())break;
+            Sleep(25);
+        }while(true);
+        hr(registration.en->UnregisterEndpointNotificationCallback(registration.watch.Get()),"unregister format watch");
+        registration.registered=false;
+        auto snap=registration.watch.Get()->snapshot();
+        {std::lock_guard<std::mutex> lock(state->lock);state->notices.swap(snap);}
+    }catch(const std::exception& e){state->failed.store(true);try{logText(dir/L"NotificationFailure.txt",e.what());}catch(...){}}
+    CoUninitialize();state->done.store(true);
+}
 static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
     if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new output directory required");
     std::ofstream events(root/L"SupervisorEvents.csv");events<<"qpc,event,attempt,detail\n";events.flush();
@@ -467,22 +500,27 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
     const uint64_t start=nowQ(),deadline=start+uint64_t(freq)*(mock?3:180);
     uint64_t cutoff=deadline,stopSignal=0;bool stopped=false,early=false,blocked=false;
     std::vector<Attempt> attempts;std::vector<FormatNotice> notices;
-    FormatRegistration registration;
-    if(!mock)try{auto target=selectEndpoint(adapter,root);hr(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(registration.en.GetAddressOf())),"format watcher enumerator");registration.watch.Attach(new FormatWatch(endpointId(target.Get())));hr(registration.en->RegisterEndpointNotificationCallback(registration.watch.Get()),"format watch registration");registration.registered=true;}
-    catch(const std::exception& e){logText(root/L"NotificationFailure.txt",e.what());event("FORMAT_WATCH_UNAVAILABLE",0,"see log");}
+    auto noticeState=std::make_shared<NoticeState>();std::thread watcher;
+    if(!mock)watcher=std::thread(watchFormats,noticeState,root,std::wstring(adapter));
+    struct WatchGuard{std::shared_ptr<NoticeState> state;std::thread& t;~WatchGuard(){state->stop.store(true);if(t.joinable())t.detach();}} guard{noticeState,watcher};
     wchar_t exe[32768];DWORD len=GetModuleFileNameW(nullptr,exe,DWORD(std::size(exe)));if(!len||len>=std::size(exe))throw std::runtime_error("module path");
-    HANDLE input=GetStdHandle(STD_INPUT_HANDLE);DWORD mode=0;bool keyboard=GetConsoleMode(input,&mode)!=0;
+    Handle con;HANDLE input=GetStdHandle(STD_INPUT_HANDLE);DWORD mode=0;bool keyboard=GetConsoleMode(input,&mode)!=0;
+    if(!keyboard&&!mock){con.h=CreateFileW(L"CONIN$",GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);if(con.h==INVALID_HANDLE_VALUE)con.h=nullptr;if(con.h){input=con.h;keyboard=GetConsoleMode(input,&mode)!=0;}}
     if(!keyboard&&!mock)event("ESC_UNAVAILABLE",0,"no console input");
     std::cout<<"Observation started: 180s independent of PCM. ESC in console to stop.\n"<<std::flush;
-    uint64_t displayAt=0,retryAt=start,total=0,failures=0;unsigned consecutive=0;
-    Handle process,mapping;View view;DWORD pid=0;uint64_t lastNotice=0;size_t noticeCount=0;
+    uint64_t displayAt=0,retryAt=start,total=0,failures=0;unsigned consecutive=0;bool noticeFailureLogged=false;
+    std::string recentGap="UNKNOWN";uint64_t prevLast=0;bool gapRecorded=false;
+    Handle process,mapping;View view;DWORD pid=0;size_t noticeCount=0;
     std::ofstream notify(root/L"FormatNotifications.csv");notify<<"qpc,ms_from_start\n";notify.flush();
     auto release=[&](){if(view.p){UnmapViewOfFile(view.p);view.p=nullptr;}if(process.h){CloseHandle(process.h);process.h=nullptr;}if(mapping.h){CloseHandle(mapping.h);mapping.h=nullptr;}pid=0;};
+    auto collectNotices=[&](uint64_t now){
+        std::vector<FormatNotice> snap;
+        {std::unique_lock<std::mutex> lock(noticeState->lock,std::try_to_lock);if(lock.owns_lock())snap=noticeState->notices;}
+        while(noticeCount<snap.size()){auto tick=snap[noticeCount++].tick;notify<<tick<<','<<ms(LONGLONG(tick)-LONGLONG(start))<<'\n';notify.flush();notices.push_back({tick});retryAt=now;}
+    };
     for(;;){
-        auto now=nowQ();
-        if(registration.registered){
-            auto snap=registration.watch.Get()->snapshot();while(noticeCount<snap.size()){auto tick=snap[noticeCount++].tick;notify<<tick<<','<<ms(LONGLONG(tick)-LONGLONG(start))<<'\n';notify.flush();notices.push_back({tick});lastNotice=tick;retryAt=now;}
-        }
+        auto now=nowQ();collectNotices(now);
+        if(noticeState->failed.load()&&!noticeFailureLogged){event("FORMAT_WATCH_UNAVAILABLE",0,"see log");noticeFailureLogged=true;}
         bool esc=keyboard&&!mock&&escPressed(input);
         if(mock&&now-start>=uint64_t(freq)*2){esc=true;}
         if(!stopped&&(esc||now>=deadline)){
@@ -495,9 +533,10 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
                 auto& a=attempts.back();GetExitCodeProcess(process.h,&a.exit);a.end=now;total+=uint64_t(get64(view.p->frames));
                 event("WORKER_EXIT",attempts.size(),std::to_string(a.exit));
                 if(a.exit!=0){++failures;++consecutive;}else consecutive=0;
-                if(a.forced&&!mock&&!stopOrphanTrace(a.dir,pid)){blocked=true;event("CLEANUP_UNCONFIRMED",attempts.size(),"no duplicate ARM");}
+                if(get64(view.p->last))prevLast=uint64_t(get64(view.p->last));
+                if(!mock&&(a.forced||!fs::exists(a.dir/L"CaptureMeta.bin"))){a.orphan=true;blocked=true;event("CLEANUP_UNCONFIRMED",attempts.size(),"hold new ARM until exact orphan trace cleanup after observation");}
                 release();retryAt=now+uint64_t(freq)*std::min(1000u,100u*(1u<<std::min(consecutive,3u)))/1000;
-            }else if(w!=WAIT_TIMEOUT){blocked=true;event("WORKER_WAIT_FAILED",attempts.size(),"no duplicate ARM");stopped=true;cutoff=now;stopSignal=now;}
+            }else if(w!=WAIT_TIMEOUT){if(!blocked)event("WORKER_WAIT_FAILED",attempts.size(),"no duplicate ARM");blocked=true;set32(view.p->stop,1);if(stopped&&now-stopSignal>uint64_t(freq)*15)break;}
             else{
                 auto hb=uint64_t(get64(view.p->heartbeat));bool stale=now>hb&&now-hb>uint64_t(freq)*10;
                 bool grace=stopped&&now-stopSignal>uint64_t(freq)*10;
@@ -524,29 +563,36 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
             std::wstring cmd=quote(exe)+L" "+quote(a.dir.wstring())+(mock?L" --mock-worker ":L" --capture-worker ")+quote(adapter)+L" "+quote(key)+L" "+std::to_wstring(deadline)+L" "+std::to_wstring(attempts.size());
             BOOL ok=out!=INVALID_HANDLE_VALUE&&in!=INVALID_HANDLE_VALUE&&CreateProcessW(exe,cmd.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi);
             if(out!=INVALID_HANDLE_VALUE)CloseHandle(out);if(in!=INVALID_HANDLE_VALUE)CloseHandle(in);
-            if(ok){CloseHandle(pi.hThread);process.h=pi.hProcess;pid=pi.dwProcessId;event("WORKER_START",attempts.size(),std::to_string(pid));}
+            if(ok){CloseHandle(pi.hThread);process.h=pi.hProcess;pid=pi.dwProcessId;attempts.back().pid=pid;gapRecorded=false;event("WORKER_START",attempts.size(),std::to_string(pid));}
             else{event("WORKER_START_FAILED",attempts.size(),std::to_string(GetLastError()));attempts.back().end=now;++failures;release();retryAt=now+uint64_t(freq);}
         }
         if(now>=displayAt){
             displayAt=now+uint64_t(freq);
-            auto p=view.p;LONG stage=p?get32(p->stage):Starting;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?(now-uint64_t(get64(p->last))>uint64_t(freq)?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
+            auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?(now-uint64_t(get64(p->last))>uint64_t(freq)?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:180)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
-            std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" P01=PENDING ESC=STOP\n"<<std::flush;
+            std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" last_gap_ms="<<recentGap<<" P01=PENDING ESC=STOP\n"<<std::flush;
         }
         Sleep(25);
     }
     // Observation end is independent of cleanup and audit. Any still-live
     // child is a fatal cleanup hold; do not start another consumer.
     bool live=process.h&&WaitForSingleObject(process.h,0)!=WAIT_OBJECT_0;
-    if(registration.registered){registration.en->UnregisterEndpointNotificationCallback(registration.watch.Get());registration.registered=false;}
+    noticeState->stop.store(true);
+    if(watcher.joinable()){for(int i=0;i<20&&!noticeState->done.load();++i)Sleep(50);if(noticeState->done.load())watcher.join();else{watcher.detach();event("FORMAT_WATCH_CLEANUP_UNCONFIRMED",0,"late notifications may be missing");}}
+    collectNotices(nowQ());
     event("OBSERVATION_END",attempts.size(),live?"cleanup_hold":early?"ESC":"DEADLINE");
     if(mock){
         bool ok=early&&attempts.size()>=2&&failures>=1&&!live&&cutoff-start>=uint64_t(freq)*2&&cutoff-start<uint64_t(freq)*3;
         std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\n";return ok?0:1;
     }
     std::cout<<"Observation ended; auditing saved epochs.\n"<<std::flush;
-    bool auditOK=!attempts.empty()&&!live&&!blocked;unsigned passed=0;
+    if(!live)for(auto& a:attempts)if(a.orphan){
+        // Exact logger name and owning PID only. Cleanup is deliberately
+        // outside the 180s timer. A failed cleanup retains HOLD.
+        bool clean=stopOrphanTrace(a.dir,a.pid);event("ORPHAN_TRACE_CLEANUP",0,clean?"stopped":"unconfirmed");
+    }
+    bool auditOK=!attempts.empty()&&!live&&!blocked&&keyboard&&noticeState->ready.load()&&!noticeState->failed.load()&&noticeState->done.load();unsigned passed=0;
     std::ofstream epochs(root/L"Epochs.csv");epochs<<"epoch,begin_qpc,end_qpc,worker_exit,forced,analysis_exit,frames,tail_frames,terminal_reason,route,meta_valid\n";
     for(size_t i=0;i<attempts.size();++i){
         auto& a=attempts[i];int rc=2;
@@ -556,7 +602,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
         epochs<<i+1<<','<<a.begin<<','<<a.end<<','<<a.exit<<','<<a.forced<<','<<rc<<','<<a.timing.frames<<','<<a.timing.tailFrames<<','<<a.timing.reason<<','<<a.timing.route<<','<<a.timing.metaValid<<'\n';epochs.flush();
     }
     std::ofstream transitions(root/L"FormatTransitions.csv"),cross(root/L"PopTickTransitions.csv");
-    transitions<<"old_epoch,new_epoch,old_rate,old_container,old_valid,old_encoding,old_channels,old_frames,new_rate,new_container,new_valid,new_encoding,new_channels,new_frames,old_last_p1_qpc,old_last_p2_qpc,old_stop_request_qpc,old_terminal_observed_qpc,new_arm_qpc,new_first_p1_qpc,new_first_p2_qpc,notification_qpc,notification_candidates,stop_ms,restart_ms,p1_gap_ms,p2_gap_ms,arm_to_p2_ms,intervening_attempts,actual_format_changed,old_p01,new_p01,disposition\n";
+    transitions<<"old_epoch,new_epoch,old_rate,old_container,old_valid,old_encoding,old_channels,old_frames,new_rate,new_container,new_valid,new_encoding,new_channels,new_frames,old_last_p1_qpc,old_last_p2_qpc,old_stop_request_qpc,old_terminal_observed_qpc,old_driver_terminal_qpc,new_arm_qpc,new_first_p1_qpc,new_first_p2_qpc,notification_qpc,notification_candidates,stop_ms,restart_ms,p1_gap_ms,p2_gap_ms,arm_to_p2_ms,intervening_attempts,actual_format_changed,old_p01,new_p01,disposition\n";
     cross<<"old_epoch,new_epoch,channel,p1_boundary_abs_delta,p2_boundary_abs_delta,attribution,limits\n";
     auto delta=[&](uint64_t b,uint64_t a){if(b&&a)transitions<<ms(LONGLONG(b)-LONGLONG(a));};
     size_t prev=attempts.size();uint64_t noticeFloor=start;
@@ -566,7 +612,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
             auto& a=attempts[prev].timing;uint64_t nt=0;unsigned count=0;
             for(auto& n:notices)if(n.tick>=std::max(noticeFloor,a.first)&&n.tick<=b.first){nt=n.tick;++count;}
             bool changed=a.rate!=b.rate||a.bits!=b.bits||a.valid!=b.valid||a.encoding!=b.encoding||a.channels!=b.channels;
-            transitions<<prev+1<<','<<i+1<<','<<a.rate<<','<<a.bits<<','<<a.valid<<','<<a.encoding<<','<<a.channels<<','<<a.packet<<','<<b.rate<<','<<b.bits<<','<<b.valid<<','<<b.encoding<<','<<b.channels<<','<<b.packet<<','<<a.lastP1<<','<<a.last<<','<<a.stop<<','<<a.terminal<<','<<b.arm<<','<<b.firstP1<<','<<b.first<<',';
+            transitions<<prev+1<<','<<i+1<<','<<a.rate<<','<<a.bits<<','<<a.valid<<','<<a.encoding<<','<<a.channels<<','<<a.packet<<','<<b.rate<<','<<b.bits<<','<<b.valid<<','<<b.encoding<<','<<b.channels<<','<<b.packet<<','<<a.lastP1<<','<<a.last<<','<<a.stop<<','<<a.terminal<<','<<a.driverTerminal<<','<<b.arm<<','<<b.firstP1<<','<<b.first<<',';
             if(count==1&&changed)transitions<<nt;transitions<<','<<count<<',';if(count==1&&changed)delta(a.last,nt);transitions<<',';if(count==1&&changed)delta(b.first,nt);transitions<<',';delta(b.firstP1,a.lastP1);transitions<<',';delta(b.first,a.last);transitions<<',';delta(b.first,b.arm);
             transitions<<','<<i-prev-1<<','<<changed<<','<<a.exact<<','<<b.exact<<",REVIEW_REQUIRED\n";
             for(size_t ch=0;ch<std::min(a.channels,b.channels);++ch){
@@ -584,7 +630,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
     // transition may be right-censored with no new PCM at cutoff.
     {std::ofstream f(root/L"Unrecovered.csv");f<<"last_active_epoch,last_p2_qpc,cutoff_qpc,elapsed_ms,notices_after_last,disposition\n";if(prev<attempts.size()){auto& a=attempts[prev].timing;unsigned n=0;for(auto& x:notices)if(x.tick>a.last&&x.tick<=cutoff)++n;f<<prev+1<<','<<a.last<<','<<cutoff<<','<<ms(LONGLONG(cutoff)-LONGLONG(a.last))<<','<<n<<",END_TAIL_REVIEW_REQUIRED\n";}else f<<"0,0,"<<cutoff<<",,"<<notices.size()<<",NO_PCM_UNPROVEN\n";}
     std::ofstream result(root/L"Results.txt");
-    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds=180\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\ntransition_review_required=1\n";
+    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds=180\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\ntransition_review_required=1\n";
     return auditOK&&passed?0:1;
 }
 int wmain(int argc,wchar_t** argv){
