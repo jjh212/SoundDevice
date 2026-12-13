@@ -1,9 +1,10 @@
-// STEP08 external app observer: reuse frozen P1 decoder, topology, trace and P2 ABI.
-// No render Initialize, source generation, loopback, resampling or protection override.
+// STEP08 diagnostic-only source boundary observer; one bounded test render request.
+// No loopback, resampling, source selection or protection override.
 #define wmain FrozenSyntheticMain
 #include "PcmFinal68f180Test.cpp"
 #undef wmain
 #include <audiopolicy.h>
+#include <set>
 
 static std::wstring endpointId(IMMDevice* d) {
     LPWSTR p=nullptr; hr(d->GetId(&p),"GetId");
