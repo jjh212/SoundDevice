@@ -28,8 +28,8 @@ $contractFile=Join-Path $experiment 'ExperimentContract.json'
 $testerReceipt=Join-Path $experiment 'TesterContract.json'
 $hardware='ROOT\AudioCodec'
 $sourceSha='1c67ceeccedd682ed1d14b8c45a3d1c412b09c8d'
-$testerSource='ee2451d9ea790c3c155e290cd5d4cc50e48cbf3f'
-$testerBlob='c3945b81241e75de24c0ccee1a726d5c189bebc3'
+$testerSource='b5436dbb0abff35f4e085d6c627239d6121c406d'
+$testerBlob='0a50a174b1092a73b07e41775a69843021ccd4d5'
 $frozenTesterSource='fe6860492e00ef737db92b62dddaf9e7464a5ac3'
 $frozenTesterHash='C27A3D7C2482EF9862DFCFA0AB88A6CD5C0844FEFFF00D421413D868A47110D8'
 $newSys='F03FEC08AF3D1FEA60CE9726D6119AFDBDC7FBF6F8095EAA8B665792A039B7B9';$newInfHash='A532B041B249971C0A310A5597667BBCB7DF37BCCC4A7DEB4830141BEFE5F10F';$newCatHash='4622E3157DB1C83FA998F8DC788D2686AC3DF6A5520FFBB21986A8BD5D1BC804'
@@ -586,7 +586,7 @@ try{
 @echo off
 call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
 if errorlevel 1 exit /b 1
-cl.exe /nologo /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "Source\product\e02\tools\PcmAppObserveRequesterFirstTest.cpp" /Fe:PcmAppObserveRequesterFirstTest.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib psapi.lib cfgmgr32.lib
+cl.exe /nologo /utf-8 /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "Source\product\e02\tools\PcmAppObserveRequesterFirstTest.cpp" /Fe:PcmAppObserveRequesterFirstTest.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib psapi.lib cfgmgr32.lib
 exit /b %errorlevel%
 "@
   [IO.File]::WriteAllText((Join-Path $work 'BuildExplore.cmd'),$batch,[Text.Encoding]::Default)
