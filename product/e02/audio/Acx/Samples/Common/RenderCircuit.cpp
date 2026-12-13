@@ -715,7 +715,7 @@ void SdRenderWritePacketPreprocess(ACXOBJECT Object, ACXCONTEXT DriverContext, W
     // Do not complete, change, or admit any packet here.
     auto stream=(ACXSTREAM)Object;
     auto ctx=GetStreamEngineContext(stream);
-    if(ctx && ctx->StreamEngine){
+    if(ctx && ctx->StreamEngine && static_cast<CRenderStreamEngine*>(ctx->StreamEngine)->StartupTraceNeeded()){
         ACX_REQUEST_PARAMETERS params;
         ACX_REQUEST_PARAMETERS_INIT(&params);
         AcxRequestGetParameters(Request,&params);

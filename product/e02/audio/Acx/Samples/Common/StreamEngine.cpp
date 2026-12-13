@@ -1071,6 +1071,10 @@ NTSTATUS CRenderStreamEngine::AssignDrmContentId(ULONG DrmContentId, PACXDRMRIGH
 }
 
 #if defined(SDPCM_SYNTHETIC_TRACE)
+bool CRenderStreamEngine::StartupTraceNeeded()
+{
+    return (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1)<4;
+}
 void CRenderStreamEngine::TraceStartupKs(ULONG packet, ULONG flags, NTSTATUS status)
 {
     const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
