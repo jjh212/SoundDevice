@@ -488,7 +488,7 @@ function Export-ObservationSnapshot([string]$state) {
  Write-Host "CAPTURE_REVIEW_AVAILABLE=$dest SHA256=$(Hash $dest)"
 }
 function Assert-NoLiveTester {
- if(@(Get-Process -Name PcmAppShared180Test,PcmAppObserveAdaptive68fTest,PcmAppObserveRequesterFirstTest,PcmAppObserveMixerBoundaryTest,PcmAppObserveRequest68fTest,PcmAppObserveShared68fTest,PcmAppObserveStable180Test,PcmAppObserve180Test,PcmAppObserveTest,PcmFinal68f180Test,PcmPeriodSelect30Test,PcmPeriodCompare60Test,PcmPeriodExploreTest,PcmPSeriesTest,RecoveryStep04Test -ErrorAction SilentlyContinue).Count){throw 'A previous test process is still running; no driver update'}
+ if(@(Get-Process -Name PcmAppShared180Test,PcmAppObserveAdaptive68f15Test,PcmAppObserveAdaptive68fTest,PcmAppObserveRequesterFirstTest,PcmAppObserveMixerBoundaryTest,PcmAppObserveRequest68fTest,PcmAppObserveShared68fTest,PcmAppObserveStable180Test,PcmAppObserve180Test,PcmAppObserveTest,PcmFinal68f180Test,PcmPeriodSelect30Test,PcmPeriodCompare60Test,PcmPeriodExploreTest,PcmPSeriesTest,RecoveryStep04Test -ErrorAction SilentlyContinue).Count){throw 'A previous test process is still running; no driver update'}
 }
 function Recover-Active {
  if(-not(Test-Path -LiteralPath $journal)){return}
