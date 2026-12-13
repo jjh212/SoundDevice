@@ -28,3 +28,6 @@ A-T01 독립 ASIO 호스트 정상 취득, A-T02 실제 ASIO 앱 직접 지정 �
 Steinberg 공식 [개발자 페이지](https://www.steinberg.net/developers/), [SDK 2.3.5 발표(2026-12-10)](https://forums.steinberg.net/t/asio-2-3-5-sdk-released/1048398), [독점 라이선스 FAQ](https://forums.steinberg.net/t/asio-sdk-proprietary-licensing-faq/1044024), [Microsoft ASIO 참고 구현](https://github.com/microsoft/low-latency-audio) 확인일 2026-12-14. SDK는 GPLv3/독점 라이선스 선택형; 제품/저장소 라이선스 및 배포 조건 적합성 확인·설계 승인 전 SDK 소스 도입/재배포 금지. Microsoft 참고 코드의 라이선스는 ASIO SDK 권리를 부여하지 않는다. SDK 버전·해시·조항·상표 표시·별도 라이선스 절차 및 비용을 A01에서 기록한다. 현재 사용권 승인/비용 확정 아님. SDK 의존물 공개 여부를 실제 권리로 판단한다.
 실험은 정상 공개 API 및 비보호 PCM, 격리 Windows 환경에서 진행. 기존 서명 재사용 가능 여부 확인; 무단 서명/보안 설정 변경 금지. ASIO 등록/제거는 제품 소유 키만 변경, 기존 WASAPI/타 ASIO 보존, 충돌/복구 검증. 사용자 모드 DLL과 커널 드라이버 서명 요구를 분리한다.
 기존 단일 실행/자동 준비, 설계자 설정 시간 제한 없음, 준비 후 Enter 180초, 재생 타이밍 요구 금지. 자체 복구 후 계속, 별도 승인 분절·일회성 잠금 금지. 7-Zip native 7z, PCM 로컬 보존, 공개 비음원 원자료 및 SHA 기록. 한영 고정 링크로 보고. [일정표](SCHEDULE_KO.md) 및 해당 STEP 지시서 적용. 기존 브랜치와 승인 문서 역사 보존. 신규 코드/실측/ASIO PASS는 아직 없음.
+
+## 리듬게임 및 장치 계약 추가 — 2026-12-14
+[장치 표시·ASIO 단일 점유·리듬게임 시간축 검증 규범](RHYTHM_GAME_CONTRACT_KO.md)을 적용한다. DJMAX 64f/EZ2ON 32f/128f 사용자 사례를 실제 협상과 분리하고, A01 설계·A04 계측·A05 실제 지원 앱 검증에 반영한다. 기존 WASAPI 68f FIX와 P01 절대조건 보존. ASIO↔WASAPI 선점 정책 및 ASIO 공급 버퍼 변경은 A01 설계자 결정 대상이다.
