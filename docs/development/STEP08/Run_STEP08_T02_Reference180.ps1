@@ -1,16 +1,16 @@
-# STEP08 T02 independent shared route reference, 180 seconds; reuse existing signed FirstRelease package; no game trial.
+# STEP08 T02 application-shared period observation; reuse signed FirstRelease product; no game or security manipulation.
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$ExpectedRunnerSHA256,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate,
  [string]$UsageNote)
-$ExperimentRoot='D:\SoundDeviceLab\STEP08_T02_Reference180'
+$ExperimentRoot='D:\SoundDeviceLab\STEP08_T02_RequesterPreparation180'
 $ErrorActionPreference='Stop'
 if((Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ine $ExpectedRunnerSHA256){throw 'Runner hash mismatch'}
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
-$authority='56c51e7ea543140a0d30d82e05fff9a7b1cdc811' # Preserve existing experiment contract for reuse.
-$retestAuthority='c675ce8881be4e90aa3ce7559518e481a27acdbe'
+$authority='b713b164290a599543ef314e0da693469529006c'
+$retestAuthority=$authority
 $Stage=8
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
 $runLock=[IO.File]::Open((Join-Path $root 'AudioCodecFieldUpdate.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
@@ -48,7 +48,7 @@ try{
  }
  $prior15='D:\SoundDeviceLab\STEP08_T01_Adaptive68f15'
  if(Test-Path -LiteralPath $prior15 -PathType Container){foreach($d in @(Get-ChildItem -LiteralPath $prior15 -Directory)){if(Test-Path -LiteralPath (Join-Path $d.FullName 'ActiveRecovery.json')){throw 'Prior 15-second run requires existing recovery'}}}
- foreach($priorRoot in @('D:\SoundDeviceLab\STEP08_T01_SingleHost15','D:\SoundDeviceLab\STEP08_T01_StartupOwnership15','D:\SoundDeviceLab\STEP08_T01_FirstRelease15')){
+ foreach($priorRoot in @('D:\SoundDeviceLab\STEP08_T01_SingleHost15','D:\SoundDeviceLab\STEP08_T01_StartupOwnership15','D:\SoundDeviceLab\STEP08_T01_FirstRelease15','D:\SoundDeviceLab\STEP08_T02_Reference180')){
   if(Test-Path -LiteralPath $priorRoot -PathType Container){foreach($d in @(Get-ChildItem -LiteralPath $priorRoot -Directory)){if(Test-Path -LiteralPath (Join-Path $d.FullName 'ActiveRecovery.json')){throw 'Previous experiment has an active recovery journal; use original recovery'}}}
  }
  foreach($oldRoot in @((Join-Path $root 'P02_PeriodExplore15'),'D:\SoundDeviceLab\P02_PeriodExplore15','D:\SoundDeviceLab\P02_PeriodCompare60','D:\SoundDeviceLab\P01_PeriodSelect30','D:\SoundDeviceLab\P01_Final68f180','D:\SoundDeviceLab\STEP08_T01','D:\SoundDeviceLab\STEP08_T01_R02','D:\SoundDeviceLab\STEP08_T01_Live180','D:\SoundDeviceLab\STEP08_T01_Stable180','D:\SoundDeviceLab\STEP08_T01_Shared68f','D:\SoundDeviceLab\STEP08_T01_Request68f','D:\SoundDeviceLab\STEP08_T01_MixerBoundary','D:\SoundDeviceLab\STEP08_T01_RequesterFirst','D:\SoundDeviceLab\STEP08_T01_RequesterFirstManual','D:\SoundDeviceLab\STEP08_T01_RequesterFirstOriginalFlow')){
@@ -62,8 +62,8 @@ $contractFile=Join-Path $experiment 'ExperimentContract.json'
 $testerReceipt=Join-Path $experiment 'TesterContract.json'
 $hardware='ROOT\AudioCodec'
 $sourceSha='3f0e864c160ef55df78dc6bc2cd0c86dd001ec16'
-$testerSource='882e319cbeca204af8953c385c61e6cc0216f860'
-$testerBlob='36bd6ca3708aea8e103a2a59d19c7fdc2f5237bc'
+$testerSource='ddee521aeaf74ab997ad4f88314e15b6566e1dcc'
+$testerBlob='d84c6acdbb2742dfa05cf82334cb051487147727'
 $frozenTesterSource='fe6860492e00ef737db92b62dddaf9e7464a5ac3'
 $frozenTesterHash='C27A3D7C2482EF9862DFCFA0AB88A6CD5C0844FEFFF00D421413D868A47110D8'
 $newSys='5DC6A71D9835FF886391C4A820DF06D9E656107305D06E9E3CB887E29F03CFEC';$newInfHash='63D5D164013BA557A983195D7F71164A20E1CF43193B83309F4503336B689082';$newCatHash='BA991E8720677EEE2F7E714C2833385D4338F736A44FD073324CA7833AD3F61F'
@@ -652,7 +652,7 @@ exit /b %errorlevel%
  Copy-Item -LiteralPath (Join-Path $localCandidate 'BuildEvidence\BuildIdentity.json') -Destination (Join-Path $work 'CandidateBuildIdentity.json')
  Copy-Item -LiteralPath (Join-Path $localCandidate 'BuildEvidence\SourceBlobs.csv') -Destination (Join-Path $work 'CandidateSourceBlobs.csv')
  if((Hash (Join-Path $localCandidate 'AudioCodec.sys')) -cne $newSys -or (Hash (Join-Path $localCandidate 'AudioCodec.inf')) -cne $newInfHash -or (Hash (Join-Path $localCandidate 'AudioCodec.cat')) -cne $newCatHash){throw 'Candidate package hash mismatch'}
- $contract=[ordered]@{Schema='STEP08_T02_INDEPENDENT_SHARED_REFERENCE_180S_V1';Authority=$authority;DriverSource=$sourceSha;DriverSYS=$newSys;DriverINF=$newInfHash;DriverCAT=$newCatHash;TesterSource=$testerSource;TesterBlob=$testerBlob;TesterSHA256=$testerHash;FrozenTesterSHA256=$frozenTesterHash;Scenario='Independent shared reference only; DJMAX NOT_TESTED_ANTICHEAT; Acer physical default; explicit Sound Device target; automatic format preparation';NegotiationProbe='Live ARM/source/current/P2 mapped-period evidence by generation; actual format and notification changes reopen test requester automatically; Enter starts 180s; release at cutoff; no timed operator action';Seconds=180;Receiver='NORMAL/Pro Audio/7';ReferenceFrames48k=68;DeclaredHns=10000;P0='UNAVAILABLE'}
+ $contract=[ordered]@{Schema='STEP08_T02_APP_SHARED_REQUESTER_PREPARATION_180S_V2';Authority=$authority;DriverSource=$sourceSha;DriverSYS=$newSys;DriverINF=$newInfHash;DriverCAT=$newCatHash;TesterSource=$testerSource;TesterBlob=$testerBlob;TesterSHA256=$testerHash;FrozenTesterSHA256=$frozenTesterHash;Scenario='Application shared-route observation; Acer physical endpoint identity; ordinary silent WASAPI requester; application contribution review required; no security manipulation';NegotiationProbe='Live ARM/source/current/P2 mapped-period evidence by generation; actual format and notification changes reopen test requester automatically; Enter starts 180s; release at cutoff; no timed operator action';Seconds=180;Receiver='NORMAL/Pro Audio/7';ReferenceFrames48k=68;DeclaredHns=10000;P0='UNAVAILABLE'}
  $contractText=$contract|ConvertTo-Json -Depth 12
  if(Test-Path -LiteralPath $contractFile){if((Get-Content -LiteralPath $contractFile -Raw) -cne $contractText){throw 'Existing T01 contract differs'}}
  else{Atomic-Text $contractFile $contractText}
@@ -718,24 +718,24 @@ exit /b %errorlevel%
    Assert-Binding $restoreSys $restoreInf $restoreCat 'InitialRollback'
    $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($experiment))
    if($drive.AvailableFreeSpace -lt 6GB){throw 'Insufficient space for raw T01 evidence and archive'}
-   # Independent reference only; no game execution or security changes.
+   # Read-only process context; no game execution or security changes.
    # A process name is contextual evidence, not an external rejection.
    $game=@(Get-Process -ErrorAction Stop|Where-Object {$_.ProcessName -match '(?i)djmax|xigncode|xhunter|x3watch'}|Select-Object ProcessName,Id)
    $observedUtc=[DateTime]::UtcNow.ToString('o')
-   Atomic-Json (Join-Path $work 'GameProcessNameObservation.json') @{UTC=$observedUtc;Count=$game.Count;Processes=$game;Disposition='NAME_OBSERVATION_ONLY';DJMAX='NOT_TESTED_ANTICHEAT';ExternalRejection='NOT_ESTABLISHED_BY_NAME'}
+   Atomic-Json (Join-Path $work 'GameProcessNameObservation.json') @{UTC=$observedUtc;Count=$game.Count;Processes=$game;Disposition='NAME_OBSERVATION_ONLY';DJMAX='SESSION_EVIDENCE_REVIEW_REQUIRED';ExternalRejection='NOT_ESTABLISHED_BY_NAME'}
    Write-Host "GAME_PROCESS_NAME_OBSERVATION UTC=$observedUtc COUNT=$($game.Count)"
    foreach($p in $game){Write-Host "OBSERVED_NAME=$($p.ProcessName) PID=$($p.Id)"}
    # Normal installation and actual external error handling remain unchanged.
-   Atomic-Json (Join-Path $work 'Environment.json') @{OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;PowerPlan=(& powercfg.exe /getactivescheme|Out-String).Trim();DJMAX='NOT_TESTED_ANTICHEAT';Source='Independent 997/1499Hz WASAPI shared reference only; Acer default required';P0='UNAVAILABLE';MeasurementSeconds=180}
+   Atomic-Json (Join-Path $work 'Environment.json') @{OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;PowerPlan=(& powercfg.exe /getactivescheme|Out-String).Trim();DJMAX='SESSION_EVIDENCE_REVIEW_REQUIRED';Source='Application PCM; ordinary WASAPI silent requester; Acer physical default required';P0='UNAVAILABLE';MeasurementSeconds=180}
    Install-ForTrials
    $phase='T02_REFERENCE_SETUP'
-   Write-Host 'Driver loaded. Independent shared reference; do not launch DJMAX.'
-   Write-Host 'Keep Acer X34 P as Windows default. Set Sound Device 24bit/48kHz initially; any supported format during measurement. Enter begins 180 seconds.'
+   Write-Host 'Driver loaded. Automatic shared-period preparation; no timed playback action.'
+   Write-Host 'Keep Acer X34 P default. Select Sound Device in DJMAX and set the format at your own pace. Enter only after setup; 180-second observation begins then.'
    Save-UsageContext 'T02_BeforePreparation'
    $phase='T02_REFERENCE_OBSERVE'
-   $observation=Join-Path $work 'T02_Reference'
+   $observation=Join-Path $work 'T02_AppShared'
    $observerStarted=$true
-   $rc=Logged $exe @($observation,'--observe-independent-shared',$instance) (Join-Path $work 'T02_Console.log')
+   $rc=Logged $exe @($observation,'--observe-app-shared',$instance) (Join-Path $work 'T02_Console.log')
    if(-not(Test-Path -LiteralPath $observation)){throw "Observer failed before evidence directory, exit=$rc"}
    Assert-NoLiveTester
    $mf=Join-Path $observation 'FileHashes.csv'
