@@ -513,7 +513,7 @@ static bool decodeSample(const sdpcm::Record& h,const uint8_t* p,unsigned ch,dou
 }
 struct SampleAt {double value;uint64_t frame,qpc;};
 static void popEdges(const TraceData& p1,const std::vector<AppObservation>& rows,const std::vector<uint8_t>& p2,
-                     const fs::path& dir,uint64_t cutoff,EpochTiming& t){
+                     const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTiming& t){
     std::ofstream candidates(dir/L"PopTickCandidates.csv"),summary(dir/L"PopTickEdgeSummary.csv");
     candidates<<"boundary,side,channel,frame,packet_qpc,abs_delta,abs_sample,impulse_candidate,attribution\n";
     summary<<"boundary,side,channel,samples,peak_abs,rms,max_delta,zero_samples,candidates,impulses,threshold,baseline_delta_rms,limits\n";
@@ -522,7 +522,7 @@ static void popEdges(const TraceData& p1,const std::vector<AppObservation>& rows
     auto collect=[&](bool edge,unsigned ch,bool tail,uint64_t count)->Samples{
         Samples a; a.reserve(size_t(count));bool decodeFailed=false;
         auto add=[&](const sdpcm::Record& h,uint64_t tick,const uint8_t* data,bool backwards){
-            if(decodeFailed||tick>cutoff||!h.frame_count)return;
+            if(decodeFailed||tick<start||tick>cutoff||!h.frame_count)return;
             for(uint32_t k=0;k<h.frame_count&&a.size()<count;++k){uint32_t i=backwards?h.frame_count-1-k:k;double v=0;if(!decodeSample(h,data+size_t(i)*h.block_align,ch,v)){a.clear();decodeFailed=true;return;}a.push_back({v,h.first_frame+i,tick});}
         };
         if(edge){
@@ -642,7 +642,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
         bool route=(chromeActive>0||meta.requesterActive>0)&&!meta.otherActive&&defaultAfter;
         bool idle=metaValid&&rows.empty()&&p1.records.empty()&&terminalOk&&chromeActive==0&&!meta.requesterActive&&!meta.otherActive&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!b11&&!b13&&!b31&&receiveError.empty()&&stopError.empty();
         {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":idle?"NO_PCM_UNPROVEN":"FAIL_OR_UNPROVEN")<<"\nT01_ROUTE_EVIDENCE="<<(route?"INTENDED_TEST_OR_CHROME_ACTIVE_TARGET_DEFAULT":"UNPROVEN")<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<traceLost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nnormal_source_transition="<<reconnect<<"\nterminal_reason="<<terminal.reason<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nactive_requester_sessions="<<meta.requesterActive<<"\nactive_other_sessions="<<meta.otherActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
-        {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds=180\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<t.lastP1<<"\nfirst_p1_qpc="<<t.firstP1<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=Windows default endpoint + identified test requester PID and/or Chrome session; mixer PCM only; no direct ACX share-mode flag\nP0=UNAVAILABLE\n";
+        {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds=180\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<t.lastP1<<"\nfirst_p1_qpc="<<t.firstP1<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=target endpoint + identified test requester PID and/or Chrome session; default routing checked after capture; final mixer identity unproven\nP0=UNAVAILABLE\n";
          if(!rows.empty()){auto h=rows.front().h;x<<"sample_rate="<<h.sample_rate_hz<<"\nchannels="<<h.channels<<"\ncontainer_bits="<<h.container_bits<<"\nvalid_bits="<<h.valid_bits<<"\nencoding="<<h.encoding<<"\nblock_align="<<h.block_align<<"\nchannel_mask="<<h.channel_mask<<"\nreference_mapped_68f="<<(68ull*h.sample_rate_hz+24000)/48000<<'\n';std::map<uint32_t,uint64_t> counts;for(auto& v:rows)++counts[v.h.frame_count];for(auto& kv:counts)x<<"actual_frames_"<<kv.first<<"_records="<<kv.second<<'\n';}if(!x)throw std::runtime_error("context write");}
         {std::ofstream f(dir/L"ObservedPacketCounts.csv");f<<"boundary,rate,frames,records\n";std::map<std::pair<uint32_t,uint32_t>,uint64_t> a,b;for(auto& kv:p1.records)if(kv.second.header.p1_qpc>=start&&kv.second.header.p1_qpc<=cutoff)++a[{kv.second.header.sample_rate_hz,kv.second.header.frame_count}];for(auto& row:rows)if(row.observed>=start&&row.observed<=cutoff)++b[{row.h.sample_rate_hz,row.h.frame_count}];for(auto& kv:a)f<<"P1,"<<kv.first.first<<','<<kv.first.second<<','<<kv.second<<'\n';for(auto& kv:b)f<<"P2,"<<kv.first.first<<','<<kv.first.second<<','<<kv.second<<'\n';}
         {std::vector<AppObservation> observed,p1Observed;for(auto& row:rows)if(row.observed>=start&&row.observed<=cutoff)observed.push_back(row);for(auto& kv:p1.records){auto h=kv.second.header;if(h.p1_qpc>=start&&h.p1_qpc<=cutoff)p1Observed.push_back({h,h.p1_qpc,0});}if(!observed.empty()||!p1Observed.empty())appTiming(observed,p1Observed,dir);} // failed-run values are partial, never pass evidence
@@ -650,7 +650,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
 
     t.exact=exact;t.idle=idle;t.route=route;
     {std::ofstream f(dir/L"ObservationScope.txt");f<<"cutoff_qpc="<<cutoff<<"\nobservation_start_qpc="<<start<<"\npreparation_frames="<<t.prepFrames<<"\nobserved_frames="<<t.frames<<"\npost_cutoff_drain_frames="<<t.tailFrames<<"\nspool_incomplete="<<spoolIncomplete<<"\nmeta_valid="<<metaValid<<"\n";}
-    popEdges(p1,rows,p2,dir,cutoff,t);
+    popEdges(p1,rows,p2,dir,start,cutoff,t);
     return exact&&route&&resourceValid&&t.frames?0:idle?3:1;
 }
 static std::wstring quote(const std::wstring& s){
@@ -829,20 +829,21 @@ static bool exportSourceDiag(const fs::path& root,uint64_t lost,uint64_t start,u
     std::sort(data.rows.begin(),data.rows.end(),[](const auto& a,const auto& b){return diag64(a,2)<diag64(b,2);});
     std::ofstream o(root/L"SourceLifecycle.csv");
     o<<"version,kind,sequence,qpc,source_id,run_generation,consumer_session,running_count,device_online,device_count,consumer_state,selected,source_running,protected,format_valid,submission_fault,rate,channels,container_bits,valid_bits,encoding,block_align,channel_mask,packet_count,packet_bytes,packet,bytes,flags,detail,ntstatus,pin_type,codec_pin_type,offload,mode_guid,completed_packets,within_observation\n";
-    uint64_t gaps=0,prev=0,inside=0,arms=0,rejects=0,packets=0;std::set<uint64_t> ids;
+    uint64_t gaps=0,prev=0,inside=0,arms=0,prepArms=0,rejects=0,packets=0;std::set<uint64_t> ids;
     for(auto& a:data.rows){
         auto seq=diag64(a,2),q=diag64(a,4),id=diag64(a,6);
         if(prev&&seq!=prev+1)++gaps;prev=seq;
         bool in=q>=start&&q<=cutoff;
+        if(q<start&&a[1]==7)++prepArms;
         if(in){++inside;if(id)ids.insert(id);if(a[1]==7)++arms;if(a[1]==8||a[1]==9)++rejects;if(a[1]==6)++packets;}
         o<<a[0]<<','<<a[1]<<','<<seq<<','<<q<<','<<id<<','<<diag64(a,8)<<','<<diag64(a,10);
         for(size_t i=12;i<=37;++i)o<<','<<a[i];
         GUID g{};std::memcpy(&g,&a[38],16);o<<',';probeGuid(o,g);o<<','<<diag64(a,42)<<','<<in<<'\n';
     }
     o.flush();if(!o)throw std::runtime_error("source lifecycle CSV");
-    bool complete=!lost&&!data.malformed&&!gaps&&inside&&arms&&packets&&!ids.empty();
+    bool complete=!lost&&!data.malformed&&!gaps&&inside&&(arms||prepArms)&&packets&&!ids.empty();
     std::ofstream f(root/L"SourceLifecycleStatus.txt");
-    f<<"ETW_lost="<<lost<<"\nmalformed="<<data.malformed<<"\nsequence_discontinuities="<<gaps<<"\nrows="<<data.rows.size()<<"\nwithin_observation="<<inside<<"\nsource_ids="<<ids.size()<<"\narm_events="<<arms<<"\nexplicit_multisource_rejects="<<rejects<<"\npacket_samples="<<packets<<"\nmetadata_collection="<<(complete?"AVAILABLE_REVIEW_REQUIRED":"INCOMPLETE")<<"\nfinal_mixer_identity=REQUIRES_INDEPENDENT_EVIDENCE\n";f.flush();
+    f<<"ETW_lost="<<lost<<"\nmalformed="<<data.malformed<<"\nsequence_discontinuities="<<gaps<<"\nrows="<<data.rows.size()<<"\nwithin_observation="<<inside<<"\nsource_ids="<<ids.size()<<"\npreparation_arm_events="<<prepArms<<"\narm_events="<<arms<<"\nexplicit_multisource_rejects="<<rejects<<"\npacket_samples="<<packets<<"\nmetadata_collection="<<(complete?"AVAILABLE_REVIEW_REQUIRED":"INCOMPLETE")<<"\nfinal_mixer_identity=REQUIRES_INDEPENDENT_EVIDENCE\n";f.flush();
     return complete&&bool(f);
 }
 
@@ -995,14 +996,14 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             enter=false;
             if(!keyboard)esc=true;
         }
-        if(!mock&&!measuring&&prompted&&enter&&!esc){
-            start=nowQ();deadline=start+uint64_t(freq)*180;cutoff=deadline;measuring=true;
+        if(!mock&&!stopped&&!measuring&&prompted&&enter&&!esc){
+            start=nowQ();now=start;deadline=start+uint64_t(freq)*180;cutoff=deadline;measuring=true;
             reqState->releaseTick.store(start+uint64_t(freq)*150);
             if(view.p)set32(view.p->preparation,0);
             writeStart();event("OPERATOR_ENTER_OBSERVATION_START",attempts.size(),"180s");
             std::cout<<"Observation started: 180s. No additional operator action. ESC to stop.\n"<<std::flush;
         }
-        if(!mock&&!measuring&&esc){start=now;deadline=now;cutoff=now;writeStart();event("PREPARATION_CANCELLED",attempts.size(),"no qualification observation");}
+        if(!mock&&!stopped&&!measuring&&esc){start=now;deadline=now;cutoff=now;writeStart();event("PREPARATION_CANCELLED",attempts.size(),"no qualification observation");}
         if(mockKind==1&&now-start>=uint64_t(freq)*2){esc=true;}
         if(!stopped&&(esc||now>=deadline)){
             early=esc&&(!measuring||now<deadline);cutoff=early?now:deadline;stopped=true;stopSignal=now;event(early?"ESC_STOP":"DEADLINE",attempts.size(),"observation closed");
@@ -1052,7 +1053,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             displayAt=now+uint64_t(freq);
             try{auto v=appResource();supervisorResources<<v.q<<','<<v.cpu<<','<<v.idle<<','<<v.kernel<<','<<v.user<<','<<v.ws<<','<<v.priv<<','<<v.peak<<'\n';supervisorResources.flush();}catch(const std::exception& e){event("SUPERVISOR_RESOURCE_ERROR",attempts.size(),"counter unavailable");}
             auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
-            if(!measuring){if(prompted)std::cout<<"SETUP: select Sound Device / 48kHz, then ENTER.\n"<<std::flush;else std::cout<<"PREPARING: "<<state<<"\n"<<std::flush;Sleep(25);continue;}
+            if(!measuring){if(stopped){Sleep(25);continue;}if(prompted)std::cout<<"SETUP: select Sound Device / 48kHz, then ENTER.\n"<<std::flush;else std::cout<<"PREPARING: "<<state<<"\n"<<std::flush;Sleep(25);continue;}
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:180)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
             std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" last_gap_ms="<<recentGap<<" P01=PENDING ESC=STOP"<<(!mock&&!stopped?(prepared?" | preflight 68f evidence captured; review actual route":" | preflight unproven; not a requester-first pass"):"")<<"\n"<<std::flush;
