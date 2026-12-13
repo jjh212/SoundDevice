@@ -401,9 +401,10 @@ function Resolve-7Zip {
  if($cmd){return $cmd.Source}
  throw '7-Zip (7z.exe) not found. Existing evidence is retained.'
 }
-function New-7ZipArchive([string]$folder,[string]$dest,[string]$format,[switch]$Split) {
+function New-7ZipArchive([string]$folder,[string]$dest,[switch]$Split) {
+ if([IO.Path]::GetExtension($dest) -ine '.7z'){throw 'Only native .7z archives are permitted'}
  $seven=Resolve-7Zip
- $options=@('a',('-t'+$format),'-mx=3','-y','-bsp0')
+ $options=@('a','-t7z','-mx=3','-y','-bsp0')
  if($Split){$options+= '-v400m'}
  Push-Location -LiteralPath $folder
  try{
@@ -439,16 +440,16 @@ function Export-Review7Zip([string]$dest,[string]$state,[switch]$Strict,[string]
    if($Strict){throw}
   }
  }
- $status=@("State=$state","VerifiedCollection=$verifiedCollection",'Archive backend=7-Zip; audio omitted.')
+ $status=@("State=$state","VerifiedCollection=$verifiedCollection",'Archive backend=7-Zip; native 7z; audio omitted.')
  if($Strict){$status+='Final recovery disposition is recorded in the evidence.'}else{$status+='Pre-recovery snapshot does not assert final recovery.'}
  Atomic-Text (Join-Path $stage 'CaptureSnapshotStatus.txt') (($status+$skipped.ToArray()) -join [Environment]::NewLine)
  if($RawIdentity){Atomic-Text (Join-Path $stage 'RawArchiveIdentity.txt') $RawIdentity}
- New-7ZipArchive $stage $dest 'zip'
+ New-7ZipArchive $stage $dest
  Remove-Item -LiteralPath $stage -Recurse -Force
 }
 function Export-ObservationSnapshot([string]$state) {
  if($script:snapshotMade -or -not $observerStarted){return}
- $dest=$experiment+'_'+$stamp+'_CaptureReview.zip'
+ $dest=$experiment+'_'+$stamp+'_CaptureReview.7z'
  Export-Review7Zip $dest $state
  $script:snapshotMade=$true
  Write-Host "CAPTURE_REVIEW_AVAILABLE=$dest SHA256=$(Hash $dest)"
@@ -720,7 +721,7 @@ exit /b %errorlevel%
    New-Manifest $experiment $manifest @($manifest)
    # Direct 7z volume archive: no intermediate ZIP, no recompression.
    $raw=$archiveBase+'.7z'
-   New-7ZipArchive $experiment $raw '7z' -Split
+   New-7ZipArchive $experiment $raw -Split
    # Enumerate by prefix and match exact numeric suffix separately.
    $parts=@(Get-ChildItem -LiteralPath $archiveParent -File -Filter ([IO.Path]::GetFileName($raw)+'.*')|Where-Object {$_.Name -match '\.\d{3,}$'}|Sort-Object Name)
    if(-not $parts.Count){throw '7-Zip volumes missing'}
@@ -730,11 +731,11 @@ exit /b %errorlevel%
    $volumes=@($parts|ForEach-Object {@{Name=$_.Name;Bytes=$_.Length;SHA256=(Hash $_.FullName)}})
    $identity=[ordered]@{Format='7z';Compressor='7-Zip';FirstVolume=$parts[0].Name;VolumeBytes=400MB;Parts=$volumes}
    $rawIdentity=$identity|ConvertTo-Json -Depth 8
-   $reviewZip=$archiveBase+'_Review.zip'
-   Export-Review7Zip $reviewZip 'FINAL_WITH_RECOVERY_DISPOSITION' -Strict -RawIdentity $rawIdentity
-   $reviewHash=Hash $reviewZip
-   Write-Host "SEND_REVIEW_ONLY=$reviewZip SHA256=$reviewHash"
-   Atomic-Json ($archiveBase+'_Transfer.json') @{Compressor='7-Zip';RawFormat='7z';RawArchive=$parts[0].FullName;RawSHA256=$volumes[0].SHA256;RawSHA256Scope='First volume only; see Parts for all SHA256';Parts=$volumes;ReviewArchive=$reviewZip;ReviewSHA256=$reviewHash;RawPolicy='LOCAL ONLY; actual app PCM; do not upload or publish';Recovery=$recovery;RecoveryJournalRetained=(Test-Path -LiteralPath $journal)}
+   $review7z=$archiveBase+'_Review.7z'
+   Export-Review7Zip $review7z 'FINAL_WITH_RECOVERY_DISPOSITION' -Strict -RawIdentity $rawIdentity
+   $reviewHash=Hash $review7z
+   Write-Host "SEND_REVIEW_ONLY=$review7z SHA256=$reviewHash"
+   Atomic-Json ($archiveBase+'_Transfer.json') @{Compressor='7-Zip';RawFormat='7z';RawArchive=$parts[0].FullName;RawSHA256=$volumes[0].SHA256;RawSHA256Scope='First volume only; see Parts for all SHA256';Parts=$volumes;ReviewFormat='7z';ReviewArchive=$review7z;ReviewSHA256=$reviewHash;RawPolicy='LOCAL ONLY; actual app PCM; do not upload or publish';Recovery=$recovery;RecoveryJournalRetained=(Test-Path -LiteralPath $journal)}
    Write-Host "LOCAL_RAW_FIRST_VOLUME=$($parts[0].FullName) VOLUMES=$($parts.Count)"
   }catch{$code=2;Write-Warning "ARCHIVE_HOLD: $($_.Exception.Message); repeat command without new measurement"}
  }
