@@ -76,6 +76,57 @@ DeviceEntry* FindDevice(WDFDEVICE device) {
 DeviceEntry* SoleDevice() {
     return gDeviceCount == 1 ? CONTAINING_RECORD(gDevices.Flink, DeviceEntry, link) : nullptr;
 }
+// Separate diagnostic provider, no PCM payload and no kernel pointers.
+// Disabled in production builds. All data snapshots occur under gLock.
+// A failed diagnostic write has no influence on admission or delivery.
+#if defined(SDPCM_SYNTHETIC_TRACE)
+static const GUID SourceDiagProvider = {0x418598c2,0x65d4,0x4bc2,{0xab,0x07,0x74,0x45,0x9f,0x12,0x87,0x69}};
+static REGHANDLE gSourceDiag = 0;
+static ULONGLONG gSourceDiagId = 0, gSourceDiagSeq = 0;
+static const EVENT_DESCRIPTOR SourceDiagEvent = {1,0,0,4,0,0,0};
+enum : ULONG { DiagCreate=1, DiagConfigure=2, DiagRun=3, DiagStop=4,
+    DiagProtect=5, DiagPacket=6, DiagArm=7, DiagRejectStart=8,
+    DiagRejectAttach=9, DiagBind=10, DiagDestroy=11, DiagAccepted=12 };
+static void SourceDiag(PcmSource* s, ULONG kind, ULONG packet, ULONG bytes,
+                       ULONG flags, ULONG detail, NTSTATUS result, ControlContext* control=nullptr)
+{
+    if (!gSourceDiag || !EtwEventEnabled(gSourceDiag, &SourceDiagEvent)) return;
+    auto c = control ? control : gControl;
+    auto e = s ? FindDevice(s->device) : SoleDevice();
+    const ULONGLONG tick = KeQueryPerformanceCounter(nullptr).QuadPart;
+    const ULONGLONG seq = ++gSourceDiagSeq;
+    const ULONGLONG id = s ? s->diagId : 0;
+    const ULONGLONG run = s ? s->diagRun : 0;
+    const ULONGLONG session = c ? c->caps.session_id : 0;
+    ULONG mode[4]{};
+    if (s) RtlCopyMemory(mode, &s->diagMode, sizeof(mode));
+    const ULONG words[] = {
+        1, kind, (ULONG)seq, (ULONG)(seq>>32), (ULONG)tick, (ULONG)(tick>>32),
+        (ULONG)id, (ULONG)(id>>32), (ULONG)run, (ULONG)(run>>32),
+        (ULONG)session, (ULONG)(session>>32),
+        e ? e->running : MAXULONG, e ? (ULONG)e->online : 0, gDeviceCount,
+        c ? (ULONG)c->status.state : MAXULONG, c && s && c->source == s ? 1u : 0u,
+        s ? (ULONG)s->running : 0, s ? (ULONG)s->protectedContent : 0,
+        s ? (ULONG)s->formatValid : 0, s ? (ULONG)s->submissionFault : 0,
+        s ? s->format.sampleRate : 0, s ? (ULONG)s->format.channels : 0,
+        s ? (ULONG)s->format.containerBits : 0, s ? (ULONG)s->format.validBits : 0,
+        s ? s->format.encoding : 0, s ? (ULONG)s->format.blockAlign : 0,
+        s ? s->format.channelMask : 0, s ? s->packetCount : 0,
+        s ? s->packetBytes : 0, packet, bytes, flags, detail, (ULONG)result,
+        s ? s->diagPinType : MAXULONG, s ? s->diagCodecPinType : MAXULONG,
+        s ? (ULONG)s->diagOffload : 0, mode[0],mode[1],mode[2],mode[3],
+        s ? (ULONG)s->diagPackets : 0, s ? (ULONG)(s->diagPackets>>32) : 0
+    };
+    EVENT_DATA_DESCRIPTOR data;
+    EventDataDescCreate(&data, words, sizeof(words));
+    (void)EtwWrite(gSourceDiag, &SourceDiagEvent, nullptr, 1, &data);
+}
+#define SOURCE_DIAG(...) SourceDiag(__VA_ARGS__)
+#else
+#define SOURCE_DIAG(...) ((void)0)
+#endif
+
+
 bool Active(const ControlContext* c) {
     return c && c->file && (c->status.state == StateArmed || c->status.state == StateRunning);
 }
@@ -321,6 +372,13 @@ void Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes, 
                 Queued(c) < c->caps.min_arm_credits)
                 result = STATUS_INVALID_DEVICE_STATE;
             else c->status.state = StateArmed;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            const ULONG mask=(c->retiring?1u:0u)|(c!=gControl?2u:0u)|(!entry?4u:0u)|
+                (entry&&!entry->online?8u:0u)|(entry&&entry->running>1?16u:0u)|
+                (result==STATUS_INVALID_DEVICE_STATE&&c->status.state!=StateOpen?32u:0u)|
+                (Queued(c)<c->caps.min_arm_credits?64u:0u);
+            SOURCE_DIAG(nullptr,DiagArm,MAXULONG,0,0,mask,result,c);
+#endif
             break;
         }
         case Stop:
@@ -428,6 +486,7 @@ bool SourceValid(const PcmSource* s) {
            s->packetBytes <= s->allocationBytes - s->firstOffset &&
            s->format.blockAlign && s->packetBytes % s->format.blockAlign == 0;
 }
+
 void SourceFault(PcmSource* s, Reason reason, ULONG packet, bool unknownGap = true) {
     s->submissionFault = TRUE;
     auto c = gControl;
@@ -437,6 +496,17 @@ void SourceFault(PcmSource* s, Reason reason, ULONG packet, bool unknownGap = tr
 using namespace sdpcm_impl;
 
 #if defined(SDPCM_SYNTHETIC_TRACE)
+void PcmSourceDiagRegister(){
+    if(!NT_SUCCESS(EtwRegister(&SourceDiagProvider,nullptr,nullptr,&gSourceDiag))) gSourceDiag=0;
+}
+void PcmSourceDiagUnregister(){if(gSourceDiag){EtwUnregister(gSourceDiag);gSourceDiag=0;}}
+void PcmSourceDiagDescribe(PcmSource* s,const GUID* mode,ULONG pin,ULONG codec,BOOLEAN offload){
+    Lock guard; s->diagId=++gSourceDiagId; if(mode)s->diagMode=*mode;
+    s->diagPinType=pin;s->diagCodecPinType=codec;s->diagOffload=offload;
+    SOURCE_DIAG(s,DiagCreate,MAXULONG,0,0,0,STATUS_SUCCESS);
+}
+void PcmSourceDiagDestroy(PcmSource* s){Lock guard;SOURCE_DIAG(s,DiagDestroy,MAXULONG,0,0,0,STATUS_SUCCESS);}
+
 void SdPcmTraceP1(const sdpcm::Record&, const void*);
 void SdPcmTraceBoundary(const ULONG*, ULONG);
 namespace {
@@ -604,6 +674,7 @@ void PcmConfigureSource(PcmSource* s, ULONG count, ULONG bytes, ULONG allocation
     s->packetBytes = bytes;
     s->allocationBytes = allocationBytes;
     s->firstOffset = firstOffset;
+    SOURCE_DIAG(s,DiagConfigure,MAXULONG,bytes,0,allocationBytes,STATUS_SUCCESS);
     if (!count) {
         s->nextPacket = 0;
         s->eosSubmitted = FALSE;
@@ -617,12 +688,17 @@ void PcmStartSource(PcmSource* s) {
     s->running = TRUE;
     auto entry = FindDevice(s->device);
     if (entry) ++entry->running;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    ++s->diagRun;s->diagPackets=0;
+#endif
+    SOURCE_DIAG(s,DiagRun,MAXULONG,0,0,0,STATUS_SUCCESS);
     auto c = gControl;
     if (!Active(c)) return;
     TRACE_BOUNDARY(s, 20, MAXULONG, MAXULONG, 0, 0, STATUS_SUCCESS);
     if (!entry || !entry->online || gDeviceCount != 1) {
         Terminate(c, StateFault, ReasonDeviceRemovedOrPower);
     } else if (entry->running != 1 || c->source) {
+        SOURCE_DIAG(s,DiagRejectStart,MAXULONG,0,0,(ULONG)ReasonMultipleSources,STATUS_INVALID_DEVICE_STATE);
         Terminate(c, StateFault, ReasonMultipleSources);
     } else if (s->protectedContent) {
         Terminate(c, StateFault, ReasonProtection);
@@ -630,7 +706,7 @@ void PcmStartSource(PcmSource* s) {
         Terminate(c, StateFault, ReasonFormatUnsupportedOrChanged);
     } else if (s->submissionFault) {
         Terminate(c, StateFault, ReasonSubmissionInvalid, Unknown, true);
-    } else c->source = s;
+    } else {c->source = s;SOURCE_DIAG(s,DiagBind,MAXULONG,0,0,0,STATUS_SUCCESS);}
     TRACE_BOUNDARY(s, 21, MAXULONG, MAXULONG, 0, 0, STATUS_SUCCESS);
 }
 void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
@@ -640,6 +716,7 @@ void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
         if (entry && entry->running) --entry->running;
         s->running = FALSE;
     }
+    SOURCE_DIAG(s,DiagStop,MAXULONG,0,reset,(ULONG)reason,STATUS_SUCCESS);
     if (Active(gControl) && gControl->source == s)
         Terminate(gControl, StateStopped, reason);
     if (reset) {
@@ -655,6 +732,7 @@ void PcmSetProtection(PcmSource* s, BOOLEAN blocked) {
     {
         Lock guard;
         s->protectedContent = blocked;
+        SOURCE_DIAG(s,DiagProtect,MAXULONG,0,blocked,0,STATUS_SUCCESS);
         auto c = gControl;
         if (blocked && c) {
             if (c->copyingSource == s) {
@@ -763,6 +841,11 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
             slot.flags, slot.bytes, valid && !s->submissionFault ? STATUS_SUCCESS : STATUS_DATA_ERROR);
         s->nextPacket = packet + 1; // wraps at the raw ACX generation boundary
         PcmSubmission submission = slot;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+        ++s->diagPackets;
+        if(s->diagPackets<=4 || (s->diagPackets%64)==0 || !valid || submission.flags)
+            SOURCE_DIAG(s,DiagPacket,packet,submission.bytes,submission.flags,valid?1u:0u,valid?STATUS_SUCCESS:STATUS_DATA_ERROR);
+#endif
         if (slot.valid && slot.packet == packet) slot.valid = FALSE;
         c = gControl;
         // STEP08: ARM may occur after RUN. Bind at the next actual P1
@@ -775,6 +858,7 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
                 return;
             }
             if (entry->running != 1) {
+                SOURCE_DIAG(s,DiagRejectAttach,packet,submission.bytes,submission.flags,(ULONG)ReasonMultipleSources,STATUS_INVALID_DEVICE_STATE);
                 Terminate(c, StateFault, ReasonMultipleSources);
                 return;
             }
@@ -793,6 +877,7 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
                 return;
             }
             c->source = s;
+            SOURCE_DIAG(s,DiagBind,packet,submission.bytes,submission.flags,0,STATUS_SUCCESS);
             TRACE_BOUNDARY(s, 21, packet, packet, 0, 0, STATUS_SUCCESS);
         }
         if (!Active(c) || c->source != s) return;
@@ -845,6 +930,8 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
         h.avg_bytes_per_sec = s->format.avgBytesPerSec;
         c->status.state = StateRunning;
 #if defined(SDPCM_SYNTHETIC_TRACE)
+        if(s->diagPackets<=4 || s->diagPackets%64==0 || h.flags || h.record_seq==0)
+            SOURCE_DIAG(s,DiagAccepted,packet,h.payload_bytes,h.flags,(ULONG)h.record_seq,STATUS_SUCCESS);
         SdPcmTraceP1(h, payload); // test-build only; actual validated P1, before user-buffer copy
 #endif
         NTSTATUS pop = WdfIoQueueRetrieveNextRequest(c->pending, &request);

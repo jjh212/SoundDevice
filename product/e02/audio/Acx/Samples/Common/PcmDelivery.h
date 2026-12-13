@@ -18,6 +18,10 @@ struct PcmSource {
     BOOLEAN running, protectedContent, formatValid, eosSubmitted, submissionFault;
 #if defined(SDPCM_SYNTHETIC_TRACE)
     PVOID diagnosticStream; // identity only, never exported
+    ULONGLONG diagId, diagRun, diagPackets;
+    GUID diagMode;
+    ULONG diagPinType, diagCodecPinType;
+    BOOLEAN diagOffload;
 #endif
 };
 void PcmInitialize();
@@ -35,6 +39,10 @@ NTSTATUS PcmSubmit(PcmSource* source, ULONG currentPacket, ULONG packet, ULONG f
 #endif
 );
 #if defined(SDPCM_SYNTHETIC_TRACE)
+void PcmSourceDiagRegister();
+void PcmSourceDiagUnregister();
+void PcmSourceDiagDescribe(PcmSource*, const GUID*, ULONG, ULONG, BOOLEAN);
+void PcmSourceDiagDestroy(PcmSource*);
 void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current, ULONGLONG detail, NTSTATUS result);
 #endif
 void PcmPublish(PcmSource* source, ULONG packet, const UCHAR* payload);

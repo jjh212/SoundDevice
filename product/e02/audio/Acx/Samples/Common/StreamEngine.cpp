@@ -919,7 +919,17 @@ CRenderStreamEngine::~CRenderStreamEngine()
 {
     PAGED_CODE();
     DetachDelivery();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmSourceDiagDestroy(&m_PcmSource);
+#endif
 }
+
+#if defined(SDPCM_SYNTHETIC_TRACE)
+void CRenderStreamEngine::DescribeDelivery(const GUID* mode, ULONG pinType, ULONG codecPinType, BOOLEAN offload)
+{
+    PcmSourceDiagDescribe(&m_PcmSource, mode, pinType, codecPinType, offload);
+}
+#endif
 
 void CRenderStreamEngine::DetachDelivery()
 {

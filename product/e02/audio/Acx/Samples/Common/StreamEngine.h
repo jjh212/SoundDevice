@@ -345,6 +345,9 @@ public:
     NTSTATUS SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength);
 
     void DetachDelivery();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    void DescribeDelivery(const GUID* mode, ULONG pinType, ULONG codecPinType, BOOLEAN offload);
+#endif
 
 protected:
     PcmSource m_PcmSource;

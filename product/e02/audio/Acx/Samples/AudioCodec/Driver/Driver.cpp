@@ -44,6 +44,7 @@ void AudioCodecDriverUnload(
     }
 
 #if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmSourceDiagUnregister();
     SdLabUnregister();
 #endif
     WPP_CLEANUP(WdfDriverWdmGetDriverObject(Driver));
@@ -138,6 +139,7 @@ Return Value:
 #if defined(SDPCM_SYNTHETIC_TRACE)
     status = SdLabRegister();
     if (!NT_SUCCESS(status)) return status;
+    PcmSourceDiagRegister();
 #endif
 
     return status;

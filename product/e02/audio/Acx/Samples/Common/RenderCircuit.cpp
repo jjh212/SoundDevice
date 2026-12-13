@@ -814,6 +814,10 @@ Return Value:
     //
     renderStreamEngine = new (POOL_FLAG_NON_PAGED, DeviceDriverTag) CRenderStreamEngine(Device, stream, StreamFormat, FALSE, NULL);
     RETURN_NTSTATUS_IF_TRUE(renderStreamEngine == nullptr, STATUS_INSUFFICIENT_RESOURCES);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    renderStreamEngine->DescribeDelivery(SignalProcessingMode, static_cast<ULONG>(pinType),
+                                         static_cast<ULONG>(codecPinType), FALSE);
+#endif
 
     streamCtx = GetStreamEngineContext(stream);
     ASSERT(streamCtx);
