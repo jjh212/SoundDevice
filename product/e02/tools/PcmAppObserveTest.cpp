@@ -134,10 +134,23 @@ int wmain(int argc,wchar_t** argv){
         DWORD task=0;mm.h=AvSetMmThreadCharacteristicsW(L"Pro Audio",&task);
         if(!mm.h||!AvSetMmThreadPriority(mm.h,AVRT_PRIORITY_NORMAL))win(GetLastError(),"receiver MMCSS");
         {std::ofstream x(dir/L"ConsumerScheduling.txt");x<<"requested_credits=7\nactual_credits=7\nreceiver_mmcss=Pro Audio\nreceiver_relative_priority=NORMAL\n";}
-        consumer.prepare(7);consumer.arm();
-        uint64_t arm=uint64_t(qpc()),first=0,last=0,stopAt=0,lastStatusCheck=arm;
+        consumer.prepare(7);
+        uint64_t arm=0,first=0,last=0,stopAt=0,lastStatusCheck=0;
         bool window=false,terminalValid=false,resourceValid=true;sdpcm::Status terminal{};
-        std::string receiveError,stopError;unsigned chromeActive=0;bool sessionChecked=false,defaultAfter=false;
+        std::string receiveError,stopError;unsigned chromeActive=0;bool defaultAfter=false;
+        // Audio-session COM enumeration runs off the MMCSS receiver data path.
+        std::atomic<bool> sampleSessions{false},cancelSessions{false};
+        std::thread sessionWorker([&]{
+            while(!sampleSessions.load()&&!cancelSessions.load())Sleep(10);
+            if(cancelSessions.load())return;
+            HRESULT h=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+            if(FAILED(h))return;
+            try{chromeActive=sessionsEvidence(d.Get(),dir/L"SessionsDuring.csv");}
+            catch(const std::exception& e){std::ofstream x(dir/L"SessionEvidenceError.txt");x<<e.what();}
+            CoUninitialize();
+        });
+        struct JoinSession{std::atomic<bool>& stop;std::thread& worker;~JoinSession(){stop.store(true);if(worker.joinable())worker.join();}} joinSession{cancelSessions,sessionWorker};
+        consumer.arm();arm=uint64_t(qpc());lastStatusCheck=arm;
         sdclient::Consumer receive=[&](const sdpcm::Record& h,uint64_t observed,const uint8_t* pcm){
             size_t offset=p2.size();append(p2,&observed,sizeof(observed));append(p2,&h,sizeof(h));append(p2,pcm,h.payload_bytes);
             rows.push_back({h,observed,offset});if(!first)first=observed;last=observed;
@@ -148,7 +161,7 @@ int wmain(int argc,wchar_t** argv){
             for(;;){
                 bool progress=consumer.pump(100,receive);auto now=uint64_t(qpc());
                 if(now-res.back().q>=uint64_t(freq))res.push_back(appResource());
-                if(first&&!sessionChecked&&now-first>=uint64_t(freq)*2){chromeActive=sessionsEvidence(d.Get(),dir/L"SessionsDuring.csv");sessionChecked=true;}
+                if(first&&now-first>=uint64_t(freq)*2&&!sampleSessions.load())sampleSessions.store(true);
                 if(first&&last-first>=uint64_t(freq)*30){window=true;stopAt=now;break;}
                 if(!progress||now-lastStatusCheck>=uint64_t(freq)){lastStatusCheck=now;auto state=consumer.status();if(state.state>=sdpcm::StateDraining)throw std::runtime_error("source ended or faulted before observation window");}
                 if(!first&&now-arm>=uint64_t(freq)*45)throw std::runtime_error("no PCM after ARM within startup allowance");
@@ -157,7 +170,7 @@ int wmain(int argc,wchar_t** argv){
         }catch(const std::exception& e){receiveError=e.what();}
         try{terminal=consumer.stopAndDrain(receive);terminalValid=true;}catch(const std::exception& e){stopError=e.what();}
         try{res.push_back(appResource());}catch(...){resourceValid=false;}
-        trace.stop();
+        trace.stop();cancelSessions.store(true);if(sessionWorker.joinable())sessionWorker.join();
         try{defaultAfter=defaultEvidence(d.Get(),dir/L"DefaultAfter.txt");sessionsEvidence(d.Get(),dir/L"SessionsAfter.csv");}catch(const std::exception& e){std::ofstream x(dir/L"RouteEvidenceError.txt");x<<e.what();}
         std::cout<<"STOP PLAYBACK: Pause YouTube now.\n"<<std::flush;
         save(dir/L"P2.bin",p2.data(),p2.size());if(terminalValid)save(dir/L"TerminalStatus.bin",&terminal,sizeof(terminal));
