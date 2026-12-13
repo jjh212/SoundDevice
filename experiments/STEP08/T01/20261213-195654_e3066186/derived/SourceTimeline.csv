@@ -1,0 +1,15 @@
+seconds,source_id,event,running_count,packet_frames,detail
+0.0150091,1,first_observed_packet,1,480,preexisting_run
+0.0650213,1,bind,1,480,consumer1
+30.0985911,2,create,1,0,RAW
+30.0986465,2,configure,1,68,544_bytes
+30.1012487,2,run,2,68,generation1
+30.1012497,2,reject_start,2,68,reason10
+30.1028636,2,first_sampled_packet,2,68,invalid_packet0
+30.7350209,1,first_sampled_overlap_packet,2,480,valid
+99.8549131,1,last_sampled_overlap_packet,2,480,valid
+99.9159597,2,last_sampled_overlap_packet,2,68,valid
+100.0010854,2,stop,1,68,reason3
+100.0017757,2,destroy,1,0,
+100.8951213,1,bind,1,480,consumer79
+179.8547765,1,last_sampled_packet,1,480,valid

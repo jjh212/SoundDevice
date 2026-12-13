@@ -1,0 +1,11 @@
+ETW_lost=0
+malformed=0
+sequence_discontinuities=0
+rows=1322
+within_observation=1322
+source_ids=2
+arm_events=79
+explicit_multisource_rejects=1
+packet_samples=1056
+metadata_collection=AVAILABLE_REVIEW_REQUIRED
+final_mixer_identity=REQUIRES_INDEPENDENT_EVIDENCE
