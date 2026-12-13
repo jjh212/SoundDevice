@@ -1,0 +1,5 @@
+cutoff_qpc=176064221942
+observed_frames=2947680
+post_cutoff_drain_frames=480
+spool_incomplete=0
+meta_valid=1
