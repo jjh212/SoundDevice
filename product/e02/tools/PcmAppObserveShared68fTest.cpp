@@ -294,11 +294,11 @@ static void probePeriods(IAudioClient3* c,const WAVEFORMATEX* w,const char* tag,
        <<"\n"<<tag<<"_max_ms="<<1000.0*max/w->nSamplesPerSec
        <<"\n"<<tag<<"_target_ms="<<1000.0*target/w->nSamplesPerSec<<'\n';
 }
-static void probeSharedEngine(IMMDevice* d,const fs::path& path,unsigned activeChrome,uint64_t lastBefore,uint64_t framesBefore){
+static void probeSharedEngine(IMMDevice* d,const fs::path& path,unsigned activeChrome,Shared& shared,uint64_t sessionSampleBegin,uint64_t sessionSampleEnd){
     std::ofstream o(path);if(!o)throw std::runtime_error("shared negotiation output");
     o<<std::setprecision(12)<<"sample_begin_qpc="<<qpc()<<"\nqpc_frequency="<<freq
      <<"\nendpoint_id="<<probeUtf8(endpointId(d).c_str())<<"\nchrome_only_active_sessions="<<activeChrome
-     <<"\np2_last_before_query_qpc="<<lastBefore<<"\np2_frames_before_query="<<framesBefore
+     <<"\nsession_sample_begin_qpc="<<sessionSampleBegin<<"\nsession_sample_end_qpc="<<sessionSampleEnd<<"\np2_last_before_query_qpc="<<get64(shared.last)<<"\np2_frames_before_query="<<get64(shared.frames)
      <<"\nquery_client_properties=DEFAULT_UNMODIFIED\nsnapshot_only=1\n";
     ComPtr<IAudioClient3> c;
     HRESULT h=d->Activate(__uuidof(IAudioClient3),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf()));
@@ -318,7 +318,7 @@ static void probeSharedEngine(IMMDevice* d,const fs::path& path,unsigned activeC
             probePeriods(c.Get(),current.p,"current_format",o);
         }
     }
-    o<<"sample_end_qpc="<<qpc()<<'\n';o.flush();if(!o)throw std::runtime_error("shared negotiation write");
+    o<<"p2_last_after_query_qpc="<<get64(shared.last)<<"\np2_frames_after_query="<<get64(shared.frames)<<"\nsample_end_qpc="<<qpc()<<'\n';o.flush();if(!o)throw std::runtime_error("shared negotiation write");
 }
 static void probePacketProperty(const wchar_t* link,std::ostream& o){
     const DEVPROPKEY key={{0x9404f781,0x7191,0x409b,{0x8b,0x0b,0x80,0xbf,0x6e,0xc2,0x29,0xae}},2};
@@ -339,6 +339,8 @@ static void probePacketProperty(const wchar_t* link,std::ostream& o){
     for(ULONG i=0;i<a[3];++i){
         GUID g{};ULONG v[2]{};auto p=b.data()+16+24*i;
         std::memcpy(&g,p,16);std::memcpy(v,p+16,8);
+        const GUID raw={STATIC_AUDIO_SIGNALPROCESSINGMODE_RAW},def={STATIC_AUDIO_SIGNALPROCESSINGMODE_DEFAULT};
+        o<<"mode_"<<i<<"_name="<<(IsEqualGUID(g,raw)?"RAW":IsEqualGUID(g,def)?"DEFAULT":"OTHER")<<'\n';
         o<<"mode_"<<i<<"_guid=";probeGuid(o,g);o<<"\nmode_"<<i<<"_samples="<<v[0]<<"\nmode_"<<i<<"_duration_hns="<<v[1]<<'\n';
     }
     o<<"property_decode=OK\n";
@@ -406,13 +408,15 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
             HRESULT co=CoInitializeEx(nullptr,COINIT_MULTITHREADED);if(FAILED(co))return;
             unsigned n=0;
             while(!quit.load()){
+                const uint64_t sessionSampleBegin=nowQ();
                 try{auto c=sessionsEvidence(d.Get(),dir/(L"SessionsSample_"+std::to_wstring(++n)+L".csv"));activeNow.store(c);if(c){active.store(c);activeSamples.fetch_add(1);}else activeSamples.store(0);}
                 catch(const std::exception& e){activeNow.store(0);activeSamples.store(0);logText(dir/L"SessionEvidenceError.txt",e.what());}
+                const uint64_t sessionSampleEnd=nowQ();
                 // Independent read-only snapshots. Query failures never set capture failure.
                 try{
                     if(n==1)probeKsInterface(d.Get(),adapter,dir/L"KS_PacketConstraints.txt");
                     probeSharedEngine(d.Get(),dir/(L"SharedEngine_"+std::to_wstring(n)+L".txt"),
-                        activeNow.load(),uint64_t(get64(shared.last)),uint64_t(get64(shared.frames)));
+                        activeNow.load(),shared,sessionSampleBegin,sessionSampleEnd);
                 }catch(const std::exception& e){logText(dir/L"NegotiationProbeError.txt",e.what());}
                 for(int i=0;i<10&&!quit.load();++i)Sleep(100);
             }
@@ -830,7 +834,7 @@ int wmain(int argc,wchar_t** argv){
             {Spool spool(root/L"MockSpool.bin");sdpcm::Record h{};h.payload_bytes=4;uint8_t data[4]={0,0,0,0};spool.push(h,123,data);spool.finish();spoolOK=!spool.failed()&&fs::file_size(root/L"MockSpool.bin")==sizeof(uint64_t)+sizeof(h)+4;}
             {sdpcm::Record h{};h.channels=1;h.container_bits=16;h.valid_bits=16;h.block_align=2;h.encoding=1;uint8_t sample[2]={0,128};double v=0;decodeOK=decodeSample(h,sample,0,v)&&v==-1;}
             bool mapOK=mapped68(44100)==62&&mapped68(48000)==68&&mapped68(88200)==125&&mapped68(96000)==136&&mapped68(176400)==250&&mapped68(192000)==272&&mapped68(352800)==500&&mapped68(384000)==544&&mapped68(0)==0&&std::string(legal68(68,4,48,480))=="LEGAL"&&std::string(legal68(68,48,48,480))=="ILLEGAL"&&std::string(legal68(68,0,48,480))=="UNKNOWN";
-            bool ok=!esc&&!deadline&&spoolOK&&decodeOK&&mapOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\n";rc=ok?0:1;
+            bool ok=!esc&&!deadline&&spoolOK&&decodeOK&&mapOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\nmap_and_legality="<<mapOK<<"\n";rc=ok?0:1;
         }
     }catch(const std::exception& e){std::cerr<<"OBSERVER_ERROR: "<<e.what()<<std::endl;if(argc>=2)try{if(fs::exists(argv[1]))logText(fs::path(argv[1])/L"Fatal.txt",e.what());}catch(...){}}
     CoUninitialize();return rc;
