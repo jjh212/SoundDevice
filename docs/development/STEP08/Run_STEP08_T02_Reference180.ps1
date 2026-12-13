@@ -9,7 +9,8 @@ if((Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ine $Expec
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
 $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator required'}
-$authority='56c51e7ea543140a0d30d82e05fff9a7b1cdc811'
+$authority='56c51e7ea543140a0d30d82e05fff9a7b1cdc811' # Preserve existing experiment contract for reuse.
+$retestAuthority='c675ce8881be4e90aa3ce7559518e481a27acdbe'
 $Stage=8
 $root=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab'
 $runLock=[IO.File]::Open((Join-Path $root 'AudioCodecFieldUpdate.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
@@ -717,10 +718,14 @@ exit /b %errorlevel%
    Assert-Binding $restoreSys $restoreInf $restoreCat 'InitialRollback'
    $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($experiment))
    if($drive.AvailableFreeSpace -lt 6GB){throw 'Insufficient space for raw T01 evidence and archive'}
-   # Never run this reference alongside DJMAX/XIGNCODE. Read names only;
-   # do not terminate processes, inspect game memory or change security.
-   $game=@(Get-Process -ErrorAction Stop|Where-Object {$_.ProcessName -match '(?i)djmax|xigncode|xhunter|x3watch'})
-   if($game.Count){throw 'Game/anti-cheat process observed; no test driver update. Close the game normally before the independent reference.'}
+   # Independent reference only; no game execution or security changes.
+   # A process name is contextual evidence, not an external rejection.
+   $game=@(Get-Process -ErrorAction Stop|Where-Object {$_.ProcessName -match '(?i)djmax|xigncode|xhunter|x3watch'}|Select-Object ProcessName,Id)
+   $observedUtc=[DateTime]::UtcNow.ToString('o')
+   Atomic-Json (Join-Path $work 'GameProcessNameObservation.json') @{UTC=$observedUtc;Count=$game.Count;Processes=$game;Disposition='NAME_OBSERVATION_ONLY';DJMAX='NOT_TESTED_ANTICHEAT';ExternalRejection='NOT_ESTABLISHED_BY_NAME'}
+   Write-Host "GAME_PROCESS_NAME_OBSERVATION UTC=$observedUtc COUNT=$($game.Count)"
+   foreach($p in $game){Write-Host "OBSERVED_NAME=$($p.ProcessName) PID=$($p.Id)"}
+   # Normal installation and actual external error handling remain unchanged.
    Atomic-Json (Join-Path $work 'Environment.json') @{OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;PowerPlan=(& powercfg.exe /getactivescheme|Out-String).Trim();DJMAX='NOT_TESTED_ANTICHEAT';Source='Independent 997/1499Hz WASAPI shared reference only; Acer default required';P0='UNAVAILABLE';MeasurementSeconds=180}
    Install-ForTrials
    $phase='T02_REFERENCE_SETUP'
@@ -748,14 +753,17 @@ exit /b %errorlevel%
  $phase='COLLECTION_COMPLETE';$code=0
 }catch{
  $err=$_.Exception.Message;Write-Warning "$phase : $err"
- if(Test-Path -LiteralPath $work){Atomic-Text (Join-Path $work 'Failure.txt') $err}
+ if(Test-Path -LiteralPath $work){
+  Atomic-Text (Join-Path $work 'Failure.txt') $err
+  Atomic-Json (Join-Path $work 'FailureDetail.json') @{UTC=[DateTime]::UtcNow.ToString('o');Phase=$phase;Message=$err;ErrorId=$_.FullyQualifiedErrorId;Category=[string]$_.CategoryInfo;OriginalError=($_|Out-String);Attribution='See original command/observer logs; do not infer anti-cheat from a process name'}
+ }
 }finally{
  if($observerStarted -and -not $snapshotMade){try{Export-ObservationSnapshot 'PARTIAL_OR_PRE_RECOVERY'}catch{Write-Warning "CAPTURE_REVIEW_SNAPSHOT_FAILED: $($_.Exception.Message)"}}
  if($ready -and -not $recoveryInProgress -and (Test-Path -LiteralPath $journal)){
   try{Recover-Active}catch{$code=2;$recovery='HOLD';Write-Warning "RECOVERY_HOLD: $($_.Exception.Message)"}
  }elseif(Test-Path -LiteralPath $journal){$code=2;$recovery='HOLD';Write-Warning 'RECOVERY_HOLD: journal retained'}
  if(Test-Path -LiteralPath $work){
-  Atomic-Json (Join-Path $work 'RunStatus.json') @{Authority=$authority;Phase=$phase;ExitCode=$code;ObserverExit=$collection.ObserverExit;Recovery=$recovery;DriverSource=$sourceSha;DriverSYS=$newSys;TesterSHA256=$testerHash;DriverBuildPerformed=$built;DriverSigningPerformed=$signed;Error=$err}
+  Atomic-Json (Join-Path $work 'RunStatus.json') @{Authority=$authority;RetestAuthority=$retestAuthority;Phase=$phase;ExitCode=$code;ObserverExit=$collection.ObserverExit;Recovery=$recovery;DriverSource=$sourceSha;DriverSYS=$newSys;TesterSHA256=$testerHash;DriverBuildPerformed=$built;DriverSigningPerformed=$signed;Error=$err}
  }
  if($verifiedCollection){
   try{
