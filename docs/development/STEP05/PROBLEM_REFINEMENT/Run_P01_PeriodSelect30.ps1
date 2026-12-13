@@ -264,6 +264,9 @@ public static class SdpcmDefaultRoles {
      Marshal.ThrowExceptionForHR(d.GetId(out ids[i]));
      uint state; Marshal.ThrowExceptionForHR(d.GetState(out state));
      if(state!=1 || String.IsNullOrEmpty(ids[i])) throw new InvalidOperationException("Inactive default endpoint");
+    } catch (Exception ex) {
+     if(i!=2) throw;
+     ids[i]="COMMUNICATIONS_UNAVAILABLE:"+ex.HResult.ToString("X8");
     } finally { if(d!=null) Marshal.ReleaseComObject(d); }
    }
    return ids;
@@ -288,15 +291,24 @@ function Read-Settings([string]$label,$endpoint) {
 }
 function Assert-FunctionalSettings($before,$after) {
  if($before.DeviceFormatBase64 -cne $after.DeviceFormatBase64){throw 'HOLD: Sound Device shared default format differs'}
- for($i=0;$i -lt 3;$i++){
+ # Explicitly selected exclusive render endpoint is independent of the communications role.
+ # Keep console/multimedia and device-format checks; report communications differences only.
+ for($i=0;$i -lt 2;$i++){
   if($before.DefaultRoles.Normalized[$i] -ine $after.DefaultRoles.Normalized[$i]){throw "HOLD: default output role $i differs"}
  }
+ if(-not (Communications-Match $before $after)){
+  Write-Warning "COMMUNICATIONS_ROLE_DIFFERENCE: recorded only; no Windows setting change"
+ }
+}
+function Communications-Match($before,$after){
+ $a=[string]$before.DefaultRoles.Normalized[2];$b=[string]$after.DefaultRoles.Normalized[2]
+ return [bool]($a -and $b -and $a -notlike 'COMMUNICATIONS_UNAVAILABLE:*' -and $b -notlike 'COMMUNICATIONS_UNAVAILABLE:*' -and $a -ieq $b)
 }
 
 function Confirm-RecoveryPCM([string]$label='RecoveryPCM') {
  if((Hash $recoveryExe) -cne $recoveryTesterHash){throw 'STEP04 recovery tester identity lost'}
  $d=Join-Path $work $label
- Write-Host 'Checking restored Sound Device PCM (3 seconds).'
+ Write-Host 'Checking Sound Device PCM (3 seconds).'
  Checked $recoveryExe @($d,'--confirm-isolated-synthetic',$instance) (Join-Path $work ($label+'_Console.log'))
  $ctx=Get-Content -LiteralPath (Join-Path $d 'Context.txt')
  foreach($line in @('sample_rate=48000','pcm=16bit_stereo','requested_100ns=15000','negotiated_frames=72')){
@@ -473,11 +485,13 @@ function Recover-Active {
  Assert-Binding $restoreSys $restoreInf $restoreCat ($tag+'_AfterPCM')
  $final=Probe ($tag+'_FinalEndpoint')
  if($final.EndpointId -ine $ep.EndpointId){throw 'Recovery endpoint changed during PCM check'}
- Assert-FunctionalSettings $before (Read-Settings ($tag+'_AfterSettings') $final)
- Atomic-Json (Join-Path $work ($tag+'_PASS.json')) @{Journal=$j;PCMExactAndClean=$true;DefaultRolesMatch=$true;DeviceFormatMatch=$true;ActualAppRouteVerified=$false;ExclusivePriorityVerified=$false;LoadedMemoryAttestation=$false}
+ $afterSettings=Read-Settings ($tag+'_AfterSettings') $final
+ Assert-FunctionalSettings $before $afterSettings
+ $communicationsMatch=Communications-Match $before $afterSettings
+ Atomic-Json (Join-Path $work ($tag+'_PASS.json')) @{Journal=$j;PCMExactAndClean=$true;DefaultRolesMatch=$communicationsMatch;ConsoleMultimediaMatch=$true;CommunicationsRoleMatch=$communicationsMatch;CommunicationsRoleAdvisoryOnly=$true;DeviceFormatMatch=$true;ActualAppRouteVerified=$false;ExclusivePriorityVerified=$false;LoadedMemoryAttestation=$false}
  Copy-Item -LiteralPath $journal -Destination (Join-Path $work ($tag+'_Journal.json'))
  Remove-Item -LiteralPath $journal
- $script:recovery='FUNCTIONAL_CORE_EVIDENCE_COLLECTED_ROUTE_PRIORITY_UNVERIFIED_REVIEW_PENDING'
+ $script:recovery=if($communicationsMatch){'FUNCTIONAL_CORE_EVIDENCE_COLLECTED_ROUTE_PRIORITY_UNVERIFIED_REVIEW_PENDING'}else{'FUNCTIONAL_CORE_PASS_COMMUNICATIONS_DIFFERENCE_RECORDED'}
  $script:recoveryInProgress=$false
  Write-Host 'SELF_RECOVERY=PASS'
 }
@@ -801,7 +815,36 @@ function Invoke-ExploreCase($case){
  Save-Progress
  Write-Host "CASE_RESULT=$label STATUS=$($record.Status) P01=$($record.P01) P02=$($record.P02) P03=$($record.P03) U04=$($record.P04U) L04=$($record.P04L)"
  if($record.Status -eq 'INCOMPLETE'){Write-Warning "INCOMPLETE_CHECKS=$($record.Reason) SLOT_REQUIRED=$slotRequired SLOT_PRESENT=$slotSeen"}
- return [pscustomobject]@{Finalized=$finalized;NeedsRecovery=$needsRecovery;Status=$record.Status}
+ $drainConfirmed=$false
+ if($clean -and (Test-Path -LiteralPath $errorsFile -PathType Leaf)){
+  $drainRows=@(Get-Content -LiteralPath $errorsFile)
+  $drainConfirmed=($drainRows -ccontains 'stop_and_drain=NONE' -and $drainRows -ccontains 'terminal_status_valid=1')
+ }
+ return [pscustomobject]@{Finalized=$finalized;NeedsRecovery=$needsRecovery;Status=$record.Status;DrainConfirmed=$drainConfirmed;Attempt=$record.Attempt}
+}
+# Never alter the completed attempt or its manifest. Health checks are run-level evidence.
+# A failed case is not a failed driver installation.
+function Confirm-CandidateContinuation($case,$outcome){
+ $tag='Continue_'+$case.ID+'_'+[guid]::NewGuid().ToString('N').Substring(0,8)
+ $method='TERMINAL_DRAIN_AND_BINDING'
+ try{
+  Assert-NoLiveTester
+  Assert-Binding $newSys $newInfHash $newCatHash ($tag+'_Binding')
+  $null=Probe ($tag+'_Endpoint')
+  if(-not $outcome.DrainConfirmed){
+   $method='SAME_INSTALLED_CANDIDATE_3S_PCM'
+   Confirm-RecoveryPCM ($tag+'_PCM')
+   Assert-NoLiveTester
+   Assert-Binding $newSys $newInfHash $newCatHash ($tag+'_AfterPCM')
+  }
+  Atomic-Json (Join-Path $work ($tag+'.json')) @{ID=$case.ID;Attempt=$outcome.Attempt;CaseStatus=$outcome.Status;Method=$method;Continue=$true;DriverReinstalled=$false}
+  Write-Host "CONTINUE_WITHOUT_REINSTALL=$($case.ID) METHOD=$method"
+  return $true
+ }catch{
+  Atomic-Json (Join-Path $work ($tag+'.json')) @{ID=$case.ID;Attempt=$outcome.Attempt;CaseStatus=$outcome.Status;Method=$method;Continue=$false;Reason=$_.Exception.Message}
+  Write-Warning "CANDIDATE_HEALTH_UNCONFIRMED: $($_.Exception.Message)"
+  return $false
+ }
 }
 try{
  New-Item -ItemType Directory -Path $work -Force|Out-Null
@@ -930,10 +973,12 @@ exit /b %errorlevel%
    for($caseIndex=0;$caseIndex -lt $pendingCases.Count;$caseIndex++){
     $case=$pendingCases[$caseIndex]
     $outcome=Invoke-ExploreCase $case
-    if($outcome.NeedsRecovery){
-     Recover-Active
-     if(-not $outcome.Finalized){Write-Warning "Incomplete case $($case.ID) retained; self-recovery succeeded; continuing remaining cases"}
-     if($caseIndex+1 -lt $pendingCases.Count){Install-ForTrials}
+    if($outcome.NeedsRecovery -and $caseIndex+1 -lt $pendingCases.Count){
+     if(-not (Confirm-CandidateContinuation $case $outcome)){
+      Recover-Active
+      Install-ForTrials
+     }
+     if(-not $outcome.Finalized){Write-Warning "Incomplete case $($case.ID) retained; continuing remaining cases"}
     }
    }
    Recover-Active

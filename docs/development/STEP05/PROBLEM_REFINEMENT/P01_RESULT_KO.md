@@ -134,3 +134,6 @@ PCM/종료/복구, 32/32, 실제 기간, 후속 P 측정값, 실패/중단/미�
 ### 2026-12-13 — 첫 현장 실행 중단 (콘솔 증거, 10/40)
 
 Run `20261213-153612_e9a431a8`. 측정기 빌드 및 기존 P01/rollback 서명 검증·설치 성공. 52f 8/8 P01 통과, 56f/44100 P01 통과(>2T 2건). 52f의 >2T는 44100/48000 각 1건, 나머지 6개 0건. 56f/48000은 400344 frames exact matched이지만 전체 PCM gate HOLD_OR_FAIL, render event timeout or abort, P01_FAILURE_RECORDED. 종료 10/40, P01 9/10; 미완료 30. 원인 세부 미확정. Rollback 드라이버 설치 성공 후 기본 통신 출력 역할(eCommunications, index 2) 불일치로 복구 확인 중단; PCM 복구 검증 미완료, ActiveRecovery.json 보존, exit2/RECOVERY=HOLD/ARCHIVE=NOT_STARTED. 기존 지시의 필수 복구 조건 유지: journal의 BeforeSettingsPath 및 해시로 원래 통신 출력 확인, Windows 재생 장치의 기본 통신 장치 원복 후 동일 명령 재개. 자동 정책 변경/저널 제거/완료 조합 반복 금지. 콘솔만 수신, 전체 원자료·EXE 해시·실측 최종 성능 및 복구 완료 미검증. 최종 검증요청 아님.
+
+### 2026-12-13 — 설계자 승인 실행기 계속 진행 수정 (미실측)
+공급 실패 조합은 기존 P01_FAILURE_RECORDED 및 완료 표식 보존. 정상 STOP/drain 및 후보 설치 신원·endpoint 확인 시 재설치 없이 계속; 종료 정리가 불확실한 경우 동일 설치 후보의 기존 3초 PCM 복구 측정기로 기능 확인, 실패 시에만 기존 rollback/재설치. 마지막 조합 후 기존 복원 유지. 기본 통신 출력(eCommunications) 차이/조회 불가만 참고 기록으로 전환(자동 설정 변경 없음); console/multimedia 및 장치 포맷, 서명·신원·PCM 복구 조건 유지. 복구 결과에 실제 CommunicationsRoleMatch/DefaultRolesMatch 기록. 기존 contract/판정/측정기/제품 불변을 정적 대조; 10개 완료 표식과 활성 저널 재사용, 저널은 실제 복구 확인 후 기존 절차로 보존 사본 작성 및 해제. 수정 실행기 blob `1cd3f239cdf1e431ccf7120d3575bfa8ac905445`. Windows 실행 미검증. 이전 통신 장치 수동 원복 요구는 본 승인으로 대체.
