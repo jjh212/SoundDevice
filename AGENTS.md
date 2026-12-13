@@ -62,6 +62,8 @@ Maintain a publicly buildable independent project and documented public PCM inte
 - Keep meaningful records in research/, experiments/ and docs/; store small redistributable evidence in the repository, and large public evidence through stable versioned artifacts with SHA-256 and retrieval instructions. Reports are bilingual; raw evidence is shared.
 - Consider only P01-qualified candidates; compare P02–P06 measurements for supply stability, latency and resource efficiency. Do not adopt on minimum latency alone. Disclose unmeasured candidates and limited-test scope.
 
+- **Experimental evidence compression — designer-mandated (2026-12-13):** All experiment, recovery and verification archives must be created with 7-Zip (7z.exe). Do not fall back to Windows built-in ZIP, Compress-Archive, .NET ZIP or another compressor. Create split archives directly from the original folder with 7-Zip, preserving existing raw-evidence integrity and nonpublic-data protection. On compression failure, preserve the originals and retry compression without repeating the experiment.
+
 ## 7-1. Implementer and verifier GitHub record obligations
 - **Implementer:** Upon completion of correction/implementation, upload the entire verification request to GitHub. Record actual change SHA, experiments/refinement, successful, failed and unexecuted results and evidence; provide the verifier with the title and pinned commit link.
 - **Verifier:** After receiving and verifying the implementer's request, upload the full verification result and resulting correction/implementation directive to GitHub. Except for the initial directive, do not issue follow-up directives before receiving the verification request. Provide the implementer with the title and pinned commit link.
