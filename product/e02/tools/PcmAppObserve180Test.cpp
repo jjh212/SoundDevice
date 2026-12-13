@@ -114,7 +114,44 @@ static void appTiming(const std::vector<AppObservation>& rows,const fs::path& di
     if(!out||!g||!delay)throw std::runtime_error("metric write");
 }
 #include <functional>
-static int observeEpoch(const fs::path& dir,const wchar_t* adapter,uint64_t deadline,std::vector<std::function<int()>>& analyses,bool& transition){
+#include <mutex>
+struct FormatNotice {uint64_t tick;};
+class FormatWatch final : public IMMNotificationClient {
+    volatile LONG refs_=1;
+    std::wstring target_;
+    std::mutex mutex_;
+    std::vector<FormatNotice> events_;
+public:
+    explicit FormatWatch(std::wstring target):target_(std::move(target)){}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid,void** p) override {
+        if(!p)return E_POINTER;*p=nullptr;
+        if(iid==__uuidof(IUnknown)||iid==__uuidof(IMMNotificationClient)){*p=static_cast<IMMNotificationClient*>(this);AddRef();return S_OK;}
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override {return InterlockedIncrement(&refs_);}
+    ULONG STDMETHODCALLTYPE Release() override {auto n=InterlockedDecrement(&refs_);if(!n)delete this;return n;}
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR,DWORD) override{return S_OK;}
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override{return S_OK;}
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override{return S_OK;}
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow,ERole,LPCWSTR) override{return S_OK;}
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR id,const PROPERTYKEY key) override {
+        // PKEY_AudioEngine_DeviceFormat: system notification, not UI click time.
+        static const GUID formatKey={0xf19f064d,0x082c,0x4e27,{0xbc,0x73,0x68,0x82,0xa1,0xbb,0x8e,0x4c}};
+        if(id&&target_==id&&key.pid==0&&IsEqualGUID(key.fmtid,formatKey)){
+            auto t=uint64_t(qpc());
+            try{std::lock_guard<std::mutex> lock(mutex_);events_.push_back({t});}catch(...){return E_OUTOFMEMORY;}
+        }
+        return S_OK;
+    }
+    std::vector<FormatNotice> snapshot(){std::lock_guard<std::mutex> lock(mutex_);return events_;}
+};
+struct FormatRegistration {
+    ComPtr<IMMDeviceEnumerator> en;ComPtr<FormatWatch> watch;bool registered=false;
+    ~FormatRegistration(){if(registered)en->UnregisterEndpointNotificationCallback(watch.Get());}
+};
+struct EpochTiming {uint64_t first=0,last=0,arm=0,firstP1=0;uint32_t rate=0,bits=0,valid=0,encoding=0;};
+
+static int observeEpoch(const fs::path& dir,const wchar_t* adapter,uint64_t deadline,std::vector<std::function<int()>>& analyses,bool& transition,EpochTiming& timing){
     bool created=false;int rc=2;transition=false;
     try{
         if(fs::exists(dir)||!fs::create_directories(dir))throw std::runtime_error("new output directory required");
@@ -178,6 +215,8 @@ static int observeEpoch(const fs::path& dir,const wchar_t* adapter,uint64_t dead
         try{defaultAfter=defaultEvidence(d.Get(),dir/L"DefaultAfter.txt");sessionsEvidence(d.Get(),dir/L"SessionsAfter.csv");}catch(const std::exception& e){std::ofstream x(dir/L"RouteEvidenceError.txt");x<<e.what();}
         // Capture ends here. Defer expensive PCM audit until all epochs finish.
         // Client and trace objects are destroyed before the next ARM.
+        timing.arm=arm;timing.first=first;timing.last=last;
+        if(!rows.empty()){auto h=rows.front().h;timing.firstP1=h.p1_qpc;timing.rate=h.sample_rate_hz;timing.bits=h.container_bits;timing.valid=h.valid_bits;timing.encoding=h.encoding;}
         const auto traceLost=trace.lost;
         transition=sourceEnded&&terminalValid&&sdclient::exactNormal(terminal)&&receiveError.empty()&&stopError.empty()&&
             (terminal.reason==sdpcm::ReasonSourcePauseOrStop||terminal.reason==sdpcm::ReasonSourceRelease||terminal.reason==sdpcm::ReasonEos);
@@ -226,19 +265,30 @@ int wmain(int argc,wchar_t** argv){
     try{
         if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new output directory required");
         created=true;LARGE_INTEGER f{};if(!QueryPerformanceFrequency(&f)||f.QuadPart<=0)throw std::runtime_error("QPC");freq=f.QuadPart;
+        FormatRegistration registration;
+        auto target=selectEndpoint(argv[3],root);
+        hr(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(registration.en.GetAddressOf())),"format watcher enumerator");
+        registration.watch.Attach(new FormatWatch(endpointId(target.Get())));
+        hr(registration.en->RegisterEndpointNotificationCallback(registration.watch.Get()),"register format notification");
+        registration.registered=true;
         uint64_t start=uint64_t(qpc()),deadline=start+uint64_t(freq)*180;
+        std::vector<EpochTiming> timings;
         std::vector<std::function<int()>> analyses;
         std::ofstream epochs(root/L"Epochs.csv");epochs<<"epoch,begin_qpc,end_qpc,capture_exit,normal_transition\n";
         unsigned n=0;bool captureOK=true;
         while(uint64_t(qpc())<deadline){
             ++n;bool transition=false;auto begin=uint64_t(qpc());
-            int e=observeEpoch(root/(L"epoch_"+std::to_wstring(n)),argv[3],deadline,analyses,transition);
+            EpochTiming timing;int e=observeEpoch(root/(L"epoch_"+std::to_wstring(n)),argv[3],deadline,analyses,transition,timing);timings.push_back(timing);
             epochs<<n<<','<<begin<<','<<qpc()<<','<<e<<','<<transition<<'\n';epochs.flush();
             if(e){captureOK=false;break;}
             if(!transition)break;
             std::cout<<"SOURCE TRANSITION: reconnecting automatically.\n"<<std::flush;
         }
         auto end=uint64_t(qpc());
+        hr(registration.en->UnregisterEndpointNotificationCallback(registration.watch.Get()),"unregister format notification");registration.registered=false;
+        auto notices=registration.watch->snapshot();
+        {std::ofstream f(root/L"FormatNotifications.csv");f<<"qpc,ms_from_start\n";for(auto& n:notices)f<<n.tick<<','<<(double(n.tick)-double(start))*1000.0/double(freq)<<'\n';}
+        {std::ofstream f(root/L"FormatTransitions.csv");f<<"old_epoch,new_epoch,old_rate,old_container,old_valid,old_encoding,new_rate,new_container,new_valid,new_encoding,old_last_p2_qpc,new_first_p1_qpc,new_first_p2_qpc,new_arm_qpc,format_notification_qpc,notification_candidates,notification_to_new_p2_ms,old_to_new_p2_ms,arm_to_new_p2_ms\n";for(size_t i=1;i<timings.size();++i){auto a=timings[i-1],b=timings[i];if(!a.last||!b.first)continue;uint64_t nt=0;unsigned count=0;for(auto& n:notices)if(n.tick>=a.first&&n.tick<=b.first&&(i==1||n.tick>timings[i-2].last)){if(n.tick>=a.last||n.tick>=a.arm){nt=n.tick;++count;}}f<<i<<','<<i+1<<','<<a.rate<<','<<a.bits<<','<<a.valid<<','<<a.encoding<<','<<b.rate<<','<<b.bits<<','<<b.valid<<','<<b.encoding<<','<<a.last<<','<<b.firstP1<<','<<b.first<<','<<b.arm<<',';if(count==1)f<<nt;f<<','<<count<<',';if(count==1)f<<ms(b.first-nt);f<<',';if(b.first>=a.last)f<<ms(b.first-a.last);f<<',';if(b.first>=b.arm)f<<ms(b.first-b.arm);f<<'\n';}}
         std::cout<<"OBSERVATION ENDED: pause/close YouTube; auditing epochs.\n"<<std::flush;
         bool auditOK=!analyses.empty();
         for(auto& audit:analyses){try{if(audit()!=0)auditOK=false;}catch(const std::exception& e){auditOK=false;std::cerr<<e.what()<<std::endl;}}
