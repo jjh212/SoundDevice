@@ -22,7 +22,7 @@ static bool defaultEvidence(IMMDevice* d,const fs::path& file) {
     if(!out)throw std::runtime_error("default evidence write");
     return match;
 }
-static unsigned sessionsEvidence(IMMDevice* d,const fs::path& path) {
+static unsigned sessionsEvidence(IMMDevice* d,const fs::path& path,unsigned* other=nullptr) {
     ComPtr<IAudioSessionManager2> mgr;
     hr(d->Activate(__uuidof(IAudioSessionManager2),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(mgr.GetAddressOf())),"session manager");
     ComPtr<IAudioSessionEnumerator> list; hr(mgr->GetSessionEnumerator(list.GetAddressOf()),"session list");
@@ -43,7 +43,7 @@ static unsigned sessionsEvidence(IMMDevice* d,const fs::path& path) {
         if(state==AudioSessionStateActive){if(chrome)++activeChrome;else ++activeOther;}
     }
     if(!out)throw std::runtime_error("session evidence write");
-    return activeOther?0:activeChrome; // isolate the intended Chrome session; CSV preserves other active sessions
+    if(other)*other=activeOther;return activeOther?0:activeChrome; // isolate the intended Chrome session; CSV preserves other active sessions
 }
 static void mixEvidence(IMMDevice* d,const fs::path& path){
     auto c=activate(d);WAVEFORMATEX* w=nullptr;hr(c->GetMixFormat(&w),"GetMixFormat");
@@ -69,7 +69,7 @@ static AppResource appResource(){
         win(GetLastError(),"resource counters");
     return {uint64_t(qpc()),fileTime(k)+fileTime(u),fileTime(i),fileTime(sk),fileTime(su),m.WorkingSetSize,m.PrivateUsage,m.PeakWorkingSetSize};
 }
-static void appTiming(const std::vector<AppObservation>& rows,const fs::path& dir){
+static void appTiming(const std::vector<AppObservation>& rows,const std::vector<AppObservation>& p1Rows,const fs::path& dir){
     std::ofstream timing(dir/L"P2_observations.csv");
     timing<<"record_seq,first_frame,frames,p1_qpc,p2_qpc,qpc_frequency,acx_packet,flags\n";
     for(auto& r:rows)timing<<r.h.record_seq<<','<<r.h.first_frame<<','<<r.h.frame_count<<','<<r.h.p1_qpc<<','<<r.observed<<','<<r.h.qpc_frequency<<','<<r.h.acx_packet<<','<<r.h.flags<<'\n';
@@ -78,31 +78,32 @@ static void appTiming(const std::vector<AppObservation>& rows,const fs::path& di
     out<<"boundary,intervals,span_frames,elapsed_ms,effective_rate_hz,rate_error_ppm,drift_ms,phase_pp_ms,min_gap_ms,max_gap_ms,mean_gap_ms,jitter_p99_ms,jitter_max_ms,gaps_over_2T,total_excess_ms,max_excess_ms,unrecovered_at_end\n";
     g<<"boundary,frame,gap_ms,expected_ms,excess_over_2T_ms,pre_phase_ms,post_phase_ms,recovered,recovery_ms\n";
     out<<std::setprecision(12);g<<std::setprecision(12);delay<<std::setprecision(12);
-    if(rows.size()>1){
+    if(rows.size()>1||p1Rows.size()>1){
         for(int edge=0;edge<2;++edge){
+            const auto& data=edge?rows:p1Rows;if(data.size()<2)continue;
             const char* name=edge?"P2":"P1";
-            auto tick=[&](size_t i){return edge?rows[i].observed:rows[i].h.p1_qpc;};
-            const auto rate=rows.front().h.sample_rate_hz;
+            auto tick=[&](size_t i){return edge?data[i].observed:data[i].h.p1_qpc;};
+            const auto rate=data.front().h.sample_rate_hz;
             std::vector<double> jitter;
             struct Gap{uint64_t frame,q;double gap,expected,excess,pre,post,recovery;bool recovered;};
             std::vector<Gap> gaps;std::vector<size_t> pending;
             double minGap=0,maxGap=0,sum=0,lo=0,hi=0,prevPhase=0,excess=0,maxExcess=0;
             bool valid=true;
-            for(size_t i=1;i<rows.size();++i){
-                if(tick(i)<=tick(i-1)||rows[i].h.first_frame!=rows[i-1].h.first_frame+rows[i-1].h.frame_count||!rows[i-1].h.frame_count){valid=false;break;}
-                double dt=ms(tick(i)-tick(i-1)),nom=1000.0*rows[i-1].h.frame_count/rate;
-                double phase=ms(tick(i)-tick(0))-1000.0*(rows[i].h.first_frame-rows.front().h.first_frame)/rate;
+            for(size_t i=1;i<data.size();++i){
+                if(tick(i)<=tick(i-1)||data[i].h.first_frame!=data[i-1].h.first_frame+data[i-1].h.frame_count||!data[i-1].h.frame_count){valid=false;break;}
+                double dt=ms(tick(i)-tick(i-1)),nom=1000.0*data[i-1].h.frame_count/rate;
+                double phase=ms(tick(i)-tick(0))-1000.0*(data[i].h.first_frame-data.front().h.first_frame)/rate;
                 if(i==1||dt<minGap)minGap=dt;maxGap=std::max(maxGap,dt);sum+=dt;
                 lo=std::min(lo,phase);hi=std::max(hi,phase);jitter.push_back(std::abs(dt-nom));
                 for(size_t j=pending.size();j>0;--j){auto& x=gaps[pending[j-1]];if(phase<=x.pre){x.recovered=true;x.recovery=ms(tick(i)-x.q);pending.erase(pending.begin()+j-1);}}
-                if(dt>2*nom){double over=dt-2*nom;excess+=over;maxExcess=std::max(maxExcess,over);pending.push_back(gaps.size());gaps.push_back({rows[i].h.first_frame,tick(i),dt,nom,over,prevPhase,phase,0,false});}
+                if(dt>2*nom){double over=dt-2*nom;excess+=over;maxExcess=std::max(maxExcess,over);pending.push_back(gaps.size());gaps.push_back({data[i].h.first_frame,tick(i),dt,nom,over,prevPhase,phase,0,false});}
                 prevPhase=phase;
             }
             // P2 completion observation may be nonmonotonic despite logical sequence;
             // never invent a clock metric in that case.
             if(!valid||jitter.empty())continue;
-            std::sort(jitter.begin(),jitter.end());double elapsed=ms(tick(rows.size()-1)-tick(0));
-            uint64_t span=rows.back().h.first_frame-rows.front().h.first_frame;
+            std::sort(jitter.begin(),jitter.end());double elapsed=ms(tick(data.size()-1)-tick(0));
+            uint64_t span=data.back().h.first_frame-data.front().h.first_frame;
             double effective=1000.0*span/elapsed,drift=elapsed-1000.0*span/rate;
             out<<name<<','<<jitter.size()<<','<<span<<','<<elapsed<<','<<effective<<','<<(effective/rate-1)*1e6<<','<<drift<<','<<hi-lo<<','<<minGap<<','<<maxGap<<','<<sum/jitter.size()<<','<<jitter[std::min(jitter.size()-1,size_t(.99*jitter.size()))]<<','<<jitter.back()<<','<<gaps.size()<<','<<excess<<','<<maxExcess<<','<<pending.size()<<'\n';
             for(auto& x:gaps){g<<name<<','<<x.frame<<','<<x.gap<<','<<x.expected<<','<<x.excess<<','<<x.pre<<','<<x.post<<','<<x.recovered<<',';if(x.recovered)g<<x.recovery;g<<'\n';}
@@ -244,13 +245,13 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
         DWORD task=0;mm.h=AvSetMmThreadCharacteristicsW(L"Pro Audio",&task);
         if(!mm.h||!AvSetMmThreadPriority(mm.h,AVRT_PRIORITY_NORMAL))win(GetLastError(),"receiver MMCSS");
         {std::ofstream f(dir/L"ConsumerScheduling.txt");f<<"requested_credits=7\nactual_credits=7\nreceiver_mmcss=Pro Audio\nreceiver_relative_priority=NORMAL\n";}
-        std::atomic<bool> quit{false};std::atomic<unsigned> active{beforeChrome};
+        std::atomic<bool> quit{false};std::atomic<unsigned> active{beforeChrome},activeNow{beforeChrome},activeSamples{0};
         std::thread sessionWorker([&]{
             HRESULT co=CoInitializeEx(nullptr,COINIT_MULTITHREADED);if(FAILED(co))return;
             unsigned n=0;
             while(!quit.load()){
-                try{auto c=sessionsEvidence(d.Get(),dir/(L"SessionsSample_"+std::to_wstring(++n)+L".csv"));if(c)active.store(c);}
-                catch(const std::exception& e){logText(dir/L"SessionEvidenceError.txt",e.what());}
+                try{auto c=sessionsEvidence(d.Get(),dir/(L"SessionsSample_"+std::to_wstring(++n)+L".csv"));activeNow.store(c);if(c){active.store(c);activeSamples.fetch_add(1);}else activeSamples.store(0);}
+                catch(const std::exception& e){activeNow.store(0);activeSamples.store(0);logText(dir/L"SessionEvidenceError.txt",e.what());}
                 for(int i=0;i<10&&!quit.load();++i)Sleep(100);
             }
             CoUninitialize();
@@ -285,6 +286,7 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
                         // No source while ARMED is not an error. RUNNING without
                         // P2 is a bounded failed attempt, not a supervisor stop.
                         if(st.state==sdpcm::StateRunning&&now-(lastPCM?lastPCM:m.arm)>=uint64_t(freq)*3)throw std::runtime_error("running supply timeout 3s");
+                        if(st.state==sdpcm::StateArmed&&activeNow.load()&&activeSamples.load()>=2&&now-m.arm>=uint64_t(freq)*3)throw std::runtime_error("active Chrome observed but no PCM while armed; retry; cause unproven");
                     }
                 }
                 m.window=shouldStop(shared,deadline)&&!m.sourceEnded;
@@ -319,7 +321,7 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
 struct EpochTiming {
     uint64_t first=0,last=0,firstP1=0,lastP1=0,arm=0,stop=0,terminal=0,frames=0,tailFrames=0;
     uint32_t rate=0,bits=0,valid=0,encoding=0,channels=0,packet=0,reason=0;
-    uint64_t driverTerminal=0;
+    uint64_t driverTerminal=0,sourceStart=0;
     bool exact=false,idle=false,route=false,metaValid=false;
     std::vector<double> first1,last1,first2,last2;
 };
@@ -337,7 +339,7 @@ struct SampleAt {double value;uint64_t frame,qpc;};
 static void popEdges(const TraceData& p1,const std::vector<AppObservation>& rows,const std::vector<uint8_t>& p2,
                      const fs::path& dir,uint64_t cutoff,EpochTiming& t){
     std::ofstream candidates(dir/L"PopTickCandidates.csv"),summary(dir/L"PopTickEdgeSummary.csv");
-    candidates<<"boundary,side,channel,frame,packet_qpc,abs_delta,local_peak,impulse_candidate,attribution\n";
+    candidates<<"boundary,side,channel,frame,packet_qpc,abs_delta,abs_sample,impulse_candidate,attribution\n";
     summary<<"boundary,side,channel,samples,peak_abs,rms,max_delta,zero_samples,candidates,impulses,threshold,baseline_delta_rms,limits\n";
     if(!t.rate||!t.channels){summary<<"P1,UNKNOWN,,,,,,,,,,,NO_PCM\nP2,UNKNOWN,,,,,,,,,,,NO_PCM\n";return;}
     using Samples=std::vector<SampleAt>;
@@ -392,12 +394,12 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
     sdpcm::Caps caps{};{std::ifstream f(dir/L"Caps.bin",std::ios::binary);if(!f.read(reinterpret_cast<char*>(&caps),sizeof(caps)))throw std::runtime_error("no caps; attempt unproven");}
     const auto sessionId=caps.session_id;
     if(metaValid&&meta.session!=sessionId)throw std::runtime_error("capture metadata session mismatch");
-    std::vector<uint8_t> p2;std::vector<AppObservation> rows;
+    std::vector<uint8_t> p2;std::vector<AppObservation> rows;bool spoolIncomplete=false;
     {std::ifstream f(dir/L"P2.bin",std::ios::binary);if(!f)throw std::runtime_error("no P2 spool");
      for(;;){uint64_t tick=0;sdpcm::Record h{};f.read(reinterpret_cast<char*>(&tick),sizeof(tick));if(f.gcount()==0&&f.eof())break;
-        if(f.gcount()!=sizeof(tick)||!f.read(reinterpret_cast<char*>(&h),sizeof(h))||h.session_id!=sessionId||h.version!=sdpcm::Version||h.header_bytes!=sizeof(h)||h.payload_bytes>TestPayloadCap||!h.block_align||uint64_t(h.frame_count)*h.block_align!=h.payload_bytes)throw std::runtime_error("partial/invalid spool record");
+        if(f.gcount()!=sizeof(tick)||!f.read(reinterpret_cast<char*>(&h),sizeof(h))||h.session_id!=sessionId||h.version!=sdpcm::Version||h.header_bytes!=sizeof(h)||h.payload_bytes>TestPayloadCap||!h.block_align||uint64_t(h.frame_count)*h.block_align!=h.payload_bytes){spoolIncomplete=true;break;}
         size_t offset=p2.size();append(p2,&tick,sizeof(tick));append(p2,&h,sizeof(h));size_t payload=p2.size();p2.resize(payload+h.payload_bytes);
-        if(h.payload_bytes&&!f.read(reinterpret_cast<char*>(p2.data()+payload),h.payload_bytes))throw std::runtime_error("partial spool payload");
+        if(h.payload_bytes&&!f.read(reinterpret_cast<char*>(p2.data()+payload),h.payload_bytes)){spoolIncomplete=true;p2.resize(offset);break;}
         rows.push_back({h,tick,offset});
         if(h.frame_count){
             if(tick<=cutoff){if(!t.first){t.first=tick;t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}
@@ -408,9 +410,10 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
     const bool defaultAfter=meta.defaultAfter!=0;const unsigned chromeActive=meta.chromeActive;
     const auto terminal=meta.terminal;const auto traceLost=metaValid?meta.traceLost:1;
     const auto arm=meta.arm,first=t.first,last=t.last,stopAt=meta.stopAt;
-    const std::string receiveError=(!metaValid||meta.receiveFailed||meta.writerFailed)?"FAILED":"",stopError=(!metaValid||meta.stopFailed)?"FAILED":"";
+    const std::string receiveError=(!metaValid||meta.receiveFailed||meta.writerFailed||spoolIncomplete)?"FAILED":"",stopError=(!metaValid||meta.stopFailed)?"FAILED":"";
     t.arm=arm;t.stop=stopAt;t.terminal=meta.terminalObserved;t.reason=terminal.reason;t.metaValid=metaValid;t.driverTerminal=terminalValid?terminal.terminal_qpc:0;
         auto p1=loadP1(dir/L"P1.etl",sessionId);
+        for(auto& row:p1.boundary)if(row[2]==20&&!t.sourceStart)t.sourceStart=uint64_t(row[3])|(uint64_t(row[4])<<32);
         for(auto& kv:p1.records){auto& h=kv.second.header;if(!h.frame_count||h.p1_qpc>cutoff)continue;if(!t.firstP1){t.firstP1=h.p1_qpc;if(!t.rate){t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}}t.lastP1=h.p1_qpc;}
         {std::ofstream x(dir/L"Boundary.csv");x<<"version,seq,branch,qpc_lo,qpc_hi,session_lo,session_hi,packet,current,next,running,packet_count,slot_index,slot_valid,slot_packet,flags,eos_bytes,packet_bytes,block_align,eos_submitted,submission_fault,accepted_records,ntstatus,slot_bytes,slot_flags,source_attached\n";for(auto& row:p1.boundary){for(size_t i=0;i<row.size();++i)x<<(i?",":"")<<row[i];x<<'\n';}if(!x)throw std::runtime_error("boundary write");}
         uint64_t matched=0,modified=0,metadata=0,missing=0,extra=0,p1Frames=0,p2Frames=0,sequence=0;
@@ -436,11 +439,11 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
         {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":idle?"NO_PCM_UNPROVEN":"FAIL_OR_UNPROVEN")<<"\nT01_ROUTE_EVIDENCE="<<(route?"CHROME_ACTIVE_TARGET_DEFAULT":"UNPROVEN")<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<traceLost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nnormal_source_transition="<<reconnect<<"\nterminal_reason="<<terminal.reason<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
         {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds=180\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<t.lastP1<<"\nfirst_p1_qpc="<<t.firstP1<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=Windows default endpoint + Chrome active audio session + operator routing; no direct ACX share-mode flag\nP0=UNAVAILABLE\n";
          if(!rows.empty()){auto h=rows.front().h;x<<"sample_rate="<<h.sample_rate_hz<<"\nchannels="<<h.channels<<"\ncontainer_bits="<<h.container_bits<<"\nvalid_bits="<<h.valid_bits<<"\nencoding="<<h.encoding<<"\nblock_align="<<h.block_align<<"\nchannel_mask="<<h.channel_mask<<"\nreference_mapped_68f="<<(68ull*h.sample_rate_hz+24000)/48000<<'\n';std::map<uint32_t,uint64_t> counts;for(auto& v:rows)++counts[v.h.frame_count];for(auto& kv:counts)x<<"actual_frames_"<<kv.first<<"_records="<<kv.second<<'\n';}if(!x)throw std::runtime_error("context write");}
-        if(!rows.empty()){std::vector<AppObservation> observed;for(auto& row:rows)if(row.observed<=cutoff)observed.push_back(row);if(!observed.empty())appTiming(observed,dir);} // failed-run values are partial, never pass evidence
+        {std::vector<AppObservation> observed,p1Observed;for(auto& row:rows)if(row.observed<=cutoff)observed.push_back(row);for(auto& kv:p1.records){auto h=kv.second.header;if(h.p1_qpc<=cutoff)p1Observed.push_back({h,h.p1_qpc,0});}if(!observed.empty()||!p1Observed.empty())appTiming(observed,p1Observed,dir);} // failed-run values are partial, never pass evidence
         std::cout<<"P01="<<(exact?"PASS":"FAIL_OR_UNPROVEN")<<" CHROME_ROUTE="<<(route?"OBSERVED":"UNPROVEN")<<" MATCHED="<<matched<<std::endl;
 
     t.exact=exact;t.idle=idle;t.route=route;
-    {std::ofstream f(dir/L"ObservationScope.txt");f<<"cutoff_qpc="<<cutoff<<"\nobserved_frames="<<t.frames<<"\npost_cutoff_drain_frames="<<t.tailFrames<<"\nmeta_valid="<<metaValid<<"\n";}
+    {std::ofstream f(dir/L"ObservationScope.txt");f<<"cutoff_qpc="<<cutoff<<"\nobserved_frames="<<t.frames<<"\npost_cutoff_drain_frames="<<t.tailFrames<<"\nspool_incomplete="<<spoolIncomplete<<"\nmeta_valid="<<metaValid<<"\n";}
     popEdges(p1,rows,p2,dir,cutoff,t);
     return exact&&route&&resourceValid&&t.frames?0:idle?3:1;
 }
@@ -493,7 +496,8 @@ static void watchFormats(std::shared_ptr<NoticeState> state,fs::path dir,std::ws
     }catch(const std::exception& e){state->failed.store(true);try{logText(dir/L"NotificationFailure.txt",e.what());}catch(...){}}
     CoUninitialize();state->done.store(true);
 }
-static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
+static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
+    bool mock=mockKind!=0;
     if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new output directory required");
     std::ofstream events(root/L"SupervisorEvents.csv");events<<"qpc,event,attempt,detail\n";events.flush();
     auto event=[&](const char* name,size_t n,const std::string& detail){events<<qpc()<<','<<name<<','<<n<<','<<detail<<'\n';events.flush();};
@@ -522,7 +526,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
         auto now=nowQ();collectNotices(now);
         if(noticeState->failed.load()&&!noticeFailureLogged){event("FORMAT_WATCH_UNAVAILABLE",0,"see log");noticeFailureLogged=true;}
         bool esc=keyboard&&!mock&&escPressed(input);
-        if(mock&&now-start>=uint64_t(freq)*2){esc=true;}
+        if(mockKind==1&&now-start>=uint64_t(freq)*2){esc=true;}
         if(!stopped&&(esc||now>=deadline)){
             early=esc&&now<deadline;cutoff=early?now:deadline;stopped=true;stopSignal=now;event(early?"ESC_STOP":"DEADLINE",attempts.size(),"observation closed");
             if(view.p)set32(view.p->stop,1);
@@ -583,7 +587,8 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
     collectNotices(nowQ());
     event("OBSERVATION_END",attempts.size(),live?"cleanup_hold":early?"ESC":"DEADLINE");
     if(mock){
-        bool ok=early&&attempts.size()>=2&&failures>=1&&!live&&cutoff-start>=uint64_t(freq)*2&&cutoff-start<uint64_t(freq)*3;
+        bool timingOK=mockKind==1?(early&&cutoff-start>=uint64_t(freq)*2&&cutoff-start<uint64_t(freq)*3):(!early&&cutoff==deadline);
+        bool ok=timingOK&&attempts.size()>=2&&failures>=1&&!live;
         std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\n";return ok?0:1;
     }
     std::cout<<"Observation ended; auditing saved epochs.\n"<<std::flush;
@@ -602,7 +607,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
         epochs<<i+1<<','<<a.begin<<','<<a.end<<','<<a.exit<<','<<a.forced<<','<<rc<<','<<a.timing.frames<<','<<a.timing.tailFrames<<','<<a.timing.reason<<','<<a.timing.route<<','<<a.timing.metaValid<<'\n';epochs.flush();
     }
     std::ofstream transitions(root/L"FormatTransitions.csv"),cross(root/L"PopTickTransitions.csv");
-    transitions<<"old_epoch,new_epoch,old_rate,old_container,old_valid,old_encoding,old_channels,old_frames,new_rate,new_container,new_valid,new_encoding,new_channels,new_frames,old_last_p1_qpc,old_last_p2_qpc,old_stop_request_qpc,old_terminal_observed_qpc,old_driver_terminal_qpc,new_arm_qpc,new_first_p1_qpc,new_first_p2_qpc,notification_qpc,notification_candidates,stop_ms,restart_ms,p1_gap_ms,p2_gap_ms,arm_to_p2_ms,intervening_attempts,actual_format_changed,old_p01,new_p01,disposition\n";
+    transitions<<"old_epoch,new_epoch,old_rate,old_container,old_valid,old_encoding,old_channels,old_frames,new_rate,new_container,new_valid,new_encoding,new_channels,new_frames,old_last_p1_qpc,old_last_p2_qpc,old_stop_request_qpc,old_terminal_observed_qpc,old_driver_terminal_qpc,new_arm_qpc,new_source_start_qpc,new_first_p1_qpc,new_first_p2_qpc,notification_qpc,notification_candidates,stop_ms,restart_ms,p1_gap_ms,p2_gap_ms,arm_to_p2_ms,intervening_attempts,actual_format_changed,old_p01,new_p01,disposition\n";
     cross<<"old_epoch,new_epoch,channel,p1_boundary_abs_delta,p2_boundary_abs_delta,attribution,limits\n";
     auto delta=[&](uint64_t b,uint64_t a){if(b&&a)transitions<<ms(LONGLONG(b)-LONGLONG(a));};
     size_t prev=attempts.size();uint64_t noticeFloor=start;
@@ -612,7 +617,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,bool mock){
             auto& a=attempts[prev].timing;uint64_t nt=0;unsigned count=0;
             for(auto& n:notices)if(n.tick>=std::max(noticeFloor,a.first)&&n.tick<=b.first){nt=n.tick;++count;}
             bool changed=a.rate!=b.rate||a.bits!=b.bits||a.valid!=b.valid||a.encoding!=b.encoding||a.channels!=b.channels;
-            transitions<<prev+1<<','<<i+1<<','<<a.rate<<','<<a.bits<<','<<a.valid<<','<<a.encoding<<','<<a.channels<<','<<a.packet<<','<<b.rate<<','<<b.bits<<','<<b.valid<<','<<b.encoding<<','<<b.channels<<','<<b.packet<<','<<a.lastP1<<','<<a.last<<','<<a.stop<<','<<a.terminal<<','<<a.driverTerminal<<','<<b.arm<<','<<b.firstP1<<','<<b.first<<',';
+            transitions<<prev+1<<','<<i+1<<','<<a.rate<<','<<a.bits<<','<<a.valid<<','<<a.encoding<<','<<a.channels<<','<<a.packet<<','<<b.rate<<','<<b.bits<<','<<b.valid<<','<<b.encoding<<','<<b.channels<<','<<b.packet<<','<<a.lastP1<<','<<a.last<<','<<a.stop<<','<<a.terminal<<','<<a.driverTerminal<<','<<b.arm<<','<<b.sourceStart<<','<<b.firstP1<<','<<b.first<<',';
             if(count==1&&changed)transitions<<nt;transitions<<','<<count<<',';if(count==1&&changed)delta(a.last,nt);transitions<<',';if(count==1&&changed)delta(b.first,nt);transitions<<',';delta(b.firstP1,a.lastP1);transitions<<',';delta(b.first,a.last);transitions<<',';delta(b.first,b.arm);
             transitions<<','<<i-prev-1<<','<<changed<<','<<a.exact<<','<<b.exact<<",REVIEW_REQUIRED\n";
             for(size_t ch=0;ch<std::min(a.channels,b.channels);++ch){
@@ -650,7 +655,15 @@ int wmain(int argc,wchar_t** argv){
                 if(std::wstring(argv[6])==L"1"){touch(*view.p);Sleep(100);rc=7;}
                 else{while(!shouldStop(*view.p,deadline)){touch(*view.p);Sleep(20);}rc=0;}
             }else rc=captureWorker(argv[1],argv[3],*view.p,deadline);
-        }else if(argc==4&&(mode==L"--observe-nonprotected-chrome"||mode==L"--self-test-supervisor"))rc=supervisor(argv[1],argv[3],mode==L"--self-test-supervisor");
+        }else if(argc==4&&mode==L"--observe-nonprotected-chrome")rc=supervisor(argv[1],argv[3],0);
+        else if(argc==4&&mode==L"--self-test-supervisor"){
+            fs::path root=argv[1];if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new self-test directory required");
+            int esc=supervisor(root/L"MockESC",argv[3],1),deadline=supervisor(root/L"MockDeadline",argv[3],2);
+            bool spoolOK=false,decodeOK=false;
+            {Spool spool(root/L"MockSpool.bin");sdpcm::Record h{};h.payload_bytes=4;uint8_t data[4]={0,0,0,0};spool.push(h,123,data);spool.finish();spoolOK=!spool.failed()&&fs::file_size(root/L"MockSpool.bin")==sizeof(uint64_t)+sizeof(h)+4;}
+            {sdpcm::Record h{};h.channels=1;h.container_bits=16;h.valid_bits=16;h.block_align=2;h.encoding=1;uint8_t sample[2]={0,128};double v=0;decodeOK=decodeSample(h,sample,0,v)&&v==-1;}
+            bool ok=!esc&&!deadline&&spoolOK&&decodeOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\n";rc=ok?0:1;
+        }
     }catch(const std::exception& e){std::cerr<<"OBSERVER_ERROR: "<<e.what()<<std::endl;if(argc>=2)try{if(fs::exists(argv[1]))logText(fs::path(argv[1])/L"Fatal.txt",e.what());}catch(...){}}
     CoUninitialize();return rc;
 }
