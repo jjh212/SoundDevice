@@ -1,0 +1,24 @@
+case,qpc,event,packet,current,registered_generation,comment
+singlehost_44100,313262095902,WASAPI_preroll_release,UNKNOWN,UNKNOWN,UNKNOWN,136 application frames; ACX 62f packet
+singlehost_44100,313262095972,WASAPI_Start_begin,UNKNOWN,UNKNOWN,UNKNOWN,
+singlehost_44100,313262100509,PcmSource_RUN,UNKNOWN,UNKNOWN,UNKNOWN,
+singlehost_44100,313262102164,B1,1,0,UNKNOWN,
+singlehost_44100,313262102248,B2,1,0,1,
+singlehost_44100,313262102469,WASAPI_Start_end,UNKNOWN,UNKNOWN,UNKNOWN,
+singlehost_44100,313262124153,B31,0,0,INVALID,
+singlehost_44100,313462313530,request_padding_invalidated,UNKNOWN,UNKNOWN,UNKNOWN,0x88890004
+singlehost_48000_source3,313462828582,PcmSource_RUN,UNKNOWN,UNKNOWN,UNKNOWN,480f
+singlehost_48000_source3,313462931121,DiagPacket,0,UNKNOWN,INVALID,no bound consumer
+singlehost_48000_source4,313463151007,PcmSource_RUN,UNKNOWN,UNKNOWN,UNKNOWN,68f
+singlehost_48000_source4,313463169745,DiagPacket,0,UNKNOWN,INVALID,no bound consumer
+singlehost_48000_source4,313463180689,DiagPacket,1,UNKNOWN,1,valid
+singlehost_48000_source4,313463196124,DiagPacket,2,UNKNOWN,2,valid
+singlehost_48000_source4,313463208206,DiagPacket,3,UNKNOWN,3,valid
+singlehost_48000_source4,313463255291,ARM,UNKNOWN,UNKNOWN,UNKNOWN,session4
+singlehost_48000_source4,313463258552,bind,6,UNKNOWN,6,
+rollback_exclusive,314078424169,B1,1,0,UNKNOWN,not running
+rollback_exclusive,314078424254,B3,1,0,0,not running
+rollback_exclusive,314078425368,B20,UNKNOWN,UNKNOWN,UNKNOWN,running
+rollback_exclusive,314078427952,B1,1,0,UNKNOWN,running
+rollback_exclusive,314078427954,B2,1,0,1,running
+rollback_exclusive,314078441310,B30,0,0,0,valid
