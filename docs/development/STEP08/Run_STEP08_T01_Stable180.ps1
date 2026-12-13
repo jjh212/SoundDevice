@@ -439,8 +439,9 @@ function Export-Review7Zip([string]$dest,[string]$state,[switch]$Strict,[string]
    if($Strict){throw}
   }
  }
- $status=@("State=$state","VerifiedCollection=$verifiedCollection",'Archive backend=7-Zip; audio omitted.','Pre-recovery snapshot does not assert final recovery.')
- Atomic-Text (Join-Path $stage 'CaptureSnapshotStatus.txt') (($status+@($skipped)) -join [Environment]::NewLine)
+ $status=@("State=$state","VerifiedCollection=$verifiedCollection",'Archive backend=7-Zip; audio omitted.')
+ if($Strict){$status+='Final recovery disposition is recorded in the evidence.'}else{$status+='Pre-recovery snapshot does not assert final recovery.'}
+ Atomic-Text (Join-Path $stage 'CaptureSnapshotStatus.txt') (($status+$skipped.ToArray()) -join [Environment]::NewLine)
  if($RawIdentity){Atomic-Text (Join-Path $stage 'RawArchiveIdentity.txt') $RawIdentity}
  New-7ZipArchive $stage $dest 'zip'
  Remove-Item -LiteralPath $stage -Recurse -Force
