@@ -1,0 +1,11 @@
+session_samples_observed=167
+djmax_active_samples=167
+silent_requester_active_samples=167
+invalid_route_samples=0
+unrelated_active_samples=0
+decoded_observed_frames=8640012
+nonzero_observed_frames=8639767
+requester_signal=AUDCLNT_BUFFERFLAGS_SILENT
+contribution=DJMAX_SESSION_AND_NONZERO_PCM_SAMPLED_REVIEW_REQUIRED
+app_initialize_share_mode=NOT_DIRECTLY_OBSERVED
+final_mixer_identity=UNPROVEN

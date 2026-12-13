@@ -1,0 +1,7 @@
+cutoff_qpc=472638510855
+observation_start_qpc=470838510855
+preparation_frames=1193672
+observed_frames=8640012
+post_cutoff_drain_frames=204
+spool_incomplete=0
+meta_valid=1

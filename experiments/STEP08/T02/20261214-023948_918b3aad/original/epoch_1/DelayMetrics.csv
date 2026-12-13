@@ -1,0 +1,4 @@
+metric,measurement_status,records,weight,p50_ms,p99_ms,max_ms
+T01,NOT_MEASURED_NO_P0,,,,,
+T02,NOT_MEASURED_NO_P0,,,,,
+T12,MEASURED,127059,127059,0.011,0.1391,0.8486
