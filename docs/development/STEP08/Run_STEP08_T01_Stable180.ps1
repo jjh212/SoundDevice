@@ -407,12 +407,12 @@ function Export-ObservationSnapshot([string]$state) {
     # Capture only stable readable files; incomplete/open files are explicitly
     # listed, never silently presented as verified evidence.
     $beforeLength=$f.Length;$beforeWrite=$f.LastWriteTimeUtc
-    $input=[IO.File]::Open($f.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    $sourceStream=[IO.File]::Open($f.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
     try{
      $entry=$archive.CreateEntry($rel,[IO.Compression.CompressionLevel]::Optimal)
      $output=$entry.Open()
-     try{$input.CopyTo($output)}finally{$output.Dispose()}
-    }finally{$input.Dispose()}
+     try{$sourceStream.CopyTo($output)}finally{$output.Dispose()}
+    }finally{$sourceStream.Dispose()}
     $after=Get-Item -LiteralPath $f.FullName
     if($after.Length -ne $beforeLength -or $after.LastWriteTimeUtc -ne $beforeWrite){$skipped.Add("CHANGED $rel")}
    }catch{$skipped.Add("UNAVAILABLE $rel : $($_.Exception.Message)")}
