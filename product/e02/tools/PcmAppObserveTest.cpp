@@ -135,7 +135,7 @@ int wmain(int argc,wchar_t** argv){
         if(!mm.h||!AvSetMmThreadPriority(mm.h,AVRT_PRIORITY_NORMAL))win(GetLastError(),"receiver MMCSS");
         {std::ofstream x(dir/L"ConsumerScheduling.txt");x<<"requested_credits=7\nactual_credits=7\nreceiver_mmcss=Pro Audio\nreceiver_relative_priority=NORMAL\n";}
         consumer.prepare(7);consumer.arm();
-        uint64_t arm=uint64_t(qpc()),first=0,last=0,stopAt=0;
+        uint64_t arm=uint64_t(qpc()),first=0,last=0,stopAt=0,lastStatusCheck=arm;
         bool window=false,terminalValid=false,resourceValid=true;sdpcm::Status terminal{};
         std::string receiveError,stopError;unsigned chromeActive=0;bool sessionChecked=false,defaultAfter=false;
         sdclient::Consumer receive=[&](const sdpcm::Record& h,uint64_t observed,const uint8_t* pcm){
@@ -146,11 +146,11 @@ int wmain(int argc,wchar_t** argv){
         try{
             res.push_back(appResource());
             for(;;){
-                consumer.pump(100,receive);auto now=uint64_t(qpc());
+                bool progress=consumer.pump(100,receive);auto now=uint64_t(qpc());
                 if(now-res.back().q>=uint64_t(freq))res.push_back(appResource());
                 if(first&&!sessionChecked&&now-first>=uint64_t(freq)*2){chromeActive=sessionsEvidence(d.Get(),dir/L"SessionsDuring.csv");sessionChecked=true;}
-                if(first&&now-first>=uint64_t(freq)*30){window=true;stopAt=now;break;}
-                auto state=consumer.status();if(state.state>=sdpcm::StateDraining)throw std::runtime_error("source ended or faulted before observation window");
+                if(first&&last-first>=uint64_t(freq)*30){window=true;stopAt=now;break;}
+                if(!progress||now-lastStatusCheck>=uint64_t(freq)){lastStatusCheck=now;auto state=consumer.status();if(state.state>=sdpcm::StateDraining)throw std::runtime_error("source ended or faulted before observation window");}
                 if(!first&&now-arm>=uint64_t(freq)*45)throw std::runtime_error("no PCM after ARM within startup allowance");
                 if(first&&now-last>=uint64_t(freq)*3)throw std::runtime_error("supply timeout (3s without P2)");
             }
@@ -181,12 +181,12 @@ int wmain(int argc,wchar_t** argv){
         unsigned b11=0,b13=0,b31=0;for(auto& row:p1.boundary){b11+=row[2]==11;b13+=row[2]==13;b31+=row[2]==31;}
         uint64_t coverage=first&&last>=first?last-first:0;
         bool terminalOk=terminalValid&&sdclient::exactNormal(terminal)&&terminal.state==sdpcm::StateStopped&&terminal.reason==sdpcm::ReasonClientStop&&!terminal.pending_requests&&!terminal.in_flight_requests&&terminal.accepted_frames==p1Frames&&terminal.published_frames==p2Frames&&terminal.accepted_records==p1.records.size()&&terminal.published_records==rows.size();
-        bool exact=window&&coverage>=uint64_t(freq)*30-uint64_t(freq)*3&&receiveError.empty()&&stopError.empty()&&terminalOk&&!trace.lost&&!p1.malformed&&!p1.boundaryMalformed&&!p1.boundary.empty()&&!b11&&!b13&&!b31&&!sequence&&!metadata&&!modified&&!missing&&!extra&&p1Frames>0&&matched==p1Frames&&matched==p2Frames&&p1.records.size()==rows.size();
+        bool exact=window&&coverage>=uint64_t(freq)*30&&receiveError.empty()&&stopError.empty()&&terminalOk&&!trace.lost&&!p1.malformed&&!p1.boundaryMalformed&&!p1.boundary.empty()&&!b11&&!b13&&!b31&&!sequence&&!metadata&&!modified&&!missing&&!extra&&p1Frames>0&&matched==p1Frames&&matched==p2Frames&&p1.records.size()==rows.size();
         bool route=chromeActive>0&&defaultAfter;
         {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":"FAIL_OR_UNPROVEN")<<"\nT01_ROUTE_EVIDENCE="<<(route?"CHROME_ACTIVE_TARGET_DEFAULT":"UNPROVEN")<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<trace.lost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
         {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<consumer.caps().session_id<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds=30\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=Windows default endpoint + Chrome active audio session + operator routing; no direct ACX share-mode flag\nP0=UNAVAILABLE\n";
          if(!rows.empty()){auto h=rows.front().h;x<<"sample_rate="<<h.sample_rate_hz<<"\nchannels="<<h.channels<<"\ncontainer_bits="<<h.container_bits<<"\nvalid_bits="<<h.valid_bits<<"\nencoding="<<h.encoding<<"\nblock_align="<<h.block_align<<"\nchannel_mask="<<h.channel_mask<<"\nreference_mapped_68f="<<(68ull*h.sample_rate_hz+24000)/48000<<'\n';std::map<uint32_t,uint64_t> counts;for(auto& v:rows)++counts[v.h.frame_count];for(auto& kv:counts)x<<"actual_frames_"<<kv.first<<"_records="<<kv.second<<'\n';}if(!x)throw std::runtime_error("context write");}
-        if(exact)appTiming(rows,dir);
+        if(!rows.empty())appTiming(rows,dir); // failed-run values are partial, never pass evidence
         std::cout<<"P01="<<(exact?"PASS":"FAIL_OR_UNPROVEN")<<" CHROME_ROUTE="<<(route?"OBSERVED":"UNPROVEN")<<" MATCHED="<<matched<<std::endl;
         rc=exact&&route&&resourceValid?0:1;
     }catch(const std::exception& e){if(created){std::ofstream x(dir/L"Failure.txt");x<<e.what()<<'\n';}std::cerr<<"HOLD_OR_FAIL: "<<e.what()<<std::endl;}
