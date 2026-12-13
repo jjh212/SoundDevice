@@ -1,0 +1,4 @@
+# STEP08 — T01 transition development: 15-second observations
+[Korean](T01_TRANSITION_15S_KO.md)
+
+2026-12-13 KST. Designer's final instruction: use 15 seconds until delivery transition is resolved (supersedes 30 seconds). Preserve formal 180-second stability verification. Unlimited preparation, 15 seconds after Enter, six-step workflow, free rate choice, automatic preparation, ESC, recovery and native 7z unchanged. Align observer deadline/display/Context/Results and runner contract/environment to 15 seconds. Prior 180-second files, product and signature unchanged. Separate experiment root. Observer 882f8140a7e1c09d7c3f87f0e6607238b13ef069, blob 449e043128ba271bd9462d88b95ad6292c6b2387. Static duration consistency checked; Windows build/execution and field test not performed. T01 incomplete, T02 held.
