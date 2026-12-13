@@ -1,0 +1,3 @@
+start_qpc=174264221942
+qpc_frequency=10000000
+planned_deadline_qpc=176064221942
