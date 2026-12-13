@@ -3,7 +3,7 @@
 param([Parameter(Mandatory=$true)][string]$ExpectedRunnerSHA256,
  [switch]$ConfirmIsolatedTestHostAndRecovery,[switch]$ConfirmExistingLabSignerAndDriverUpdate,
  [string]$UsageNote)
-$ExperimentRoot='D:\SoundDeviceLab\STEP08_T01_RequesterFirst'
+$ExperimentRoot='D:\SoundDeviceLab\STEP08_T01_RequesterFirstManual'
 $ErrorActionPreference='Stop'
 if((Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ine $ExpectedRunnerSHA256){throw 'Runner hash mismatch'}
 if(-not ($ConfirmIsolatedTestHostAndRecovery -and $ConfirmExistingLabSignerAndDriverUpdate)){throw 'Existing isolated host/recovery and update confirmations required'}
@@ -17,7 +17,7 @@ $runLock=[IO.File]::Open((Join-Path $root 'AudioCodecFieldUpdate.lock'),[IO.File
 try{
  $experiment=[IO.Path]::GetFullPath($ExperimentRoot).TrimEnd('\')
  $archiveParent=Split-Path -Parent $experiment
- foreach($oldRoot in @((Join-Path $root 'P02_PeriodExplore15'),'D:\SoundDeviceLab\P02_PeriodExplore15','D:\SoundDeviceLab\P02_PeriodCompare60','D:\SoundDeviceLab\P01_PeriodSelect30','D:\SoundDeviceLab\P01_Final68f180','D:\SoundDeviceLab\STEP08_T01','D:\SoundDeviceLab\STEP08_T01_R02','D:\SoundDeviceLab\STEP08_T01_Live180','D:\SoundDeviceLab\STEP08_T01_Stable180','D:\SoundDeviceLab\STEP08_T01_Shared68f','D:\SoundDeviceLab\STEP08_T01_Request68f','D:\SoundDeviceLab\STEP08_T01_MixerBoundary')){
+ foreach($oldRoot in @((Join-Path $root 'P02_PeriodExplore15'),'D:\SoundDeviceLab\P02_PeriodExplore15','D:\SoundDeviceLab\P02_PeriodCompare60','D:\SoundDeviceLab\P01_PeriodSelect30','D:\SoundDeviceLab\P01_Final68f180','D:\SoundDeviceLab\STEP08_T01','D:\SoundDeviceLab\STEP08_T01_R02','D:\SoundDeviceLab\STEP08_T01_Live180','D:\SoundDeviceLab\STEP08_T01_Stable180','D:\SoundDeviceLab\STEP08_T01_Shared68f','D:\SoundDeviceLab\STEP08_T01_Request68f','D:\SoundDeviceLab\STEP08_T01_MixerBoundary','D:\SoundDeviceLab\STEP08_T01_RequesterFirst')){
   if(Test-Path -LiteralPath (Join-Path $oldRoot 'ActiveRecovery.json')){throw 'Previous experiment has active recovery journal; recover with its original runner first'}
  }
 }catch{$runLock.Dispose();throw}
@@ -28,8 +28,8 @@ $contractFile=Join-Path $experiment 'ExperimentContract.json'
 $testerReceipt=Join-Path $experiment 'TesterContract.json'
 $hardware='ROOT\AudioCodec'
 $sourceSha='1c67ceeccedd682ed1d14b8c45a3d1c412b09c8d'
-$testerSource='b5436dbb0abff35f4e085d6c627239d6121c406d'
-$testerBlob='0a50a174b1092a73b07e41775a69843021ccd4d5'
+$testerSource='bc58a4b41c578928a07f53310cd06c980021d94b'
+$testerBlob='89e0266019e61a5cc169571a1b81d02096f4c33c'
 $frozenTesterSource='fe6860492e00ef737db92b62dddaf9e7464a5ac3'
 $frozenTesterHash='C27A3D7C2482EF9862DFCFA0AB88A6CD5C0844FEFFF00D421413D868A47110D8'
 $newSys='F03FEC08AF3D1FEA60CE9726D6119AFDBDC7FBF6F8095EAA8B665792A039B7B9';$newInfHash='A532B041B249971C0A310A5597667BBCB7DF37BCCC4A7DEB4830141BEFE5F10F';$newCatHash='4622E3157DB1C83FA998F8DC788D2686AC3DF6A5520FFBB21986A8BD5D1BC804'
@@ -611,7 +611,7 @@ exit /b %errorlevel%
  if($bi.CandidateDriver -cne $sourceSha -or $bi.FrozenDriver -cne $si.BaseDriver -or $bi.UnsignedSysSHA256 -cne $si.UnsignedSysSHA256){throw 'Candidate build identity mismatch'}
  if($si.SignedSysSHA256 -cne $newSys -or $si.InfSHA256 -cne $newInfHash -or $si.CatSHA256 -cne $newCatHash){throw 'Previously measured signed diagnostic identity mismatch'}
  if((Hash (Join-Path $localCandidate 'AudioCodec.sys')) -cne $newSys -or (Hash (Join-Path $localCandidate 'AudioCodec.inf')) -cne $newInfHash -or (Hash (Join-Path $localCandidate 'AudioCodec.cat')) -cne $newCatHash){throw 'Candidate package hash mismatch'}
- $contract=[ordered]@{Schema='STEP08_T01_REQUESTER_FIRST_V1';Authority=$authority;DriverSource=$sourceSha;DriverSYS=$newSys;DriverINF=$newInfHash;DriverCAT=$newCatHash;TesterSource=$testerSource;TesterBlob=$testerBlob;TesterSHA256=$testerHash;FrozenTesterSHA256=$frozenTesterHash;Scenario='Requester-first controlled Chrome local PCM, not YouTube qualification';NegotiationProbe='Live ARM zero and accepted 68f source metadata, engine current and P2 gate; requester release at 150s; controlled Chrome 45s';Seconds=180;Receiver='NORMAL/Pro Audio/7';ReferenceFrames48k=68;DeclaredHns=10000;P0='UNAVAILABLE'}
+ $contract=[ordered]@{Schema='STEP08_T01_REQUESTER_FIRST_MANUAL_V1';Authority=$authority;DriverSource=$sourceSha;DriverSYS=$newSys;DriverINF=$newInfHash;DriverCAT=$newCatHash;TesterSource=$testerSource;TesterBlob=$testerBlob;TesterSHA256=$testerHash;FrozenTesterSHA256=$frozenTesterHash;Scenario='Requester-first manual YouTube playback with pre-opened Chrome; independent Chrome marker identity unavailable';NegotiationProbe='Live ARM zero and accepted 68f source metadata, engine current and P2 gate; persistent manual playback cue; requester release scheduled at 150s';Seconds=180;Receiver='NORMAL/Pro Audio/7';ReferenceFrames48k=68;DeclaredHns=10000;P0='UNAVAILABLE'}
  $contractText=$contract|ConvertTo-Json -Depth 12
  if(Test-Path -LiteralPath $contractFile){if((Get-Content -LiteralPath $contractFile -Raw) -cne $contractText){throw 'Existing T01 contract differs'}}
  else{Atomic-Text $contractFile $contractText}
@@ -677,21 +677,17 @@ exit /b %errorlevel%
    Assert-Binding $restoreSys $restoreInf $restoreCat 'InitialRollback'
    $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($experiment))
    if($drive.AvailableFreeSpace -lt 6GB){throw 'Insufficient space for raw T01 evidence and archive'}
-   Atomic-Json (Join-Path $work 'Environment.json') @{OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;PowerPlan=(& powercfg.exe /getactivescheme|Out-String).Trim();ChromeVersions=@(Get-Process chrome -ErrorAction SilentlyContinue|ForEach-Object {try{$_.FileVersion}catch{}}|Sort-Object -Unique);Source='Controlled 997/1499Hz requester and Chrome local 431/659Hz original stereo WAV; no YouTube in this controlled run';P0='UNAVAILABLE';MeasurementSeconds=180}
+   Atomic-Json (Join-Path $work 'Environment.json') @{OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;PowerPlan=(& powercfg.exe /getactivescheme|Out-String).Trim();ChromeVersions=@(Get-Process chrome -ErrorAction SilentlyContinue|ForEach-Object {try{$_.FileVersion}catch{}}|Sort-Object -Unique);Source='Controlled 997/1499Hz requester plus operator-selected nonprotected YouTube; no controlled Chrome marker or independent source reference';P0='UNAVAILABLE';MeasurementSeconds=180}
    Install-ForTrials
    $phase='T01_SETUP'
-   $chromeCandidates=@(Get-Process chrome -ErrorAction SilentlyContinue|ForEach-Object {try{$_.Path}catch{}}|Where-Object {$_}|Select-Object -Unique)
-   foreach($p in @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe","$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe")){if($p){$chromeCandidates+= $p}}
-   $chromeExe=$chromeCandidates|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf}|Select-Object -First 1
-   if(-not $chromeExe){throw 'Chrome executable not found; no alternative browser assumed'}
-   $env:SDPCM_REQUEST_CHROME_EXE=[string]$chromeExe
-   Write-Host 'STEP 1: Close all Chrome audio/video tabs (including YouTube), stop other playback on Sound Device. Set Sound Device default and 48kHz. Preparation time unlimited.'
-   Write-Host 'STEP 2: Press Enter. Do NOT start YouTube. Wait for the new Chrome test page, which opens only after actual 68f evidence.'
-   Write-Host 'STEP 3: Click START once on the new page. The local test audio stops automatically after 45 seconds. No timed action, no additional Enter. ESC in console ends the observation.'
+   Write-Host 'Keep your existing YouTube tab open and PAUSED. Driver installation is complete. Select Sound Device as default output and 48kHz.'
+   Write-Host 'Press Enter to start measurement. Keep YouTube paused until the repeated 68f READY: PLAY YOUTUBE NOW status appears.'
+   Write-Host 'Then play the existing YouTube tab once. No browser launch or new test page. At the later pause reminder, pause if possible; no timed action required.'
+   Write-Host 'If readiness never appears, leave YouTube paused. ESC ends the observation. All outputs are native 7z.'
    Save-UsageContext 'T01_Before'
    $null=Read-Host 'Press Enter with all audio stopped and Sound Device default at 48kHz'
    $phase='T01_OBSERVE'
-   Write-Host 'Keep 48kHz unchanged. Wait for the Chrome test page and click START once; do not play YouTube. Request release at 150s, observation ends at 180s. If no page appears, leave audio stopped; missing conditions are recorded.'
+   Write-Host 'Keep 48kHz unchanged. Wait for 68f READY: PLAY YOUTUBE NOW, then resume your existing YouTube tab. The instruction repeats in every status line; automatic release at 150s and observation end at 180s.'
    $observation=Join-Path $work 'T01'
    $observerStarted=$true
    $rc=Logged $exe @($observation,'--observe-nonprotected-chrome',$instance) (Join-Path $work 'T01_Console.log')
