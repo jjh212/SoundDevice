@@ -117,8 +117,8 @@ static void SourceDiag(PcmSource* s, ULONG kind, ULONG packet, ULONG bytes,
         s ? (ULONG)s->diagOffload : 0, mode[0],mode[1],mode[2],mode[3],
         s ? (ULONG)s->diagPackets : 0, s ? (ULONG)(s->diagPackets>>32) : 0
     };
-    EVENT_DATA_DESCRIPTOR data;
-    EventDataDescCreate(&data, words, sizeof(words));
+    EVENT_DATA_DESCRIPTOR data{};
+    data.Ptr=(ULONGLONG)(ULONG_PTR)words;data.Size=sizeof(words);
     (void)EtwWrite(gSourceDiag, &SourceDiagEvent, nullptr, 1, &data);
 }
 #define SOURCE_DIAG(...) SourceDiag(__VA_ARGS__)
@@ -367,16 +367,18 @@ void Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes, 
             break;
         case Arm: {
             auto entry = SoleDevice();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            const ULONG preMask=(c->retiring?1u:0u)|(c!=gControl?2u:0u)|(!entry?4u:0u)|
+                (entry&&!entry->online?8u:0u)|(entry&&entry->running>1?16u:0u)|
+                (c->status.state!=StateOpen?32u:0u);
+#endif
             if (c->retiring || c != gControl || !entry || !entry->online ||
                 entry->running > 1 || c->status.state != StateOpen ||
                 Queued(c) < c->caps.min_arm_credits)
                 result = STATUS_INVALID_DEVICE_STATE;
             else c->status.state = StateArmed;
 #if defined(SDPCM_SYNTHETIC_TRACE)
-            const ULONG mask=(c->retiring?1u:0u)|(c!=gControl?2u:0u)|(!entry?4u:0u)|
-                (entry&&!entry->online?8u:0u)|(entry&&entry->running>1?16u:0u)|
-                (result==STATUS_INVALID_DEVICE_STATE&&c->status.state!=StateOpen?32u:0u)|
-                (Queued(c)<c->caps.min_arm_credits?64u:0u);
+            const ULONG mask=preMask?preMask:(result==STATUS_INVALID_DEVICE_STATE?64u:0u);
             SOURCE_DIAG(nullptr,DiagArm,MAXULONG,0,0,mask,result,c);
 #endif
             break;
