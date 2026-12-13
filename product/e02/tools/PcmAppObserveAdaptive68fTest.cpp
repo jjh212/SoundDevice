@@ -265,6 +265,11 @@ static UINT32 mapped68(UINT32 rate){
     switch(rate){case 44100:case 48000:case 88200:case 96000:case 176400:case 192000:case 352800:case 384000:
         return UINT32((68ull*rate+24000)/48000);default:return 0;}
 }
+static bool packetMatchesMappedPeriod(UINT32 rate,UINT32 frames,UINT32 flags){
+    const UINT32 target=mapped68(rate);
+    if(!target)return false;
+    return flags==sdpcm::Eos?frames<=target:flags==0&&frames==target;
+}
 static const char* legal68(UINT32 target,UINT32 fundamental,UINT32 minimum,UINT32 maximum){
     if(!target||!fundamental||!minimum||maximum<minimum)return "UNKNOWN";
     return target>=minimum&&target<=maximum&&target%fundamental==0?"LEGAL":"ILLEGAL";
@@ -503,6 +508,7 @@ struct EpochTiming {
     uint32_t rate=0,bits=0,valid=0,encoding=0,channels=0,packet=0,reason=0;
     uint64_t driverTerminal=0,sourceStart=0;
     bool exact=false,idle=false,route=false,metaValid=false;
+    uint64_t mappedP1=0,mappedP2=0,mismatchP1=0,mismatchP2=0;
     std::vector<double> first1,last1,first2,last2;
 };
 static bool decodeSample(const sdpcm::Record& h,const uint8_t* p,unsigned ch,double& out){
@@ -610,16 +616,16 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
         }
 
         // Objective marker amplitudes, derived only from accepted PCM.
-        // Fixed integer-Hz correlations over contiguous full 48k-frame windows.
+        // Fixed integer-Hz correlations over contiguous one-second windows at the actual rate.
         // No numerical acceptance threshold; correlate with session/lifecycle
         // and exact P1/P2 comparison. No protected/unselected PCM access.
         {std::ofstream out(dir/L"MixedSignalMarkers.csv");
          out<<"first_p1_qpc,last_p1_qpc,first_p2_qpc,last_p2_qpc,first_frame,frames,p1_equals_p2,requester_left_997,requester_right_1499,exploratory_left_431,exploratory_right_659,left_rms,right_rms\n";
-         constexpr double tau=6.2831853071795864769;constexpr unsigned n=48000;
+         constexpr double tau=6.2831853071795864769;const unsigned n=t.rate;
          std::array<double,4> cs{},sn{};double sumL=0,sumR=0;uint32_t count=0;uint64_t first=0,fp1=0,fp2=0,lp1=0,lp2=0,expected=0;bool equal=true;
          auto reset=[&](){cs={};sn={};sumL=sumR=0;count=0;equal=true;};
          for(auto& x:rows){auto& h=x.h;
-             if(x.observed<start||h.p1_qpc<start||x.observed>cutoff||h.p1_qpc>cutoff||h.sample_rate_hz!=n||h.channels!=2||!h.frame_count){reset();continue;}
+             if(x.observed<start||h.p1_qpc<start||x.observed>cutoff||h.p1_qpc>cutoff||!n||h.sample_rate_hz!=n||h.channels!=2||!h.frame_count){reset();continue;}
              if(count&&h.first_frame!=expected)reset();
              auto it=p1.records.find(h.record_seq);
              const auto bytes=p2.data()+x.offset+sizeof(uint64_t)+sizeof(sdpcm::Record);
@@ -648,6 +654,25 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
         {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":idle?"NO_PCM_UNPROVEN":"FAIL_OR_UNPROVEN")<<"\nT01_ROUTE_EVIDENCE="<<(route?"INTENDED_TEST_OR_CHROME_ACTIVE_TARGET_DEFAULT":"UNPROVEN")<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<traceLost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nnormal_source_transition="<<reconnect<<"\nterminal_reason="<<terminal.reason<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nactive_requester_sessions="<<meta.requesterActive<<"\nactive_other_sessions="<<meta.otherActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
         {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds=180\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<t.lastP1<<"\nfirst_p1_qpc="<<t.firstP1<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=target endpoint + identified test requester PID and/or Chrome session; default routing checked after capture; final mixer identity unproven\nP0=UNAVAILABLE\n";
          if(!rows.empty()){auto h=rows.front().h;x<<"sample_rate="<<h.sample_rate_hz<<"\nchannels="<<h.channels<<"\ncontainer_bits="<<h.container_bits<<"\nvalid_bits="<<h.valid_bits<<"\nencoding="<<h.encoding<<"\nblock_align="<<h.block_align<<"\nchannel_mask="<<h.channel_mask<<"\nreference_mapped_68f="<<(68ull*h.sample_rate_hz+24000)/48000<<'\n';std::map<uint32_t,uint64_t> counts;for(auto& v:rows)++counts[v.h.frame_count];for(auto& kv:counts)x<<"actual_frames_"<<kv.first<<"_records="<<kv.second<<'\n';}if(!x)throw std::runtime_error("context write");}
+        // Test every real header, not just the first packet in an epoch.
+        {std::ofstream f(dir/L"PacketMapping.csv");
+         f<<"scope,boundary,rate,frames,flags,records,target,disposition\n";
+         using Key=std::array<uint32_t,5>;
+         std::map<Key,uint64_t> counts;
+         auto count=[&](const sdpcm::Record& h,uint64_t tick,uint32_t boundary){
+             const uint32_t scope=tick<start?0:tick<=cutoff?1:2;
+             ++counts[{scope,boundary,h.sample_rate_hz,h.frame_count,h.flags}];
+             if(scope==1){
+                 const bool ok=packetMatchesMappedPeriod(h.sample_rate_hz,h.frame_count,h.flags);
+                 if(boundary==1){++t.mappedP1;if(!ok)++t.mismatchP1;}
+                 else{++t.mappedP2;if(!ok)++t.mismatchP2;}
+             }
+         };
+         for(auto& kv:p1.records)count(kv.second.header,kv.second.header.p1_qpc,1);
+         for(auto& row:rows)count(row.h,row.observed,2);
+         for(auto& kv:counts){auto& k=kv.first;
+             f<<(k[0]==0?"PREPARATION":k[0]==1?"OBSERVATION":"DRAIN")<<",P"<<k[1]<<','<<k[2]<<','<<k[3]<<','<<k[4]<<','<<kv.second<<','<<mapped68(k[2])<<','<<(packetMatchesMappedPeriod(k[2],k[3],k[4])?(k[4]==sdpcm::Eos?"EOS_BOUNDARY":"MATCH"):"MISMATCH")<<'\n';
+         }if(!f)throw std::runtime_error("packet mapping audit write");}
         {std::ofstream f(dir/L"ObservedPacketCounts.csv");f<<"boundary,rate,frames,records\n";std::map<std::pair<uint32_t,uint32_t>,uint64_t> a,b;for(auto& kv:p1.records)if(kv.second.header.p1_qpc>=start&&kv.second.header.p1_qpc<=cutoff)++a[{kv.second.header.sample_rate_hz,kv.second.header.frame_count}];for(auto& row:rows)if(row.observed>=start&&row.observed<=cutoff)++b[{row.h.sample_rate_hz,row.h.frame_count}];for(auto& kv:a)f<<"P1,"<<kv.first.first<<','<<kv.first.second<<','<<kv.second<<'\n';for(auto& kv:b)f<<"P2,"<<kv.first.first<<','<<kv.first.second<<','<<kv.second<<'\n';}
         {std::vector<AppObservation> observed,p1Observed;for(auto& row:rows)if(row.observed>=start&&row.observed<=cutoff)observed.push_back(row);for(auto& kv:p1.records){auto h=kv.second.header;if(h.p1_qpc>=start&&h.p1_qpc<=cutoff)p1Observed.push_back({h,h.p1_qpc,0});}if(!observed.empty()||!p1Observed.empty())appTiming(observed,p1Observed,dir);} // failed-run values are partial, never pass evidence
         std::cout<<"P01="<<(exact?"PASS":"FAIL_OR_UNPROVEN")<<" CHROME_ROUTE="<<(route?"OBSERVED":"UNPROVEN")<<" MATCHED="<<matched<<std::endl;
@@ -678,10 +703,12 @@ static bool stopOrphanTrace(const fs::path& dir,DWORD pid){
     logText(dir/L"Supervisor.log","orphan trace stop rc="+std::to_string(rc));return rc==ERROR_SUCCESS||rc==ERROR_WMI_INSTANCE_NOT_FOUND;
 }
 struct Attempt {fs::path dir;uint64_t begin=0,end=0;DWORD exit=999,pid=0;bool forced=false,orphan=false;EpochTiming timing;};
+static std::vector<BYTE> requestMixKey(IMMDevice* d);
 struct NoticeState {
     std::mutex lock;
     std::vector<FormatNotice> notices;
     std::atomic<bool> stop{false},done{false},ready{false},failed{false};
+    std::atomic<uint64_t> mixGeneration{0};
 };
 static void watchFormats(std::shared_ptr<NoticeState> state,fs::path dir,std::wstring adapter){
     HRESULT co=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
@@ -693,10 +720,21 @@ static void watchFormats(std::shared_ptr<NoticeState> state,fs::path dir,std::ws
         registration.watch.Attach(new FormatWatch(endpointId(target.Get())));
         hr(registration.en->RegisterEndpointNotificationCallback(registration.watch.Get()),"format watch registration");registration.registered=true;
         state->ready.store(true);
+        std::vector<BYTE> lastMix;uint64_t nextMixCheck=0;bool mixError=false;
         do{
             auto snap=registration.watch.Get()->snapshot();
             {std::lock_guard<std::mutex> lock(state->lock);state->notices.swap(snap);}
             if(state->stop.load())break;
+            // Read-only format polling is outside the real-time render loop.
+            if(nowQ()>=nextMixCheck){
+                nextMixCheck=nowQ()+uint64_t(freq)/10;
+                try{
+                    auto key=requestMixKey(target.Get());
+                    if(!lastMix.empty()&&key!=lastMix)state->mixGeneration.fetch_add(1);
+                    lastMix=std::move(key);
+                    if(mixError){logText(dir/L"MixWatch.log","mix query recovered");mixError=false;}
+                }catch(const std::exception& e){if(!mixError)logText(dir/L"MixWatch.log",e.what());mixError=true;}
+            }
             Sleep(25);
         }while(true);
         hr(registration.en->UnregisterEndpointNotificationCallback(registration.watch.Get()),"unregister format watch");
@@ -725,10 +763,6 @@ static std::vector<BYTE> requestMixKey(IMMDevice* d){
     return std::vector<BYTE>(p,p+sizeof(WAVEFORMATEX)+w.p->cbSize);
 }
 static bool requestInvalidated(HRESULT h){return h==AUDCLNT_E_DEVICE_INVALIDATED||h==AUDCLNT_E_RESOURCES_INVALIDATED;}
-static bool requestWait(const std::shared_ptr<RequestState>& state,uint64_t tick){
-    while(!state->stop.load()&&nowQ()<tick)Sleep(20);
-    return !state->stop.load();
-}
 static void requestSnapshot(IMMDevice* d,std::ostream& o,const char* name){
     ComPtr<IAudioClient3> q;HRESULT h=d->Activate(__uuidof(IAudioClient3),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(q.GetAddressOf()));
     o<<"snapshot="<<name<<"\nqpc="<<qpc()<<'\n';probeHr(o,"snapshot_activate",h);
@@ -766,8 +800,6 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     if(!target||w.p->nChannels!=2||w.p->wBitsPerSample!=32||w.p->nBlockAlign!=8||!float32||w.p->cbSize>256){
         o<<"disposition=UNSUPPORTED_ACTUAL_MIX_NO_REQUEST\n";o.flush();state->failed.store(true);return;
     }
-    const auto formatBytes=reinterpret_cast<const BYTE*>(w.p);
-    const std::vector<BYTE> initialMix(formatBytes,formatBytes+sizeof(WAVEFORMATEX)+w.p->cbSize);
     UINT32 def=0,fund=0,min=0,max=0;
     h=c->GetSharedModeEnginePeriod(w.p,&def,&fund,&min,&max);probeHr(o,"capability",h);o.flush();
     if(FAILED(h)||std::string(legal68(target,fund,min,max))!="LEGAL"){o<<"disposition=TARGET_NOT_PROVEN_LEGAL\n";state->failed.store(true);return;}
@@ -795,7 +827,7 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     if(obsolete()){o<<"disposition=WINDOW_CLOSED_BEFORE_START\n";return;}
     o<<"start_begin_qpc="<<qpc()<<'\n';o.flush();h=c->Start();o<<"start_end_qpc="<<qpc()<<'\n';probeHr(o,"start",h);o.flush();if(requestInvalidated(h))state->reopen.store(true);hr(h,"request Start");started=true;
     state->activeGeneration.store(generation);state->activeRate.store(rate);
-    uint64_t last=nowQ(),nextMixCheck=last+uint64_t(freq)/10;DWORD task=0;
+    uint64_t last=nowQ();DWORD task=0;
     struct Mmc{HANDLE h=nullptr;~Mmc(){if(h)AvRevertMmThreadCharacteristics(h);}} mm;
     mm.h=AvSetMmThreadCharacteristicsW(L"Pro Audio",&task);
     BOOL mmPriority=mm.h?AvSetMmThreadPriority(mm.h,AVRT_PRIORITY_NORMAL):FALSE;
@@ -805,15 +837,11 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
         if(wait==WAIT_TIMEOUT)++timeouts;else if(wait==WAIT_OBJECT_0)++events;else win(GetLastError(),"request event wait");
         if(obsolete())break;
         h=c->GetCurrentPadding(&padding);if(FAILED(h)){if(requestInvalidated(h))state->reopen.store(true);probeHr(o,"padding",h);o.flush();hr(h,"request padding");}
-        if(nowQ()>=nextMixCheck){
-            nextMixCheck=nowQ()+uint64_t(freq)/10;
-            try{if(requestMixKey(d)!=initialMix){o<<"disposition=ACTUAL_MIX_CHANGED\n";o.flush();break;}}
-            catch(const std::exception& e){o<<"mix_requery_failure="<<e.what()<<'\n';o.flush();state->failed.store(true);state->reopen.store(true);break;}
-        }
         if(padding>buffer)throw std::runtime_error("padding exceeds buffer");
         fill(buffer-padding);
         auto now=nowQ();if(now-last>=uint64_t(freq)){stats<<now<<','<<submitted<<','<<events<<','<<timeouts<<','<<buffer<<','<<padding<<'\n';stats.flush();last=now;}
     }
+    state->activeRate.store(0);state->activeGeneration.store(UINT64_MAX);
     stats<<qpc()<<','<<submitted<<','<<events<<','<<timeouts<<','<<buffer<<','<<padding<<'\n';stats.flush();
     o<<"stop_begin_qpc="<<qpc()<<'\n';o.flush();h=c->Stop();o<<"stop_end_qpc="<<qpc()<<'\n';probeHr(o,"stop",h);o.flush();started=false;if(FAILED(h))state->failed.store(true);
     render.Reset();c.Reset();o<<"released_qpc="<<qpc()<<"\nsubmitted_frames="<<submitted<<"\nrender_events="<<events<<"\nevent_timeouts="<<timeouts<<'\n';o.flush();
@@ -998,13 +1026,17 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     if(mock)std::cout<<"Mock observation started.\n"<<std::flush;else std::cout<<"Driver loaded. Automatic endpoint preparation; keep existing YouTube playback unchanged.\n"<<std::flush;
     uint64_t displayAt=0,retryAt=start,total=0,failures=0;unsigned consecutive=0;bool noticeFailureLogged=false;
     std::string recentGap="UNKNOWN";uint64_t prevLast=0;bool gapRecorded=false;
-    Handle process,mapping;View view;DWORD pid=0;size_t noticeCount=0;
+    Handle process,mapping;View view;DWORD pid=0;size_t noticeCount=0;uint64_t seenMixGeneration=0,enterReadyTick=0,enterGeneration=0;UINT32 enterRate=0;
     std::ofstream notify(root/L"FormatNotifications.csv");notify<<"qpc,ms_from_start\n";notify.flush();
     auto release=[&](){if(view.p){UnmapViewOfFile(view.p);view.p=nullptr;}if(process.h){CloseHandle(process.h);process.h=nullptr;}if(mapping.h){CloseHandle(mapping.h);mapping.h=nullptr;}pid=0;};
     auto collectNotices=[&](uint64_t now){
         std::vector<FormatNotice> snap;
         {std::unique_lock<std::mutex> lock(noticeState->lock,std::try_to_lock);if(lock.owns_lock())snap=noticeState->notices;}
-        while(noticeCount<snap.size()){auto tick=snap[noticeCount++].tick;notify<<tick<<','<<ms(LONGLONG(tick)-LONGLONG(start))<<'\n';notify.flush();notices.push_back({tick});retryAt=now;reqState->generation.fetch_add(1);if(prompted)reqState->allow.store(true);}
+        bool changed=false;
+        while(noticeCount<snap.size()){auto tick=snap[noticeCount++].tick;notify<<tick<<','<<ms(LONGLONG(tick)-LONGLONG(start))<<'\n';notify.flush();notices.push_back({tick});retryAt=now;changed=true;}
+        const uint64_t mixGeneration=noticeState->mixGeneration.load();
+        if(mixGeneration!=seenMixGeneration){seenMixGeneration=mixGeneration;changed=true;event("ACTUAL_MIX_DESCRIPTOR_CHANGED",attempts.size(),std::to_string(mixGeneration));}
+        if(changed){reqState->generation.fetch_add(1);if(prompted)reqState->allow.store(true);}
     };
     for(;;){
         auto now=nowQ();collectNotices(now);
@@ -1022,11 +1054,11 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
                 if(!st.discontinuity&&st.pending.empty()&&session){
                     permit=!reqState->allow.load()&&get32(view.p->stage)==Waiting&&st.running==0&&st.zeroSession==session&&st.zeroTick;
                     zero=st.zeroTick;
-                    const uint64_t engine=uint64_t(get64(view.p->engine68Tick)),last=uint64_t(get64(view.p->last));
+                    const uint64_t engine=uint64_t(get64(view.p->engine68Tick)),last=uint64_t(get64(view.p->last)),checked=nowQ();
                     currentReady=target&&reqState->activeGeneration.load()==generation&&st.running==1&&st.acceptedSession==session&&st.acceptedRate==rate&&
-                         st.acceptedTick>=attempt&&st.acceptedId&&engine>=attempt&&now>=engine&&now-engine<=uint64_t(freq)*3&&
+                         st.acceptedTick>=attempt&&st.acceptedId&&engine>=attempt&&checked>=engine&&checked-engine<=uint64_t(freq)*3&&
                          get32(view.p->engineRate)==LONG(rate)&&get32(view.p->engineFrames)==LONG(target)&&
-                         last>=attempt&&now>=last&&now-last<=uint64_t(freq)&&get32(view.p->rate)==LONG(rate)&&get32(view.p->packet)==LONG(target)&&get64(view.p->frames)>0;
+                         last>=attempt&&checked>=last&&checked-last<=uint64_t(freq)&&get32(view.p->rate)==LONG(rate)&&get32(view.p->packet)==LONG(target)&&get64(view.p->frames)>0;
                     accepted=st.acceptedTick;id=st.acceptedId;
                 }
             }
@@ -1040,14 +1072,14 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         if(!mock&&!prompted&&!stopped&&(readinessSeen||now>=initialEvidenceNotice||!sourceTrace||reqState->done.load()||!keyboard)){
             prompted=true;
             event(readinessSeen?"INITIAL_MAPPED_PERIOD_EVIDENCE_READY":"INITIAL_PREPARATION_UNPROVEN",attempts.size(),"automatic preparation continues");
-            std::cout<<(readinessSeen?"Initial mapped-period evidence available.\\n":"Initial mapped-period evidence not yet confirmed; automatic preparation continues.\\n")
-                <<"Select Sound Device as Windows default playback device and any supported sample rate. Keep YouTube playing. Press ENTER after changing settings.\\n"<<std::flush;
+            std::cout<<(readinessSeen?"Initial mapped-period evidence available.\n":"Initial mapped-period evidence not yet confirmed; automatic preparation continues.\n")
+                <<"Select Sound Device as Windows default playback device and any supported sample rate. Keep YouTube playing. Press ENTER after changing settings.\n"<<std::flush;
             enter=false;
             if(!keyboard)esc=true;
         }
         if(!mock&&!stopped&&!measuring&&prompted&&enter&&!esc){
             start=nowQ();now=start;deadline=start+uint64_t(freq)*180;cutoff=deadline;measuring=true;
-            prepared=currentReady;event(prepared?"ENTER_MAPPED_PERIOD_EVIDENCE_READY":"ENTER_MAPPED_PERIOD_EVIDENCE_UNPROVEN",attempts.size(),"generation="+std::to_string(reqState->generation.load())+" rate="+std::to_string(reqState->activeRate.load()));
+            prepared=currentReady;enterReadyTick=prepared?readyTick:0;enterGeneration=reqState->generation.load();enterRate=reqState->activeRate.load();event(prepared?"ENTER_MAPPED_PERIOD_EVIDENCE_READY":"ENTER_MAPPED_PERIOD_EVIDENCE_UNPROVEN",attempts.size(),"generation="+std::to_string(reqState->generation.load())+" rate="+std::to_string(reqState->activeRate.load()));
             if(view.p)set32(view.p->preparation,0);
             writeStart();event("OPERATOR_ENTER_OBSERVATION_START",attempts.size(),"180s");
             std::cout<<"Observation started: 180s. No additional operator action. ESC to stop.\n"<<std::flush;
@@ -1137,7 +1169,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         auto& a=attempts[i];int rc=2;
         if(!(live&&i+1==attempts.size()))try{rc=auditEpoch(a.dir,start,cutoff,a.timing);}catch(const std::exception& e){logText(a.dir/L"AuditFailure.txt",e.what());}
         if(rc==0)++passed;else if(rc!=3)auditOK=false;
-        if(a.timing.frames&&(!mapped68(a.timing.rate)||a.timing.packet!=mapped68(a.timing.rate)))mappedObserved=false;
+        if(a.timing.frames&&(!a.timing.mappedP1||!a.timing.mappedP2||a.timing.mismatchP1||a.timing.mismatchP2))mappedObserved=false;
         if(a.exit!=0||a.forced)auditOK=false;
         epochs<<i+1<<','<<a.begin<<','<<a.end<<','<<a.exit<<','<<a.forced<<','<<rc<<','<<a.timing.frames<<','<<a.timing.tailFrames<<','<<a.timing.reason<<','<<a.timing.route<<','<<a.timing.metaValid<<'\n';epochs.flush();
     }
@@ -1170,7 +1202,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     // transition may be right-censored with no new PCM at cutoff.
     {std::ofstream f(root/L"Unrecovered.csv");f<<"last_active_epoch,last_p2_qpc,cutoff_qpc,elapsed_ms,notices_after_last,disposition\n";if(prev<attempts.size()){auto& a=attempts[prev].timing;unsigned n=0;for(auto& x:notices)if(x.tick>a.last&&x.tick<=cutoff)++n;f<<prev+1<<','<<a.last<<','<<cutoff<<','<<ms(LONGLONG(cutoff)-LONGLONG(a.last))<<','<<n<<",END_TAIL_REVIEW_REQUIRED\n";}else f<<"0,0,"<<cutoff<<",,"<<notices.size()<<",NO_PCM_UNPROVEN\n";}
     std::ofstream result(root/L"Results.txt");
-    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds=180\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<readyTick<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\nchrome_source_identity=NOT_CONTROLLED_YOUTUBE"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\ntransition_review_required=1\n";
+    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds=180\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<enterReadyTick<<"\nenter_request_generation="<<enterGeneration<<"\nenter_request_rate="<<enterRate<<"\nenter_request_target_frames="<<mapped68(enterRate)<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\nchrome_source_identity=NOT_CONTROLLED_YOUTUBE"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\nT01=FAIL_OR_UNPROVEN\ntransition_review_required=1\n";
     return auditOK&&passed&&prepared&&mappedObserved&&!reqState->failed.load()?0:1;
 }
 int wmain(int argc,wchar_t** argv){
@@ -1198,7 +1230,8 @@ int wmain(int argc,wchar_t** argv){
             {Spool spool(root/L"MockSpool.bin");sdpcm::Record h{};h.payload_bytes=4;uint8_t data[4]={0,0,0,0};spool.push(h,123,data);spool.finish();spoolOK=!spool.failed()&&fs::file_size(root/L"MockSpool.bin")==sizeof(uint64_t)+sizeof(h)+4;}
             {sdpcm::Record h{};h.channels=1;h.container_bits=16;h.valid_bits=16;h.block_align=2;h.encoding=1;uint8_t sample[2]={0,128};double v=0;decodeOK=decodeSample(h,sample,0,v)&&v==-1;}
             bool mapOK=mapped68(44100)==62&&mapped68(48000)==68&&mapped68(88200)==125&&mapped68(96000)==136&&mapped68(176400)==250&&mapped68(192000)==272&&mapped68(352800)==500&&mapped68(384000)==544&&mapped68(0)==0&&std::string(legal68(68,4,48,480))=="LEGAL"&&std::string(legal68(68,48,48,480))=="ILLEGAL"&&std::string(legal68(68,0,48,480))=="UNKNOWN";
-            bool ok=!esc&&!deadline&&spoolOK&&decodeOK&&mapOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\nmap_and_legality="<<mapOK<<"\n";rc=ok?0:1;
+            bool packetOK=packetMatchesMappedPeriod(44100,62,0)&&packetMatchesMappedPeriod(96000,136,0)&&!packetMatchesMappedPeriod(48000,480,0)&&!packetMatchesMappedPeriod(44100,68,0)&&packetMatchesMappedPeriod(48000,20,sdpcm::Eos)&&!packetMatchesMappedPeriod(48000,69,sdpcm::Eos)&&!packetMatchesMappedPeriod(0,0,0);
+            bool ok=!esc&&!deadline&&spoolOK&&decodeOK&&mapOK&&packetOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\nmap_and_legality="<<mapOK<<"\npacket_mapping="<<packetOK<<"\n";rc=ok?0:1;
         }
     }catch(const std::exception& e){std::cerr<<"OBSERVER_ERROR: "<<e.what()<<std::endl;if(argc>=2)try{if(fs::exists(argv[1]))logText(fs::path(argv[1])/L"Fatal.txt",e.what());}catch(...){}}
     CoUninitialize();return rc;
