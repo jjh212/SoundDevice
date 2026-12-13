@@ -928,6 +928,8 @@ struct LiveSourceState {
     uint64_t seq=0,zeroSession=0,zeroTick=0,acceptedSession=0,acceptedId=0,acceptedTick=0;
     uint32_t running=UINT32_MAX,acceptedRate=0;
     bool discontinuity=false;
+    // Only actual source lifecycle snapshots can clear a proven fault.
+    std::set<uint64_t> faultedRunning;
     std::map<uint64_t,std::array<uint32_t,44>> pending;
     std::atomic<bool> done{false},opened{false};
 };
@@ -947,6 +949,13 @@ static VOID WINAPI onLiveSource(PEVENT_RECORD e){
         auto it=st->pending.find(st->seq+1);if(it==st->pending.end())break;
         auto v=it->second;st->pending.erase(it);++st->seq;
         auto tick=diag64(v,4),session=diag64(v,10);st->running=v[12];
+        const auto id=diag64(v,6);
+        // ARM rows have no source id; do not clear a source fault on re-ARM.
+        // STOP/destroy or a real source state change may remove the blocker.
+        if(id){
+            if(v[1]!=11&&v[17]&&v[20])st->faultedRunning.insert(id);
+            else st->faultedRunning.erase(id);
+        }
         if(v[1]==7&&v[12]==0&&v[13]&&v[14]==1&&v[33]==0&&v[34]==0){st->zeroSession=session;st->zeroTick=tick;}
         if(v[1]==12&&v[12]==1&&v[16]&&v[17]&&!v[18]&&v[19]&&!v[20]&&mapped68(v[21])&&v[26]&&v[31]==mapped68(v[21])*v[26]&&v[34]==0){
             st->acceptedSession=session;st->acceptedId=diag64(v,6);st->acceptedTick=tick;st->acceptedRate=v[21];
@@ -1016,6 +1025,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     if(!mock)requester=std::thread(requestSequence,reqState,root,std::wstring(adapter),start);
     struct RequestGuard{std::shared_ptr<RequestState> state;std::thread& t;~RequestGuard(){state->stop.store(true);if(t.joinable())t.detach();}} requestGuard{reqState,requester};
     bool readinessSeen=false;uint64_t zeroProofTick=0,readyTick=0;
+    unsigned previousArmHold=0;
     std::vector<Attempt> attempts;std::vector<FormatNotice> notices;
     auto noticeState=std::make_shared<NoticeState>();std::thread watcher;
     if(!mock)watcher=std::thread(watchFormats,noticeState,root,std::wstring(adapter));
@@ -1046,6 +1056,20 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         // Readiness is specific to the latest actual format and generation.
         // An old 62f success never qualifies a subsequent 68f/other-rate stream.
         bool currentReady=false;
+        // Observe the proven driver blocker independently of worker existence.
+        // Keep the global deadline and source trace alive while no ARM is useful.
+        unsigned armHold=0;
+        if(!mock&&sourceTrace){
+            auto& st=*sourceTrace->state;std::lock_guard<std::mutex> l(st.lock);
+            if(st.seq&&!st.discontinuity&&st.pending.empty()){
+                if(st.running>1&&st.running!=UINT32_MAX)armHold=1;
+                else if(st.running==1&&!st.faultedRunning.empty())armHold=2;
+            }
+        }
+        if(armHold!=previousArmHold){
+            event(armHold==1?"ARM_HOLD_MULTIPLE_RUN":armHold==2?"ARM_HOLD_SOURCE_FAULT":"ARM_HOLD_RELEASE_OR_EVIDENCE_UNKNOWN",attempts.size(),"live source state; observation continues");
+            previousArmHold=armHold;
+        }
         if(!mock&&!stopped&&sourceTrace&&view.p&&!reqState->done.load()){
             auto& st=*sourceTrace->state;uint64_t zero=0,accepted=0,id=0;bool permit=false;
             const uint64_t session=uint64_t(get64(view.p->session));
@@ -1056,7 +1080,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
                     permit=!reqState->allow.load()&&get32(view.p->stage)==Waiting&&st.running==0&&st.zeroSession==session&&st.zeroTick;
                     zero=st.zeroTick;
                     const uint64_t engine=uint64_t(get64(view.p->engine68Tick)),last=uint64_t(get64(view.p->last)),checked=nowQ();
-                    currentReady=target&&reqState->activeGeneration.load()==generation&&st.running==1&&st.acceptedSession==session&&st.acceptedRate==rate&&
+                    currentReady=target&&reqState->activeGeneration.load()==generation&&st.faultedRunning.empty()&&st.running==1&&st.acceptedSession==session&&st.acceptedRate==rate&&
                          st.acceptedTick>=attempt&&st.acceptedId&&engine>=attempt&&checked>=engine&&checked-engine<=uint64_t(freq)*3&&
                          get32(view.p->engineRate)==LONG(rate)&&get32(view.p->engineFrames)==LONG(target)&&
                          last>=attempt&&checked>=last&&checked-last<=uint64_t(freq)&&get32(view.p->rate)==LONG(rate)&&get32(view.p->packet)==LONG(target)&&get64(view.p->frames)>0;
@@ -1070,7 +1094,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         readinessSeen=currentReady;
         // Initial status deadline only opens the normal setup prompt; it does
         // not cancel, time-limit, or freeze automatic preparation.
-        if(!mock&&!prompted&&!stopped&&(readinessSeen||now>=initialEvidenceNotice||!sourceTrace||reqState->done.load()||!keyboard)){
+        if(!mock&&!prompted&&!stopped&&(readinessSeen||armHold||now>=initialEvidenceNotice||!sourceTrace||reqState->done.load()||!keyboard)){
             prompted=true;
             event(readinessSeen?"INITIAL_MAPPED_PERIOD_EVIDENCE_READY":"INITIAL_PREPARATION_UNPROVEN",attempts.size(),"automatic preparation continues");
             std::cout<<(readinessSeen?"Initial mapped-period evidence available.\n":"Initial mapped-period evidence not yet confirmed; automatic preparation continues.\n")
@@ -1113,7 +1137,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             }
         }
         if(stopped&&!process.h)break;
-        if(!stopped&&!process.h&&!blocked&&now>=retryAt){
+        if(!stopped&&!process.h&&!blocked&&now>=retryAt&&(!armHold||attempts.empty())){
             Attempt a;a.dir=root/(L"epoch_"+std::to_wstring(attempts.size()+1));a.begin=now;fs::create_directories(a.dir);attempts.push_back(a);
             std::wstring key=L"Local\\SDPCM_STABLE_"+std::to_wstring(GetCurrentProcessId())+L"_"+std::to_wstring(now);
             mapping.h=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,sizeof(Shared),key.c_str());
@@ -1134,7 +1158,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         if(now>=displayAt){
             displayAt=now+uint64_t(freq);
             try{auto v=appResource();supervisorResources<<v.q<<','<<v.cpu<<','<<v.idle<<','<<v.kernel<<','<<v.user<<','<<v.ws<<','<<v.priv<<','<<v.peak<<'\n';supervisorResources.flush();}catch(const std::exception& e){event("SUPERVISOR_RESOURCE_ERROR",attempts.size(),"counter unavailable");}
-            auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
+            auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?(armHold==1?"ARM_HOLD_MULTIPLE_RUN":armHold==2?"ARM_HOLD_SOURCE_FAULT":"RECONNECTING"):stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
             if(!measuring){if(stopped){Sleep(25);continue;}if(prompted)std::cout<<"SETUP: select Sound Device / any supported sample rate, then ENTER. mapped evidence="<<(currentReady?"READY":"UNPROVEN")<<" requester rate="<<reqState->activeRate.load()<<" target="<<mapped68(reqState->activeRate.load())<<"\n"<<std::flush;else std::cout<<"PREPARING: "<<state<<"\n"<<std::flush;Sleep(25);continue;}
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:TransitionObservationSeconds)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
