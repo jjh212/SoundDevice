@@ -1,0 +1,30 @@
+# DSDPCM Sound Device — ASIO 전체 구현지시서
+[English](IMPLEMENTATION_DIRECTIVE.md)
+
+2026-12-14 KST. 설계자 결정: WASAPI T02까지 통과한 상태에서 ASIO 개발 브랜치를 분기하고 ASIO가 동일 검증 수준에 도달한 후 T03부터 통합 시험한다.
+[헌법](../../../AGENTS_KO.md) · [기존 전체 구현지시서](../../IMPLEMENTATION_DIRECTIVE_KO.md) · [일정표](SCHEDULE_KO.md) · [기존 STEP08](../STEP08/DIRECTIVE_KO.md)
+
+## 1. 목적함수 및 인수 기준
+**ASIO 호스트가 재생하는 PCM을 직접 취득하여 독립 소비 프로그램 및 DSDPCM Sound Engine/Processor에 무변형·최저지연으로 공급한다.** 정확성 및 정상 공급 연속성 절대조건; 공급 안정성 우선, 지연·자원 최소화.
+- 개발 브랜치 codex/asio-development; 분기/독립 승인 SHA `9f7131eda2214f4363cbfca97d1bb505ce8322cd`.
+- WASAPI 성공 제품 `3f0e864c160ef55df78dc6bc2cd0c86dd001ec16`; SYS SHA256 `5DC6A71D9835FF886391C4A820DF06D9E656107305D06E9E3CB887E29F03CFEC`. T01(YouTube 공유), T02(DJMAX 앱 공유) 정상 공급 PASS 공식 계승. [T02 실측](../STEP08/T02_REQUESTER_PREPARATION180_FIELD_RESULT_KO.md), [독립 승인](../STEP08/T02_68F180_INDEPENDENT_REVIEW_T03_DIRECTIVE_KO.md). T02 48kHz68f 180초, 9,833,888f exact, 2T 초과0. T01/T02 포맷 전환 등 미검증 잔여는 별도 OPEN 유지.
+- 기존 WASAPI 소스, 실험, 서명, 복구, 공개 소비 ABI v1 동결 기준 유지. 이전 T03 착수 승인은 실행 순서만 보류; ASIO 추격 PASS 후 T03~T08 재개.
+
+## 2. 설계 계약
+호스트가 직접 선택하는 Native ASIO 가상 렌더 드라이버 → 완료된 호스트 출력 버퍼의 실제 PCM(P1) → 무손실 공급 → 독립 소비자가 읽을 수 있는 PCM(P2). Windows Audio Engine/WASAPI를 경유하는 래퍼, 물리 DAC 출력, 가상 마이크, DSP·SRC·게인·DSD 변조, 신규 제품 UX 금지. 실제 PCM 지원 범위만 주장한다.
+- ASIO 드라이버는 호스트 내부 사용자 모드 DLL/COM 등록 모델을 우선 검토; x64 우선. 실제 인터페이스, bitness, 수명·등록, 채널별 버퍼, 콜백 및 outputReady 지원을 SDK로 확인. 다른 구조가 목적에 유리하면 근거 제시. 단순 로드 성공은 PCM PASS 아님.
+- 기존 product/e02/audio/Acx/Samples/Shared/PcmContract.h(v1, Record 96B), Common/PcmDelivery.h/.cpp, consumer/PcmClient.h(Direct I/O/IOCP, DevicePath, acx_packet 연속성)를 활용한다. 커널 전용 PcmPublish/ACX 필드를 ASIO에서 직접 호출할 수 있다고 가정하지 않는다. 공통화 가능한 계약/측정/소비 로직 재사용, 실제 연결(별도 사용자 모드 transport/adapter 또는 최소 확장) 및 ACL/소유권을 A01에서 설계. 기존 ABI 의미/경로를 묵시 변경하지 않으며 변경 불가피 시 설계자 승인. 소비자는 비공개 Processor/Engine에 의존하지 않는다.
+- ASIO planar와 소비 interleaved의 차이는 채널별 원본 바이트 재배열만으로 해결 가능한지 입증한다. 정수/float, endian, 유효 비트 위치/패딩을 명확히 기록. 수치 변환/양자화 금지. 표현이 계약으로 무손실 보존 불가능하면 미지원 또는 설계 승인 대상. PCM 우선; DSD/native DSD/DoP 전달 구현을 임의 추가하지 않는다.
+- 기존 48kHz 기준68f FIX, 실제 rate에서 floor(rate*68/48000+0.5) 매핑 유지. ASIO host buffer size, callback cadence, P1 취득 블록, P2 공급 단위를 별도 기록. getBufferSize(min/max/preferred/granularity)와 createBuffers의 실제 협상 존중. 68f 지원을 가정하지 않는다. 필요한 무손실 reblocking의 잔여/종료 처리와 추가 지연 실측; 원본 누락/삽입/패딩·가짜 시각·강제 timer 변경 금지. 호스트 제약으로 계약 충돌 시 실제 근거와 대안 제시 후 설계자 결정. 기존 ACX 1ms 선언 유지; ASIO에 WASAPI 선언을 복제하지 않는다.
+- 단일 소비자/단일 활성 소스/epoch 계약 유지, 동시 소스 혼입 금지. ASIO와 WASAPI의 동일 제품 점유·경합·거부·해제·복귀를 검증. 기존 WASAPI 독점>공유 정책 유지. ASIO와 WASAPI 독점 간 상대 우선순위는 아직 미확정; A01에서 대안 비교 후 설계자 결정, 임의 선점 금지. 서로 다른 물리 엔드포인트의 독립성 보존.
+
+## 3. 측정 및 합격
+P0 실제 기준 데이터/시각이 있을 때만 T01(P0→P1), T02(P0→P2) 지연 산출(시험 ID T01/T02와 구분). P1은 호스트가 출력 버퍼 쓰기를 완료해 드라이버가 유효 소유권을 확보한 실제 시점; P2는 독립 소비자가 읽을 수 있는 실제 관측. host callback 호출 순간을 쓰기 완료로 가정하지 않는다. 공통 QPC, ASIO sample position, buffer generation, 실제 포맷, 원본 PCM과 시퀀스 보존.
+P01: P1→P2 전체 시퀀스 exact 100%, 변형·누락·중복·역순 및 비정상 중단0. 기준 호스트가 있으면 P0→P1도 전수 비교. 실제 앱 원본 미확인은 별도. P02 클럭/위상, P03 간격/2T, P04 지터, P05 T01/T12/T02, P06 CPU/메모리 전수 측정·비교. P02~P06 신규 수치 합격 관문 금지. 68f/host period 등 서로 다른 기준으로 계산한 2T를 구분. 제품/호스트/소비자 부하 귀속 기록. 명목 buffer latency를 실측 지연으로 대체 금지.
+실제 지원 PCM bit-depth/rate, 정상 시작·정지·재개·reset·오류·종료, 포맷 전환 epoch 및 디지털 팝·틱 귀속은 기존 STEP08 규범을 적용. 미지원/미검증 구분. 기존 8주파수×180초 검증은 ASIO 실제 지원률과 동일 성능 계약에 적용하며 유효한 A04/A05 자료 재사용. 사용자 임의 전환에 고정 타이밍·횟수 강제 금지.
+A-T01 독립 ASIO 호스트 정상 취득, A-T02 실제 ASIO 앱 직접 지정 정상 공급 각 180초. 기존 YouTube/DJMAX가 ASIO를 지원한다고 가정하지 않는다. 실제 지원 호스트 선정은 A01. ASIO 추격 PASS 후 T03~T08 동일 통합 제품으로 수행(기존 WASAPI 앱/목적 유지 + 지원 ASIO 대응 및 교차 경합 검증). 기존 PASS의 불필요한 반복 금지, 변경 영향 회귀만 검증.
+
+## 4. 라이선스·배포·작업 규범
+Steinberg 공식 [개발자 페이지](https://www.steinberg.net/developers/), [SDK 2.3.5 발표(2026-12-10)](https://forums.steinberg.net/t/asio-2-3-5-sdk-released/1048398), [독점 라이선스 FAQ](https://forums.steinberg.net/t/asio-sdk-proprietary-licensing-faq/1044024), [Microsoft ASIO 참고 구현](https://github.com/microsoft/low-latency-audio) 확인일 2026-12-14. SDK는 GPLv3/독점 라이선스 선택형; 제품/저장소 라이선스 및 배포 조건 적합성 확인·설계 승인 전 SDK 소스 도입/재배포 금지. Microsoft 참고 코드의 라이선스는 ASIO SDK 권리를 부여하지 않는다. SDK 버전·해시·조항·상표 표시·별도 라이선스 절차 및 비용을 A01에서 기록한다. 현재 사용권 승인/비용 확정 아님. SDK 의존물 공개 여부를 실제 권리로 판단한다.
+실험은 정상 공개 API 및 비보호 PCM, 격리 Windows 환경에서 진행. 기존 서명 재사용 가능 여부 확인; 무단 서명/보안 설정 변경 금지. ASIO 등록/제거는 제품 소유 키만 변경, 기존 WASAPI/타 ASIO 보존, 충돌/복구 검증. 사용자 모드 DLL과 커널 드라이버 서명 요구를 분리한다.
+기존 단일 실행/자동 준비, 설계자 설정 시간 제한 없음, 준비 후 Enter 180초, 재생 타이밍 요구 금지. 자체 복구 후 계속, 별도 승인 분절·일회성 잠금 금지. 7-Zip native 7z, PCM 로컬 보존, 공개 비음원 원자료 및 SHA 기록. 한영 고정 링크로 보고. [일정표](SCHEDULE_KO.md) 및 해당 STEP 지시서 적용. 기존 브랜치와 승인 문서 역사 보존. 신규 코드/실측/ASIO PASS는 아직 없음.

@@ -72,3 +72,6 @@ No protected-content bypass, anti-cheat game testing in test-signing state, high
 Eight compatibility scenarios, 180s each, live bit-depth/sample-rate changes, recovery and transition pop/tick digital-defect verification; actual negotiated format, routing, exclusive priority, restoration and isolation; P01 100%; measure all P02–P06 and compare against final 180s baseline. Disclose failures, unsupported, unmeasured and limitations.
 
 Register pinned product SHA, actual changes or evidence that no change is required, self-check/actual confirmation results and remaining defects on GitHub; request independent verification. Verifier decides progression. Reuse valid existing evidence and never mark unverified facts PASS. Work budgets are managed separately in the schedule.
+
+## Resumption condition after ASIO fork — 2026-12-14
+On codex/asio-development inherit WASAPI T01/T02 normal-delivery PASS. Defer T03–T08 until [ASIO A01–A05 catch-up](../ASIO/SCHEDULE.md) completes and independently passes. Resume original T03–T08 on same product with [A06 integrated testing](../ASIO/A06.md). Preserve original objectives, mandatory requirements and OPEN items.

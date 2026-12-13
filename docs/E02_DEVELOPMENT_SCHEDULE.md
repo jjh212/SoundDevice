@@ -38,3 +38,6 @@ Do not mark unmeasured performance/support PASS. Actual final verification and t
 
 ## 5. Intake status
 Preserve STEP 01 existing 36/36 source PASS and progression approval. Track residual D-STEP01-01, 02 and 05 in product-branch defect register. Preserve STEP 02 prior start-approval history but do not use superseded mandatory shared acquisition instructions under amended purpose. Do not start new implementation before the amended per-step directive applies. Schedule registration is not a new test, build, product-source change or performance approval.
+
+## 2026-12-14 ASIO branch and schedule change
+Inherit WASAPI T01/T02 normal-delivery PASS. Defer STEP08 T03–T08; apply [ASIO A01–A05 catch-up and A06 integration schedule](development/ASIO/SCHEDULE.md). Preserve original ten STEP IDs and evidence; above budget is retained as prior WASAPI schedule, ASIO estimate separate/provisional. Resume T03 after A05 independent approval.
