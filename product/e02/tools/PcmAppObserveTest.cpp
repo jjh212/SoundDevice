@@ -28,7 +28,7 @@ static unsigned sessionsEvidence(IMMDevice* d,const fs::path& path) {
     ComPtr<IAudioSessionEnumerator> list; hr(mgr->GetSessionEnumerator(list.GetAddressOf()),"session list");
     int n=0;hr(list->GetCount(&n),"session count");
     std::ofstream out(path);out<<"pid,is_chrome,state,process_name_known\n";
-    unsigned activeChrome=0;
+    unsigned activeChrome=0,activeOther=0;
     for(int i=0;i<n;++i){
         ComPtr<IAudioSessionControl> control;hr(list->GetSession(i,control.GetAddressOf()),"session item");
         ComPtr<IAudioSessionControl2> c;hr(control.As(&c),"session control2");
@@ -40,10 +40,10 @@ static unsigned sessionsEvidence(IMMDevice* d,const fs::path& path) {
             chrome=_wcsicmp(full.substr(pos==std::wstring::npos?0:pos+1).c_str(),L"chrome.exe")==0;known=true;
         }}
         out<<pid<<','<<chrome<<','<<int(state)<<','<<known<<'\n';
-        if(chrome&&state==AudioSessionStateActive)++activeChrome;
+        if(state==AudioSessionStateActive){if(chrome)++activeChrome;else ++activeOther;}
     }
     if(!out)throw std::runtime_error("session evidence write");
-    return activeChrome;
+    return activeOther?0:activeChrome; // isolate the intended Chrome session; CSV preserves other active sessions
 }
 static void mixEvidence(IMMDevice* d,const fs::path& path){
     auto c=activate(d);WAVEFORMATEX* w=nullptr;hr(c->GetMixFormat(&w),"GetMixFormat");
@@ -187,6 +187,7 @@ int wmain(int argc,wchar_t** argv){
         {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<consumer.caps().session_id<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds=30\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=Windows default endpoint + Chrome active audio session + operator routing; no direct ACX share-mode flag\nP0=UNAVAILABLE\n";
          if(!rows.empty()){auto h=rows.front().h;x<<"sample_rate="<<h.sample_rate_hz<<"\nchannels="<<h.channels<<"\ncontainer_bits="<<h.container_bits<<"\nvalid_bits="<<h.valid_bits<<"\nencoding="<<h.encoding<<"\nblock_align="<<h.block_align<<"\nchannel_mask="<<h.channel_mask<<"\nreference_mapped_68f="<<(68ull*h.sample_rate_hz+24000)/48000<<'\n';std::map<uint32_t,uint64_t> counts;for(auto& v:rows)++counts[v.h.frame_count];for(auto& kv:counts)x<<"actual_frames_"<<kv.first<<"_records="<<kv.second<<'\n';}if(!x)throw std::runtime_error("context write");}
         if(!rows.empty())appTiming(rows,dir); // failed-run values are partial, never pass evidence
+        {std::ofstream x(dir/L"ResourceSummary.csv");x<<"status,cpu_ms,one_core_pct,peak_ws_bytes,peak_private_bytes\n";if(resourceValid&&res.size()>1&&res.back().q>res.front().q){double cpu=(res.back().cpu-res.front().cpu)/10000.0;uint64_t ws=0,priv=0;for(auto& v:res){ws=std::max(ws,v.peak);priv=std::max(priv,v.priv);}x<<"MEASURED,"<<cpu<<','<<100.0*cpu/ms(res.back().q-res.front().q)<<','<<ws<<','<<priv<<'\n';}else x<<"NOT_MEASURED,,,,\n";}
         std::cout<<"P01="<<(exact?"PASS":"FAIL_OR_UNPROVEN")<<" CHROME_ROUTE="<<(route?"OBSERVED":"UNPROVEN")<<" MATCHED="<<matched<<std::endl;
         rc=exact&&route&&resourceValid?0:1;
     }catch(const std::exception& e){if(created){std::ofstream x(dir/L"Failure.txt");x<<e.what()<<'\n';}std::cerr<<"HOLD_OR_FAIL: "<<e.what()<<std::endl;}
