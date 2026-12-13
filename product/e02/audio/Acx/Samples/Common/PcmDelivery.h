@@ -16,6 +16,8 @@ struct PcmSource {
     PcmSubmission slots[2];
     ULONG packetCount, packetBytes, allocationBytes, firstOffset, nextPacket;
     BOOLEAN running, protectedContent, formatValid, eosSubmitted, submissionFault;
+    // Fresh allocation only: 0 closed, 1 awaiting first release, 2 first release is generation 1.
+    UCHAR startupRelease;
 #if defined(SDPCM_SYNTHETIC_TRACE)
     PVOID diagnosticStream; // identity only, never exported
     ULONGLONG diagId, diagRun, diagPackets;
@@ -43,8 +45,6 @@ void PcmSourceDiagRegister();
 void PcmSourceDiagUnregister();
 void PcmSourceDiagDescribe(PcmSource*, const GUID*, ULONG, ULONG, BOOLEAN);
 void PcmSourceDiagDestroy(PcmSource*);
-// Startup-only metadata. No PCM or address export; never changes admission.
-void PcmSourceDiagStartup(PcmSource*, ULONG kind, ULONG packet, ULONG current, ULONG flags, ULONG state, NTSTATUS status);
 void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current, ULONGLONG detail, NTSTATUS result);
 #endif
 void PcmPublish(PcmSource* source, ULONG packet, const UCHAR* payload);

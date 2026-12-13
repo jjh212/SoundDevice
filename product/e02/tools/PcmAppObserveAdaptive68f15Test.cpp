@@ -752,8 +752,6 @@ struct RequestState {
     std::atomic<bool> stop{false},done{false},failed{false},allow{false},reopen{false};
     std::atomic<uint64_t> generation{0},activeGeneration{UINT64_MAX},attemptTick{0};
     std::atomic<UINT32> activeRate{0};
-    std::atomic<unsigned> invalidationEvents{0}, restartedAfterInvalidation{0};
-    std::atomic<bool> invalidationPending{false};
 };
 // Fresh read-only mix query. Never initialize a query client or set OS format.
 static std::vector<BYTE> requestMixKey(IMMDevice* d){
@@ -766,7 +764,6 @@ static std::vector<BYTE> requestMixKey(IMMDevice* d){
     return std::vector<BYTE>(p,p+sizeof(WAVEFORMATEX)+w.p->cbSize);
 }
 static bool requestInvalidated(HRESULT h){return h==AUDCLNT_E_DEVICE_INVALIDATED||h==AUDCLNT_E_RESOURCES_INVALIDATED;}
-static void recordRequestInvalidation(const std::shared_ptr<RequestState>& state,HRESULT h){if(requestInvalidated(h)){state->reopen.store(true);state->invalidationPending.store(true);state->invalidationEvents.fetch_add(1);}}
 static void requestSnapshot(IMMDevice* d,std::ostream& o,const char* name){
     ComPtr<IAudioClient3> q;HRESULT h=d->Activate(__uuidof(IAudioClient3),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(q.GetAddressOf()));
     o<<"snapshot="<<name<<"\nqpc="<<qpc()<<'\n';probeHr(o,"snapshot_activate",h);
@@ -811,7 +808,7 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     o<<"initialize_begin_qpc="<<qpc()<<'\n';o.flush();
     h=c->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK,target,w.p,nullptr);
     o<<"initialize_end_qpc="<<qpc()<<'\n';probeHr(o,"initialize_shared_68",h);o.flush();
-    if(FAILED(h)){state->failed.store(true);recordRequestInvalidation(state,h);requestSnapshot(d,o,"INIT_FAILED");return;}
+    if(FAILED(h)){state->failed.store(true);if(requestInvalidated(h))state->reopen.store(true);requestSnapshot(d,o,"INIT_FAILED");return;}
     h=c->SetEventHandle(event.h);probeHr(o,"set_event",h);o.flush();hr(h,"request SetEventHandle");
     UINT32 buffer=0;h=c->GetBufferSize(&buffer);probeHr(o,"get_buffer_size",h);o<<"buffer_frames="<<buffer<<'\n';o.flush();hr(h,"request buffer size");
     if(!buffer)throw std::runtime_error("empty render buffer");
@@ -819,21 +816,20 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     uint64_t submitted=0,events=0,timeouts=0;UINT32 padding=0;
     auto fill=[&](UINT32 n){
         if(!n)return;BYTE* data=nullptr;HRESULT x=render->GetBuffer(n,&data);
-        if(FAILED(x)){recordRequestInvalidation(state,x);probeHr(o,"render_get_buffer",x);o.flush();hr(x,"request GetBuffer");}
+        if(FAILED(x)){if(requestInvalidated(x))state->reopen.store(true);probeHr(o,"render_get_buffer",x);o.flush();hr(x,"request GetBuffer");}
         auto p=reinterpret_cast<float*>(data);constexpr double tau=6.2831853071795864769;
         for(UINT32 j=0;j<n;++j){uint64_t k=submitted+j;double gain=.003*std::min(1.0,double(k)/(rate/100.0));
             p[2*j]=float(gain*std::sin(tau*997.0*double(k%rate)/rate));p[2*j+1]=float(gain*std::sin(tau*1499.0*double(k%rate)/rate));}
         x=render->ReleaseBuffer(n,0);
-        if(FAILED(x)){recordRequestInvalidation(state,x);probeHr(o,"render_release_buffer",x);o.flush();hr(x,"request ReleaseBuffer");}submitted+=n;
+        if(FAILED(x)){if(requestInvalidated(x))state->reopen.store(true);probeHr(o,"render_release_buffer",x);o.flush();hr(x,"request ReleaseBuffer");}submitted+=n;
     };
     o<<"preroll_begin_qpc="<<qpc()<<"\npreroll_frames="<<buffer<<'\n';o.flush();
     fill(buffer);
     o<<"preroll_release_success_qpc="<<qpc()<<'\n';o.flush();
     bool started=false;struct StopGuard{IAudioClient3* c;bool& started;std::ostream& o;~StopGuard(){if(started){o<<"stop_begin_qpc="<<qpc()<<'\n';auto h=c->Stop();probeHr(o,"stop",h);o<<"stop_end_qpc="<<qpc()<<'\n';o.flush();}}} guard{c.Get(),started,o};
     if(obsolete()){o<<"disposition=WINDOW_CLOSED_BEFORE_START\n";return;}
-    o<<"start_begin_qpc="<<qpc()<<'\n';o.flush();h=c->Start();o<<"start_end_qpc="<<qpc()<<'\n';probeHr(o,"start",h);o.flush();recordRequestInvalidation(state,h);hr(h,"request Start");started=true;
+    o<<"start_begin_qpc="<<qpc()<<'\n';o.flush();h=c->Start();o<<"start_end_qpc="<<qpc()<<'\n';probeHr(o,"start",h);o.flush();if(requestInvalidated(h))state->reopen.store(true);hr(h,"request Start");started=true;
     state->activeGeneration.store(generation);state->activeRate.store(rate);
-    if(state->invalidationPending.exchange(false)){state->restartedAfterInvalidation.fetch_add(1);o<<"prior_invalidation_restarted=1\n";o.flush();}
     uint64_t last=nowQ();DWORD task=0;
     struct Mmc{HANDLE h=nullptr;~Mmc(){if(h)AvRevertMmThreadCharacteristics(h);}} mm;
     mm.h=AvSetMmThreadCharacteristicsW(L"Pro Audio",&task);
@@ -843,7 +839,7 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
         DWORD wait=WaitForSingleObject(event.h,100);
         if(wait==WAIT_TIMEOUT)++timeouts;else if(wait==WAIT_OBJECT_0)++events;else win(GetLastError(),"request event wait");
         if(obsolete())break;
-        h=c->GetCurrentPadding(&padding);if(FAILED(h)){recordRequestInvalidation(state,h);probeHr(o,"padding",h);o.flush();hr(h,"request padding");}
+        h=c->GetCurrentPadding(&padding);if(FAILED(h)){if(requestInvalidated(h))state->reopen.store(true);probeHr(o,"padding",h);o.flush();hr(h,"request padding");}
         if(padding>buffer)throw std::runtime_error("padding exceeds buffer");
         fill(buffer-padding);
         auto now=nowQ();if(now-last>=uint64_t(freq)){stats<<now<<','<<submitted<<','<<events<<','<<timeouts<<','<<buffer<<','<<padding<<'\n';stats.flush();last=now;}
@@ -896,7 +892,7 @@ static VOID WINAPI onSourceDiag(PEVENT_RECORD e){
         std::array<uint32_t,44> row{};
         if(e->UserDataLength!=sizeof(row)){++sourceReading->malformed;return;}
         std::memcpy(row.data(),e->UserData,sizeof(row));
-        if(row[0]!=1||row[1]<1||row[1]>17){++sourceReading->malformed;return;}
+        if(row[0]!=1||row[1]<1||row[1]>13){++sourceReading->malformed;return;}
         sourceReading->rows.push_back(row);
     }catch(...){++sourceReading->malformed;}
 }
@@ -910,12 +906,13 @@ static bool exportSourceDiag(const fs::path& root,uint64_t lost,uint64_t start,u
     std::sort(data.rows.begin(),data.rows.end(),[](const auto& a,const auto& b){return diag64(a,2)<diag64(b,2);});
     std::ofstream o(root/L"SourceLifecycle.csv");
     o<<"version,kind,sequence,qpc,source_id,run_generation,consumer_session,running_count,device_online,device_count,consumer_state,selected,source_running,protected,format_valid,submission_fault,rate,channels,container_bits,valid_bits,encoding,block_align,channel_mask,packet_count,packet_bytes,packet,bytes,flags,detail,ntstatus,pin_type,codec_pin_type,offload,mode_guid,completed_packets,within_observation\n";
-    uint64_t gaps=0,prev=0,inside=0,arms=0,prepArms=0,rejects=0,packets=0;std::set<uint64_t> ids;
+    uint64_t gaps=0,prev=0,inside=0,arms=0,prepArms=0,rejects=0,packets=0,initialUnsubmitted=0;std::set<uint64_t> ids;
     for(auto& a:data.rows){
         auto seq=diag64(a,2),q=diag64(a,4),id=diag64(a,6);
         if(prev&&seq!=prev+1)++gaps;prev=seq;
         bool in=q>=start&&q<=cutoff;
         if(q<start&&a[1]==7)++prepArms;
+        if(a[1]==13)++initialUnsubmitted;
         if(in){++inside;if(id)ids.insert(id);if(a[1]==7)++arms;if(a[1]==8||a[1]==9)++rejects;if(a[1]==6)++packets;}
         o<<a[0]<<','<<a[1]<<','<<seq<<','<<q<<','<<id<<','<<diag64(a,8)<<','<<diag64(a,10);
         for(size_t i=12;i<=37;++i)o<<','<<a[i];
@@ -924,7 +921,7 @@ static bool exportSourceDiag(const fs::path& root,uint64_t lost,uint64_t start,u
     o.flush();if(!o)throw std::runtime_error("source lifecycle CSV");
     bool complete=!lost&&!data.malformed&&!gaps&&inside&&(arms||prepArms)&&packets&&!ids.empty();
     std::ofstream f(root/L"SourceLifecycleStatus.txt");
-    f<<"ETW_lost="<<lost<<"\nmalformed="<<data.malformed<<"\nsequence_discontinuities="<<gaps<<"\nrows="<<data.rows.size()<<"\nwithin_observation="<<inside<<"\nsource_ids="<<ids.size()<<"\npreparation_arm_events="<<prepArms<<"\narm_events="<<arms<<"\nexplicit_multisource_rejects="<<rejects<<"\npacket_samples="<<packets<<"\nmetadata_collection="<<(complete?"AVAILABLE_REVIEW_REQUIRED":"INCOMPLETE")<<"\nfinal_mixer_identity=REQUIRES_INDEPENDENT_EVIDENCE\n";f.flush();
+    f<<"ETW_lost="<<lost<<"\nmalformed="<<data.malformed<<"\nsequence_discontinuities="<<gaps<<"\nrows="<<data.rows.size()<<"\nwithin_observation="<<inside<<"\nsource_ids="<<ids.size()<<"\npreparation_arm_events="<<prepArms<<"\narm_events="<<arms<<"\nexplicit_multisource_rejects="<<rejects<<"\npacket_samples="<<packets<<"\ninitial_unsubmitted_intervals="<<initialUnsubmitted<<"\ninitial_slot0_pcm_identity=REQUIRES_REVIEW\nmetadata_collection="<<(complete?"AVAILABLE_REVIEW_REQUIRED":"INCOMPLETE")<<"\nfinal_mixer_identity=REQUIRES_INDEPENDENT_EVIDENCE\n";f.flush();
     return complete&&bool(f);
 }
 
@@ -946,7 +943,7 @@ static VOID WINAPI onLiveSource(PEVENT_RECORD e){
     std::array<uint32_t,44> a{};
     if(e->UserDataLength!=sizeof(a)){st->discontinuity=true;return;}
     std::memcpy(a.data(),e->UserData,sizeof(a));
-    if(a[0]!=1||a[1]<1||a[1]>17){st->discontinuity=true;return;}
+    if(a[0]!=1||a[1]<1||a[1]>13){st->discontinuity=true;return;}
     const auto seq=diag64(a,2);
     if(!seq){st->discontinuity=true;return;}
     if(!st->seq)st->seq=seq-1;
@@ -1248,7 +1245,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     // transition may be right-censored with no new PCM at cutoff.
     {std::ofstream f(root/L"Unrecovered.csv");f<<"last_active_epoch,last_p2_qpc,cutoff_qpc,elapsed_ms,notices_after_last,disposition\n";if(prev<attempts.size()){auto& a=attempts[prev].timing;unsigned n=0;for(auto& x:notices)if(x.tick>a.last&&x.tick<=cutoff)++n;f<<prev+1<<','<<a.last<<','<<cutoff<<','<<ms(LONGLONG(cutoff)-LONGLONG(a.last))<<','<<n<<",END_TAIL_REVIEW_REQUIRED\n";}else f<<"0,0,"<<cutoff<<",,"<<notices.size()<<",NO_PCM_UNPROVEN\n";}
     std::ofstream result(root/L"Results.txt");
-    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds="<<TransitionObservationSeconds<<"\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<enterReadyTick<<"\nenter_request_generation="<<enterGeneration<<"\nenter_request_rate="<<enterRate<<"\nenter_request_target_frames="<<mapped68(enterRate)<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\nchrome_source_identity=NOT_CONTROLLED_YOUTUBE"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_invalidation_events="<<reqState->invalidationEvents.load()<<"\nrequester_restarted_after_invalidation="<<reqState->restartedAfterInvalidation.load()<<"\nrequester_invalidation_pending="<<reqState->invalidationPending.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\nT01=FAIL_OR_UNPROVEN\ntransition_review_required=1\n";
+    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds="<<TransitionObservationSeconds<<"\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<enterReadyTick<<"\nenter_request_generation="<<enterGeneration<<"\nenter_request_rate="<<enterRate<<"\nenter_request_target_frames="<<mapped68(enterRate)<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\nchrome_source_identity=NOT_CONTROLLED_YOUTUBE"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\nT01=FAIL_OR_UNPROVEN\ntransition_review_required=1\n";
     return auditOK&&passed&&prepared&&mappedObserved&&!reqState->failed.load()?0:1;
 }
 int wmain(int argc,wchar_t** argv){

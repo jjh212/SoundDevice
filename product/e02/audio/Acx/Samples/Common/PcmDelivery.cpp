@@ -87,7 +87,7 @@ static const EVENT_DESCRIPTOR SourceDiagEvent = {1,0,0,4,0,0,0};
 enum : ULONG { DiagCreate=1, DiagConfigure=2, DiagRun=3, DiagStop=4,
     DiagProtect=5, DiagPacket=6, DiagArm=7, DiagRejectStart=8,
     DiagRejectAttach=9, DiagBind=10, DiagDestroy=11, DiagAccepted=12,
-    DiagStartupKs=13, DiagStartupCallback=14, DiagStartupResult=15, DiagStartupState=16, DiagStartupQuery=17 };
+    DiagInitialUnsubmitted=13 };
 static void SourceDiag(PcmSource* s, ULONG kind, ULONG packet, ULONG bytes,
                        ULONG flags, ULONG detail, NTSTATUS result, ControlContext* control=nullptr)
 {
@@ -509,14 +509,6 @@ void PcmSourceDiagDescribe(PcmSource* s,const GUID* mode,ULONG pin,ULONG codec,B
     SOURCE_DIAG(s,DiagCreate,MAXULONG,0,0,0,STATUS_SUCCESS);
 }
 void PcmSourceDiagDestroy(PcmSource* s){Lock guard;SOURCE_DIAG(s,DiagDestroy,MAXULONG,0,0,0,STATUS_SUCCESS);}
-void PcmSourceDiagStartup(PcmSource* s, ULONG kind, ULONG packet, ULONG current, ULONG flags, ULONG state, NTSTATUS status){
-    Lock guard;
-    // Startup only: actual current counter < 4, no fabricated ownership.
-    if(current>=4 || kind<DiagStartupKs || kind>DiagStartupQuery) return;
-    const ULONG validMask=(s->slots[0].valid?1u:0u)|(s->slots[1].valid?2u:0u);
-    const ULONG detail=(state&0xffu)|(validMask<<8)|((s->nextPacket&0xffffu)<<16);
-    SOURCE_DIAG(s,kind,packet,current,flags,detail,status);
-}
 
 void SdPcmTraceP1(const sdpcm::Record&, const void*);
 void SdPcmTraceBoundary(const ULONG*, ULONG);
@@ -557,7 +549,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
             SdPcmTraceBoundary(boundaryHistory[(first+i)%BoundaryHistoryCap], RTL_NUMBER_OF(words));
         boundaryCount=0;
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
-    } else if (seq <= 24 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58) {
+    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58) {
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
     } else {
         RtlCopyMemory(boundaryHistory[boundaryNext], words, sizeof(words));
@@ -681,6 +673,9 @@ void PcmDetachDevice(WDFDEVICE device) {
 }
 void PcmConfigureSource(PcmSource* s, ULONG count, ULONG bytes, ULONG allocationBytes, ULONG firstOffset) {
     Lock guard;
+    s->startupRelease = (count == 2 && s->packetCount == 0 && !s->running &&
+        s->nextPacket == 0 && !s->slots[0].valid && !s->slots[1].valid &&
+        !s->submissionFault && !s->eosSubmitted) ? 1 : 0;
     s->packetCount = count;
     s->packetBytes = bytes;
     s->allocationBytes = allocationBytes;
@@ -727,6 +722,7 @@ void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
         if (entry && entry->running) --entry->running;
         s->running = FALSE;
     }
+    s->startupRelease = 0; // Never re-open on pause/resume or counter wrap.
     SOURCE_DIAG(s,DiagStop,MAXULONG,0,reset,(ULONG)reason,STATUS_SUCCESS);
     if (Active(gControl) && gControl->source == s)
         Terminate(gControl, StateStopped, reason);
@@ -831,6 +827,13 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
     slot.flags = flags;
     slot.valid = TRUE;
     if (flags == AcxEos) s->eosSubmitted = TRUE;
+    // Only an explicit successful first release of generation 1 is evidence.
+    // A valid pre-RUN generation 0 takes the unchanged existing path.
+    if (s->startupRelease != 0)
+        s->startupRelease = (s->startupRelease == 1 && s->running &&
+            currentPacket == 0 && s->nextPacket == 0 && packet == 1 &&
+            generation == 1 && flags == 0 && !s->slots[0].valid &&
+            !s->submissionFault && !s->eosSubmitted && !s->protectedContent) ? 2 : 0;
     TRACE_BOUNDARY(s, initialPrime ? 3 : 2, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
     return STATUS_SUCCESS;
 }
@@ -848,6 +851,36 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
         ULONG index = packet % s->packetCount;
         auto& slot = s->slots[index];
         bool valid = s->nextPacket == packet && slot.valid && slot.packet == packet;
+        // Only once after fresh allocation: render interval 0 precedes the
+        // first explicitly released generation 1. Do not read unowned PCM.
+        // This is not proof that slot 0 contained silence or no valid data.
+        const bool initialUnsubmitted =
+            s->startupRelease == 2 && packet == 0 && s->nextPacket == 0 &&
+            s->packetCount == 2 && !slot.valid && s->slots[1].valid &&
+            s->slots[1].packet == 1 && s->slots[1].flags == 0 &&
+            s->slots[1].bytes == s->packetBytes && s->running &&
+            !s->submissionFault && !s->eosSubmitted && !s->protectedContent &&
+            SourceValid(s);
+        s->startupRelease = 0;
+        if (initialUnsubmitted) {
+            auto entry = SoleDevice();
+            auto control = gControl;
+            if (entry && entry->online && entry->device == s->device &&
+                entry->running == 1 &&
+                (!Active(control) || (control->status.state == StateArmed &&
+                    (!control->source || control->source == s) &&
+                    control->status.accepted_records == 0))) {
+                // Explicit diagnostic boundary; no fake record, no PCM access,
+                // no fault clearing, no change to normal render progression.
+                TRACE_BOUNDARY(s,32,packet,packet,0,0,STATUS_SUCCESS);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+                ++s->diagPackets;
+                SOURCE_DIAG(s,DiagInitialUnsubmitted,packet,0,0,1,STATUS_SUCCESS);
+#endif
+                s->nextPacket = packet + 1;
+                return;
+            }
+        }
         TRACE_BOUNDARY(s, valid && !s->submissionFault ? 30 : 31, packet, packet,
             slot.flags, slot.bytes, valid && !s->submissionFault ? STATUS_SUCCESS : STATUS_DATA_ERROR);
         s->nextPacket = packet + 1; // wraps at the raw ACX generation boundary
