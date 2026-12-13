@@ -358,14 +358,15 @@ static void probeKsInterface(IMMDevice* d,const wchar_t* adapter,const fs::path&
     h=connector->GetDeviceIdConnectedTo(&link.p);probeHr(o,"connected_filter",h);if(FAILED(h)||!link.p)return;
     o<<"connected_filter_id="<<probeUtf8(link.p)<<'\n';
     GUID audio={0x6994ad04,0x93ef,0x11d0,{0xa3,0xcc,0x00,0xa0,0xc9,0x22,0x31,0x96}};
-    std::wstring alias;ULONG cap=0;
-    auto cr=CM_Get_Device_Interface_AliasW(link.p,&audio,nullptr,&cap,0);
-    probeCr(o,"alias_size",cr);
+    // Alias API requires a non-null buffer and positive character count.
+    std::wstring alias;ULONG cap=1024;std::vector<wchar_t> aliasBuffer(cap+1,0);
+    auto cr=CM_Get_Device_Interface_AliasW(link.p,&audio,aliasBuffer.data(),&cap,0);
+    probeCr(o,"alias_initial",cr);o<<"alias_required_chars="<<cap<<'\n';
     if(cr==CR_BUFFER_SMALL&&cap&&cap<32768){
-        std::vector<wchar_t> b(cap+1,0);
-        cr=CM_Get_Device_Interface_AliasW(link.p,&audio,b.data(),&cap,0);probeCr(o,"alias_read",cr);
-        if(cr==CR_SUCCESS)alias=b.data();
+        aliasBuffer.assign(cap+1,0);
+        cr=CM_Get_Device_Interface_AliasW(link.p,&audio,aliasBuffer.data(),&cap,0);probeCr(o,"alias_retry",cr);
     }
+    if(cr==CR_SUCCESS)alias=aliasBuffer.data();
     o<<"audio_alias="<<probeUtf8(alias.c_str())<<'\n';
     std::wstring id(adapter);ULONG chars=0;
     cr=CM_Get_Device_Interface_List_SizeW(&chars,&audio,id.data(),CM_GET_DEVICE_INTERFACE_LIST_PRESENT);
