@@ -1,0 +1,22 @@
+# STEP08 — T02 directive: restore actual DJMAX PCM delivery at 68f and retest for 180 seconds
+[Korean](T02_REQUESTER_PREPARATION_RETEST_DIRECTIVE_KO.md)
+
+2026-12-14 KST. Designer reaffirmed objective and directed continuation. [Independent review](T02_REFERENCE180_RETEST_INDEPENDENT_REVIEW.md) 08bf3dc11631d922d7dc6c636379f8f9cd021987. [Field result](T02_REFERENCE180_RETEST_FIELD_RESULT.md) 827a9b46197b067fd715c3c233873ff127351d8b.
+
+## 1. Objective
+**Acquire and deliver actual DJMAX playback PCM losslessly at 68 frames referenced to 48 kHz (1.416667 ms).** Require 100% exact P1-to-P2 PCM and normal delivery over 180 seconds. An independent reference signal alone cannot satisfy the objective. Requester, endpoint identification and negotiation are means.
+
+## 2. Confirmed cause and fixed conditions
+- Preserve the previous 180-second 480f exact P1/P2 epoch PASS, DJMAX PID12520 active session and shared current480 observation. No external installation rejection observed. Direct DJMAX share-mode argument remains unproven.
+- PcmAppShared180Test.cpp lines 29/795: default physical endpoint friendly-name check failed; requester never reached InitializeSharedAudioStream at line 821. Wrong endpoint, naming mismatch and property query failure have not been distinguished.
+- Preserve T01 successful product 3f0e864c160ef55df78dc6bc2cd0c86dd001ec16, SYS SHA256 5DC6A71D9835FF886391C4A820DF06D9E656107305D06E9E3CB887E29F03CFEC, existing valid signature, 1ms declaration, MaxStreams=1, mapping and recovery contract. No product modification, rebuild or re-signing is warranted by current evidence.
+- Preserve Acer X34 P as Windows default, direct DJMAX Sound Device selection, initial PCM24/48k, app buffer setting 64, spatial audio OFF. Do not equate app setting 64 with actual delivery 68.
+
+## 3. Implementation and execution (approved)
+1. Reuse existing observer and runner. Record actual default endpoint IDs, friendly names, property query HRESULTs and role results; identify the designer-specified physical endpoint by stable endpoint identity. Do not fail a correct device merely due to display-name variation. Clearly report an actually wrong default endpoint. Do not change Windows routing arbitrarily.
+2. Compare the successful T01 requester preparation/lifecycle path and verify actual legal 68f range, InitializeSharedAudioStream result, current shared engine period and actual P1/P2 packet mapping. Use only ordinary supported WASAPI shared operation. Do not modify game/anti-cheat settings, processes, memory, services or signature policy or circumvent external rejection. If actual external rejection or mandatory safety failure occurs, record original error and stage and stop.
+3. Within the designer-approved normal playback/settings flow, preparation is the implementer's responsibility without additional timed playback start/restart demands. Preserve one command, settings-complete Enter and 180-second observation. Verify actual DJMAX path, distinguishing independent diagnostic signal. Determine actual app mode/contribution through public Core Audio session/engine observations and playback evidence. Where supported, verify 68f preparation through normal shared audio; if an existing app negotiation is fixed and cannot change, record actual error and current period. No forced changes or security bypass. Requester-only PCM cannot count as DJMAX PASS.
+4. Evaluate actual 68f delivery, exact P1/P2 across the 180-second observation, normal termination/recovery and delivery interruptions. Collect existing automatic P02–P06 metrics without separate optimization or new gates. Disclose insufficient evidence for app contribution, mode or format transitions. Do not publish protected game audio in Git.
+5. On failure distinguish device identification, actual negotiation rejection, preparation order, packet mapping and app path; report minimal correction and reproducibility evidence. Do not change the product before establishing a defect. No unnecessary approval, repeated 15-second trial or new tester. After self-review provide pinned revision and one execution command. Preserve existing recovery and archive process. Submit bilingual Git field report and failure causes.
+
+This directive approves implementation and the scoped 180-second field retest; do not wait for additional designer approval. The verifier registers documents only; Windows execution and actual 68f achievement remain unverified.
