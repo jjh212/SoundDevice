@@ -189,7 +189,7 @@ static bool shouldStop(Shared& s,uint64_t deadline){return get32(s.stop)!=0||now
 class Spool {
     std::mutex m_;std::condition_variable cv_;
     std::deque<std::vector<uint8_t>> queue_;
-    size_t bytes_=0;bool closing_=false;
+    size_t bytes_=0,peakBytes_=0;bool closing_=false;
     std::atomic<bool> error_{false};
     std::ofstream file_;std::thread thread_;
     void run(){
@@ -217,11 +217,12 @@ public:
         append(item,&tick,sizeof(tick));append(item,&h,sizeof(h));append(item,p,h.payload_bytes);
         {std::lock_guard<std::mutex> l(m_);
          if(error_.load()||closing_||bytes_+item.size()>32ull*1024*1024){error_.store(true);throw std::runtime_error("P2 writer failed or queue overflow");}
-         bytes_+=item.size();queue_.push_back(std::move(item));}
+         bytes_+=item.size();peakBytes_=std::max(peakBytes_,bytes_);queue_.push_back(std::move(item));}
         cv_.notify_one();
     }
     void finish(){ {std::lock_guard<std::mutex> l(m_);closing_=true;}cv_.notify_one();if(thread_.joinable())thread_.join();}
     bool failed()const{return error_.load();}
+    size_t peakBytes(){std::lock_guard<std::mutex> l(m_);return peakBytes_;}
     ~Spool(){finish();}
 };
 static bool normalSource(uint32_t r){return r==sdpcm::ReasonSourcePauseOrStop||r==sdpcm::ReasonSourceRelease||r==sdpcm::ReasonEos;}
@@ -302,6 +303,7 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
         // supersedes this only after trace and spool closure.
         save(dir/L"TerminalStatus.bin",&m.terminal,sizeof(m.terminal));
         spool.finish();m.writerFailed=spool.failed();touch(shared);
+        {std::ofstream f(dir/L"SpoolStats.txt");f<<"queue_limit_bytes="<<(32ull*1024*1024)<<"\npeak_queue_bytes="<<spool.peakBytes()<<"\nwriter_failed="<<m.writerFailed<<'\n';}
         trace.stop();m.traceLost=trace.lost;touch(shared);
         quit.store(true);if(sessionWorker.joinable())sessionWorker.join();
         m.chromeActive=active.load();
@@ -403,7 +405,7 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
         rows.push_back({h,tick,offset});
         if(h.frame_count){
             if(tick<=cutoff){if(!t.first){t.first=tick;t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}
-            t.last=tick;t.frames+=h.frame_count;}else t.tailFrames+=h.frame_count;
+            t.first=std::min(t.first,tick);t.last=std::max(t.last,tick);t.frames+=h.frame_count;}else t.tailFrames+=h.frame_count;
         }
      }}
     const bool window=meta.window!=0,reconnect=meta.sourceEnded!=0,terminalValid=metaValid&&meta.terminalValid,resourceValid=metaValid&&meta.resourceValid;
@@ -414,7 +416,7 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
     t.arm=arm;t.stop=stopAt;t.terminal=meta.terminalObserved;t.reason=terminal.reason;t.metaValid=metaValid;t.driverTerminal=terminalValid?terminal.terminal_qpc:0;
         auto p1=loadP1(dir/L"P1.etl",sessionId);
         for(auto& row:p1.boundary)if(row[2]==20&&!t.sourceStart)t.sourceStart=uint64_t(row[3])|(uint64_t(row[4])<<32);
-        for(auto& kv:p1.records){auto& h=kv.second.header;if(!h.frame_count||h.p1_qpc>cutoff)continue;if(!t.firstP1){t.firstP1=h.p1_qpc;if(!t.rate){t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}}t.lastP1=h.p1_qpc;}
+        for(auto& kv:p1.records){auto& h=kv.second.header;if(!h.frame_count||h.p1_qpc>cutoff)continue;if(!t.firstP1){t.firstP1=h.p1_qpc;if(!t.rate){t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}}t.firstP1=std::min(t.firstP1,h.p1_qpc);t.lastP1=std::max(t.lastP1,h.p1_qpc);}
         {std::ofstream x(dir/L"Boundary.csv");x<<"version,seq,branch,qpc_lo,qpc_hi,session_lo,session_hi,packet,current,next,running,packet_count,slot_index,slot_valid,slot_packet,flags,eos_bytes,packet_bytes,block_align,eos_submitted,submission_fault,accepted_records,ntstatus,slot_bytes,slot_flags,source_attached\n";for(auto& row:p1.boundary){for(size_t i=0;i<row.size();++i)x<<(i?",":"")<<row[i];x<<'\n';}if(!x)throw std::runtime_error("boundary write");}
         uint64_t matched=0,modified=0,metadata=0,missing=0,extra=0,p1Frames=0,p2Frames=0,sequence=0;
         uint64_t nextFrame=0,nextSeq=0;uint32_t prevPacket=0;bool firstP1=true;
@@ -433,7 +435,7 @@ static int auditEpoch(const fs::path& dir,uint64_t cutoff,EpochTiming& t){
         unsigned b11=0,b13=0,b31=0;for(auto& row:p1.boundary){b11+=row[2]==11;b13+=row[2]==13;b31+=row[2]==31;}
         uint64_t coverage=first&&last>=first?last-first:0;
         bool terminalOk=terminalValid&&sdclient::exactNormal(terminal)&&((window&&terminal.state==sdpcm::StateStopped&&terminal.reason==sdpcm::ReasonClientStop)||reconnect)&&!terminal.pending_requests&&!terminal.in_flight_requests&&terminal.accepted_frames==p1Frames&&terminal.published_frames==p2Frames&&terminal.accepted_records==p1.records.size()&&terminal.published_records==rows.size();
-        bool exact=metaValid&&(window||reconnect)&&receiveError.empty()&&stopError.empty()&&terminalOk&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!p1.boundary.empty()&&!b11&&!b13&&!b31&&!sequence&&!metadata&&!modified&&!missing&&!extra&&p1Frames>0&&matched==p1Frames&&matched==p2Frames&&p1.records.size()==rows.size();
+        bool exact=metaValid&&(window||reconnect)&&receiveError.empty()&&stopError.empty()&&terminalOk&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!p1.boundary.empty()&&!b11&&!b13&&!b31&&!sequence&&!metadata&&!modified&&!missing&&!extra&&t.frames>0&&p1Frames>0&&matched==p1Frames&&matched==p2Frames&&p1.records.size()==rows.size();
         bool route=chromeActive>0&&defaultAfter;
         bool idle=metaValid&&rows.empty()&&p1.records.empty()&&terminalOk&&chromeActive==0&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!b11&&!b13&&!b31&&receiveError.empty()&&stopError.empty();
         {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":idle?"NO_PCM_UNPROVEN":"FAIL_OR_UNPROVEN")<<"\nT01_ROUTE_EVIDENCE="<<(route?"CHROME_ACTIVE_TARGET_DEFAULT":"UNPROVEN")<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<traceLost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nnormal_source_transition="<<reconnect<<"\nterminal_reason="<<terminal.reason<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
@@ -500,8 +502,10 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     bool mock=mockKind!=0;
     if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new output directory required");
     std::ofstream events(root/L"SupervisorEvents.csv");events<<"qpc,event,attempt,detail\n";events.flush();
+    std::ofstream supervisorResources(root/L"SupervisorResources.csv");supervisorResources<<"qpc,process_cpu_100ns,system_idle_100ns,system_kernel_100ns,system_user_100ns,working_set_bytes,private_bytes,peak_working_set_bytes\n";
     auto event=[&](const char* name,size_t n,const std::string& detail){events<<qpc()<<','<<name<<','<<n<<','<<detail<<'\n';events.flush();};
     const uint64_t start=nowQ(),deadline=start+uint64_t(freq)*(mock?3:180);
+    {std::ofstream f(root/L"ObservationStart.txt");f<<"start_qpc="<<start<<"\nqpc_frequency="<<freq<<"\nplanned_deadline_qpc="<<deadline<<'\n';}
     uint64_t cutoff=deadline,stopSignal=0;bool stopped=false,early=false,blocked=false;
     std::vector<Attempt> attempts;std::vector<FormatNotice> notices;
     auto noticeState=std::make_shared<NoticeState>();std::thread watcher;
@@ -530,6 +534,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         if(!stopped&&(esc||now>=deadline)){
             early=esc&&now<deadline;cutoff=early?now:deadline;stopped=true;stopSignal=now;event(early?"ESC_STOP":"DEADLINE",attempts.size(),"observation closed");
             if(view.p)set32(view.p->stop,1);
+            {std::ofstream f(root/L"ObservationStop.txt");f<<"reason="<<(early?"ESC":"DEADLINE")<<"\ncutoff_qpc="<<cutoff<<"\nstop_signal_qpc="<<stopSignal<<'\n';f.flush();}
         }
         if(process.h){
             DWORD w=WaitForSingleObject(process.h,0);
@@ -572,6 +577,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         }
         if(now>=displayAt){
             displayAt=now+uint64_t(freq);
+            try{auto v=appResource();supervisorResources<<v.q<<','<<v.cpu<<','<<v.idle<<','<<v.kernel<<','<<v.user<<','<<v.ws<<','<<v.priv<<','<<v.peak<<'\n';supervisorResources.flush();}catch(const std::exception& e){event("SUPERVISOR_RESOURCE_ERROR",attempts.size(),"counter unavailable");}
             auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?"RECONNECTING":stage==Capturing?(now-uint64_t(get64(p->last))>uint64_t(freq)?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:180)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
