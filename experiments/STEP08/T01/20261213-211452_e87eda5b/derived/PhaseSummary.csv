@@ -1,0 +1,5 @@
+phase,rate_hz,packet_frames,epochs,matched_frames,disposition
+preparation_before_format_change,44100,441,9,0,B31_REASON6
+preparation_after_format_change,48000,480,1,192000,EXACT
+observation,48000,480,1,8640000,EXACT_480F_NOT_68F
+post_cutoff_drain,48000,480,1,480,EXACT
