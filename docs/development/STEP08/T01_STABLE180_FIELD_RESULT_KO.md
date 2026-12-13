@@ -35,3 +35,7 @@ P2 공백 평균 413.537, 범위 365.771~498.388ms, 합 4548.903ms. P1 평균 41
 3. 실제 10ms 공유협상 및 400ms급 관측 전환 비용 조사, 실제 ESC/무PCM/실패 지속 미검증 구분. 이전 B31 원인 미확정, 재현하지 않았다고 제거 확정 금지. 제품은 수정하지 않았다. T02~T08 기존 승인 범위, 다음 단계는 독립 검증자 판단.
 ## 등록 범위 및 제한
 공개 저장소에 원본 핵심 결과 17개 및 소스/실행기 5개 exact Git blob으로 등록하고 파생 지표/독립 대조/산출물 인덱스를 추가한다. [원본/산출물 인덱스](../../../experiments/STEP08/T01/20261213-182548_9dd50661/ArtifactIdentity.csv). 실제 원본 ZIP에는 YouTube PCM·개인 환경 정보, SYS에 개인 로컬 경로 포함. 공개 원본 ZIP/Review 전체/테스트 서명 바이너리는 올리지 않는다. Review 포함 604개 전체 파일은 제출된 로컬 원본에 보존. GitHub 연결에는 컨테이너 파일 직접 전송 도구가 없어 EXE/OBJ 등 남은 바이너리와 전체 공개 가능 원자료를 전부 전송 완료했다고 주장하지 않는다. 등록된 범위와 미등록 자료 위치/해시를 명시. 독립 검증 요청.
+
+
+## 원본 증거 추가 등록
+후속 증거 커밋 `f04246c77f6e3c9ededdcc8aa13cc65251bdf06e`에 epoch 1~12의 원본 측정 파일 132개(각 Results, Context, Clock, DelayMetrics, ResourceSummary, SpoolStats, PopTickCandidates, PopTickEdgeSummary, GapEvents, ObservationScope, WindowsMix)를 추가하였다. 132개 모두 제출된 Review ZIP 원본과 Git blob SHA가 동일함을 검증했다. 총 원본 측정/실행 기록 149개, 원본 소스·실행 스크립트 5개를 공개 저장소에 보존했다. 전체 ZIP 및 일부 대용량 원본 로그·바이너리는 공개 제한과 전송 도구 제한으로 미등록이며, 제출 원본 및 SHA256 식별자는 보존한다.
