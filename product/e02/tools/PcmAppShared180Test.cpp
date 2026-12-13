@@ -1,4 +1,4 @@
-// STEP08 T02 allowed independent shared-route reference, 180 seconds; no game interaction.
+// STEP08 T02 shared-route observer, 180 seconds; public Core Audio APIs only; no game control.
 // No loopback, resampling, source selection or protection override.
 #define wmain FrozenSyntheticMain
 #include "PcmFinal68f180Test.cpp"
@@ -8,57 +8,121 @@ static constexpr unsigned TransitionObservationSeconds = 180;
 #include <set>
 #include <iterator>
 #include <map>
+#include <mutex>
+#include <cwctype>
 
 static std::wstring endpointId(IMMDevice* d) {
     LPWSTR p=nullptr; hr(d->GetId(&p),"GetId");
     std::wstring id(p); CoTaskMemFree(p); return id;
 }
+// Resolve a uniquely identified physical monitor endpoint, then compare its
+// stable ID, not the display-name spelling. Log all property HRESULTs.
+struct PhysicalEndpointEvidence {
+    std::wstring id, friendly, description, interfaceName;
+    HRESULT idHr=E_FAIL, storeHr=E_FAIL, friendlyHr=E_FAIL, descHr=E_FAIL, interfaceHr=E_FAIL;
+};
+static std::wstring propertyText(IPropertyStore* store,REFPROPERTYKEY key,HRESULT& h){
+    PROPVARIANT v;PropVariantInit(&v);
+    h=store->GetValue(key,&v);
+    std::wstring text;
+    if(SUCCEEDED(h)&&v.vt==VT_LPWSTR&&v.pwszVal)text=v.pwszVal;
+    else if(SUCCEEDED(h))h=HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+    PropVariantClear(&v);return text;
+}
+static PhysicalEndpointEvidence physicalEvidence(IMMDevice* ep){
+    PhysicalEndpointEvidence v;LPWSTR id=nullptr;
+    v.idHr=ep->GetId(&id);if(SUCCEEDED(v.idHr)&&id)v.id=id;CoTaskMemFree(id);
+    ComPtr<IPropertyStore> p;v.storeHr=ep->OpenPropertyStore(STGM_READ,p.GetAddressOf());
+    if(SUCCEEDED(v.storeHr)&&p){
+        v.friendly=propertyText(p.Get(),PKEY_Device_FriendlyName,v.friendlyHr);
+        v.description=propertyText(p.Get(),PKEY_Device_DeviceDesc,v.descHr);
+        v.interfaceName=propertyText(p.Get(),PKEY_DeviceInterface_FriendlyName,v.interfaceHr);
+    }
+    return v;
+}
+static bool acerModel(const std::wstring& name){
+    std::wstring t;for(wchar_t ch:name)if(!std::iswspace(ch))t+=wchar_t(std::towlower(ch));
+    const std::wstring key=L"acerx34p";
+    for(size_t at=t.find(key);at!=std::wstring::npos;at=t.find(key,at+1)){
+        const size_t end=at+key.size();
+        if((at==0||!std::iswalnum(t[at-1]))&&(end==t.size()||!std::iswalnum(t[end])))return true;
+    }return false;
+}
+static void writePhysical(std::ostream& o,const std::string& p,const PhysicalEndpointEvidence& v){
+    o<<p<<"_id="<<utf8(v.id.c_str())<<"\n"<<p<<"_friendly_name="<<utf8(v.friendly.c_str())
+     <<"\n"<<p<<"_description="<<utf8(v.description.c_str())<<"\n"<<p<<"_interface_name="<<utf8(v.interfaceName.c_str())
+     <<"\n"<<p<<"_id_hr=0x"<<std::hex<<uint32_t(v.idHr)
+     <<"\n"<<p<<"_store_hr=0x"<<uint32_t(v.storeHr)<<"\n"<<p<<"_friendly_hr=0x"<<uint32_t(v.friendlyHr)
+     <<"\n"<<p<<"_description_hr=0x"<<uint32_t(v.descHr)<<"\n"<<p<<"_interface_hr=0x"<<uint32_t(v.interfaceHr)<<std::dec<<'\n';
+}
+static std::mutex physicalLock;
+static std::wstring pinnedPhysicalId;
 static bool defaultEvidence(IMMDevice* d,const fs::path& file) {
     ComPtr<IMMDeviceEnumerator> en;
     hr(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(en.GetAddressOf())),"enumerator");
-    std::ofstream out(file); bool match=true;
-    for(int i=0;i<3;++i){
-        ComPtr<IMMDevice> ep; HRESULT h=en->GetDefaultAudioEndpoint(eRender,ERole(i),ep.GetAddressOf());
-        bool same=SUCCEEDED(h)&&endpointId(ep.Get())==endpointId(d);
-        bool physical=false;
-        if(SUCCEEDED(h)&&!same){
-            ComPtr<IPropertyStore> props; PROPVARIANT v; PropVariantInit(&v);
-            if(SUCCEEDED(ep->OpenPropertyStore(STGM_READ,props.GetAddressOf())) &&
-                SUCCEEDED(props->GetValue(PKEY_Device_FriendlyName,&v)) &&
-                v.vt==VT_LPWSTR && v.pwszVal)
-                physical=_wcsicmp(v.pwszVal,L"Acer X34 P (AMD High Definition Audio Device)")==0;
-            PropVariantClear(&v);
+    std::ofstream out(file);if(!out)throw std::runtime_error("default evidence open");
+    const auto target=endpointId(d);
+    std::wstring expected;
+    {
+        std::lock_guard<std::mutex> lock(physicalLock);
+        if(pinnedPhysicalId.empty()){
+            ComPtr<IMMDeviceCollection> collection;auto e=en->EnumAudioEndpoints(eRender,DEVICE_STATE_ACTIVE,collection.GetAddressOf());
+            UINT count=0;auto c=SUCCEEDED(e)&&collection?collection->GetCount(&count):E_FAIL;
+            out<<"enumerate_hr=0x"<<std::hex<<uint32_t(e)<<"\ncount_hr=0x"<<uint32_t(c)<<std::dec<<"\nendpoint_count="<<count<<'\n';
+            std::set<std::wstring> candidates;
+            if(SUCCEEDED(c))for(UINT i=0;i<count;++i){
+                ComPtr<IMMDevice> ep;auto h=collection->Item(i,ep.GetAddressOf());
+                out<<"candidate_"<<i<<"_item_hr=0x"<<std::hex<<uint32_t(h)<<std::dec<<'\n';
+                if(FAILED(h)||!ep)continue;
+                auto v=physicalEvidence(ep.Get());writePhysical(out,"candidate_"+std::to_string(i),v);
+                if(!v.id.empty()&&v.id!=target&&(acerModel(v.friendly)||acerModel(v.description)||acerModel(v.interfaceName)))candidates.insert(v.id);
+            }
+            out<<"expected_candidate_count="<<candidates.size()<<'\n';
+            if(candidates.size()==1)pinnedPhysicalId=*candidates.begin();
         }
-        out<<"role_"<<i<<"_matches_target="<<same<<"\nrole_"<<i<<"_matches_expected_physical="<<physical<<"\nrole_"<<i<<"_hr="<<std::hex<<uint32_t(h)<<std::dec<<'\n';
+        expected=pinnedPhysicalId;
+    }
+    out<<"expected_physical_id="<<utf8(expected.c_str())<<"\ntarget_endpoint_id="<<utf8(target.c_str())<<'\n';
+    bool match=!expected.empty()&&expected!=target;
+    for(int i=0;i<3;++i){
+        ComPtr<IMMDevice> ep;HRESULT h=en->GetDefaultAudioEndpoint(eRender,ERole(i),ep.GetAddressOf());
+        PhysicalEndpointEvidence v;if(SUCCEEDED(h)&&ep)v=physicalEvidence(ep.Get());
+        const bool same=!v.id.empty()&&v.id==target;
+        const bool physical=!expected.empty()&&!v.id.empty()&&!same&&v.id==expected;
+        auto tag="role_"+std::to_string(i);writePhysical(out,tag,v);
+        out<<tag<<"_matches_target="<<same<<"\n"<<tag<<"_matches_expected_physical="<<physical<<"\n"<<tag<<"_hr=0x"<<std::hex<<uint32_t(h)<<std::dec<<'\n';
         if(i<2&&!physical)match=false;
     }
+    out<<"physical_default_confirmed="<<match<<'\n';
     if(!out)throw std::runtime_error("default evidence write");
     return match;
 }
 static DWORD requestPid=0;
-static unsigned sessionsEvidence(IMMDevice* d,const fs::path& path,unsigned* other=nullptr,unsigned* requester=nullptr,unsigned* chromeCount=nullptr) {
+static unsigned sessionsEvidence(IMMDevice* d,const fs::path& path,unsigned* other=nullptr,unsigned* requester=nullptr,unsigned* chromeCount=nullptr,unsigned* gameCount=nullptr) {
     ComPtr<IAudioSessionManager2> mgr;
     hr(d->Activate(__uuidof(IAudioSessionManager2),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(mgr.GetAddressOf())),"session manager");
     ComPtr<IAudioSessionEnumerator> list; hr(mgr->GetSessionEnumerator(list.GetAddressOf()),"session list");
     int n=0;hr(list->GetCount(&n),"session count");
-    std::ofstream out(path);out<<"pid,is_chrome,state,process_name_known,is_requester\n";
-    unsigned activeChrome=0,activeOther=0,activeRequester=0;
+    std::ofstream out(path);out<<"pid,is_chrome,state,process_name_known,is_requester,is_djmax,pid_hr\n";
+    unsigned activeChrome=0,activeOther=0,activeRequester=0,activeGame=0;
     for(int i=0;i<n;++i){
         ComPtr<IAudioSessionControl> control;hr(list->GetSession(i,control.GetAddressOf()),"session item");
         ComPtr<IAudioSessionControl2> c;hr(control.As(&c),"session control2");
         DWORD pid=0;HRESULT ph=c->GetProcessId(&pid);AudioSessionState state;hr(c->GetState(&state),"session state");
-        bool chrome=false,known=false;
+        bool chrome=false,known=false,game=false;
         Handle p;if(SUCCEEDED(ph)&&pid)p.h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
         if(p.h){wchar_t name[32768];DWORD len=32768;if(QueryFullProcessImageNameW(p.h,0,name,&len)){
             std::wstring full(name,len);auto pos=full.find_last_of(L"\\/");
-            chrome=_wcsicmp(full.substr(pos==std::wstring::npos?0:pos+1).c_str(),L"chrome.exe")==0;known=true;
+            auto leaf=full.substr(pos==std::wstring::npos?0:pos+1);
+            chrome=_wcsicmp(leaf.c_str(),L"chrome.exe")==0;
+            game=_wcsicmp(leaf.c_str(),L"DJMAX RESPECT V.exe")==0;known=true;
         }}
         bool isRequester=SUCCEEDED(ph)&&requestPid&&pid==requestPid;
-        out<<pid<<','<<chrome<<','<<int(state)<<','<<known<<','<<isRequester<<'\n';
-        if(state==AudioSessionStateActive){if(chrome)++activeChrome;else if(isRequester)++activeRequester;else ++activeOther;}
+        out<<pid<<','<<chrome<<','<<int(state)<<','<<known<<','<<isRequester<<','<<game<<",0x"<<std::hex<<uint32_t(ph)<<std::dec<<'\n';
+        if(state==AudioSessionStateActive){if(chrome)++activeChrome;else if(isRequester)++activeRequester;else if(game)++activeGame;else ++activeOther;}
     }
     if(!out)throw std::runtime_error("session evidence write");
-    if(other)*other=activeOther;if(requester)*requester=activeRequester;if(chromeCount)*chromeCount=activeChrome;return activeOther||activeChrome?0:activeRequester; // reference only; preserve other-session evidence
+    if(other)*other=activeOther;if(requester)*requester=activeRequester;if(chromeCount)*chromeCount=activeChrome;if(gameCount)*gameCount=activeGame;return activeOther||activeChrome?0:activeRequester+activeGame;
 }
 static void mixEvidence(IMMDevice* d,const fs::path& path){
     auto c=activate(d);WAVEFORMATEX* w=nullptr;hr(c->GetMixFormat(&w),"GetMixFormat");
@@ -189,7 +253,7 @@ struct View {
 };
 struct CaptureMeta {
     uint64_t magic=0x5344303853544231ull, session=0, arm=0, stopAt=0, terminalObserved=0, traceLost=1;
-    uint32_t window=0,sourceEnded=0,terminalValid=0,resourceValid=1,chromeActive=0,defaultAfter=0,receiveFailed=0,stopFailed=0,writerFailed=0,requesterActive=0,otherActive=0;
+    uint32_t window=0,sourceEnded=0,terminalValid=0,resourceValid=1,chromeActive=0,defaultAfter=0,receiveFailed=0,stopFailed=0,writerFailed=0,requesterActive=0,otherActive=0,gameActive=0;
     sdpcm::Status terminal{};
 };
 static void logText(const fs::path& p,const std::string& msg){
@@ -314,10 +378,10 @@ static void probePeriods(IAudioClient3* c,const WAVEFORMATEX* w,const char* tag,
        <<"\n"<<tag<<"_max_ms="<<1000.0*max/w->nSamplesPerSec
        <<"\n"<<tag<<"_target_ms="<<1000.0*target/w->nSamplesPerSec<<'\n';
 }
-static void probeSharedEngine(IMMDevice* d,const fs::path& path,unsigned activeChrome,unsigned activeRequester,unsigned activeOther,Shared& shared,uint64_t sessionSampleBegin,uint64_t sessionSampleEnd){
+static void probeSharedEngine(IMMDevice* d,const fs::path& path,unsigned activeChrome,unsigned activeRequester,unsigned activeOther,unsigned activeGame,Shared& shared,uint64_t sessionSampleBegin,uint64_t sessionSampleEnd){
     std::ofstream o(path);if(!o)throw std::runtime_error("shared negotiation output");
     o<<std::setprecision(12)<<"sample_begin_qpc="<<qpc()<<"\nqpc_frequency="<<freq
-     <<"\nendpoint_id="<<probeUtf8(endpointId(d).c_str())<<"\nchrome_active_sessions="<<activeChrome<<"\nrequester_active_sessions="<<activeRequester<<"\nother_active_sessions="<<activeOther
+     <<"\nendpoint_id="<<probeUtf8(endpointId(d).c_str())<<"\nchrome_active_sessions="<<activeChrome<<"\nrequester_active_sessions="<<activeRequester<<"\nother_active_sessions="<<activeOther<<"\ndjmax_active_sessions="<<activeGame
      <<"\nsession_sample_begin_qpc="<<sessionSampleBegin<<"\nsession_sample_end_qpc="<<sessionSampleEnd<<"\np2_last_before_query_qpc="<<get64(shared.last)<<"\np2_frames_before_query="<<get64(shared.frames)
      <<"\nquery_client_properties=DEFAULT_UNMODIFIED\nsnapshot_only=1\n";
     set64(shared.engine68Tick,0);
@@ -336,7 +400,7 @@ static void probeSharedEngine(IMMDevice* d,const fs::path& path,unsigned activeC
             probeFormat(o,"current",current.p);
             o<<"current_frames="<<frames<<'\n';
             const UINT32 target=mapped68(current.p->nSamplesPerSec);
-            if(target&&frames==target&&activeRequester&&!activeOther){
+            if(target&&frames==target&&activeRequester&&!activeOther&&!activeChrome){
                 set32(shared.engineRate,LONG(current.p->nSamplesPerSec));set32(shared.engineFrames,LONG(frames));
                 set64(shared.engine68Tick,qpc());
             }
@@ -412,7 +476,7 @@ static void probeKsInterface(IMMDevice* d,const wchar_t* adapter,const fs::path&
 
 static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shared,uint64_t deadline){
     CaptureMeta m;std::vector<AppResource> res;
-    std::string receiveError,stopError;unsigned beforeChrome=0,beforeReq=0,beforeOther=0,beforeKnown=0;
+    std::string receiveError,stopError;unsigned beforeChrome=0,beforeReq=0,beforeOther=0,beforeKnown=0,beforeGame=0;
     requestPid=DWORD(get32(shared.requesterPid));
     try{
         touch(shared);
@@ -420,7 +484,7 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
         mixEvidence(d.Get(),dir/L"WindowsMix.txt");
         const bool defaultBefore=defaultEvidence(d.Get(),dir/L"DefaultBefore.txt");
         if(!defaultBefore&&!get32(shared.preparation))throw std::runtime_error("expected physical default endpoint not established");
-        beforeKnown=sessionsEvidence(d.Get(),dir/L"SessionsBefore.csv",&beforeOther,&beforeReq,&beforeChrome);m.chromeActive=beforeChrome;m.requesterActive=beforeReq;m.otherActive=beforeOther;
+        beforeKnown=sessionsEvidence(d.Get(),dir/L"SessionsBefore.csv",&beforeOther,&beforeReq,&beforeChrome,&beforeGame);m.chromeActive=beforeChrome;m.requesterActive=beforeReq;m.otherActive=beforeOther;m.gameActive=beforeGame;
         sdclient::Client consumer;m.session=consumer.caps().session_id;set64(shared.session,LONG64(m.session));
         if(consumer.caps().max_payload_bytes!=TestPayloadCap||consumer.caps().max_pending_requests!=TestCreditCap||
            consumer.caps().max_retained_output_bytes!=uint64_t(TestCreditCap)*(sizeof(sdpcm::Record)+TestPayloadCap))throw std::runtime_error("capacity contract");
@@ -432,23 +496,26 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
         DWORD task=0;mm.h=AvSetMmThreadCharacteristicsW(L"Pro Audio",&task);
         if(!mm.h||!AvSetMmThreadPriority(mm.h,AVRT_PRIORITY_NORMAL))win(GetLastError(),"receiver MMCSS");
         {std::ofstream f(dir/L"ConsumerScheduling.txt");f<<"requested_credits=7\nactual_credits=7\nreceiver_mmcss=Pro Audio\nreceiver_relative_priority=NORMAL\n";}
-        std::atomic<bool> quit{false};std::atomic<unsigned> active{beforeChrome},activeNow{beforeKnown},activeSamples{0},requesterSeen{beforeReq},otherSeen{beforeOther};
-        std::atomic<bool> physicalDefaultMaintained{defaultBefore};
+        std::atomic<bool> quit{false};std::atomic<unsigned> active{beforeChrome},activeNow{beforeKnown},activeSamples{0},requesterSeen{beforeReq},otherSeen{beforeOther},gameSeen{beforeGame};
+        std::atomic<bool> physicalDefaultMaintained{defaultBefore||get32(shared.preparation)!=0};
         std::thread sessionWorker([&]{
             HRESULT co=CoInitializeEx(nullptr,COINIT_MULTITHREADED);if(FAILED(co))return;
             unsigned n=0;
+            std::ofstream routeLog(dir/L"SessionTimeline.csv");
+            routeLog<<"begin_qpc,end_qpc,djmax,requester,chrome,other,physical_default,valid\n";routeLog.flush();
             while(!quit.load()){
-                const uint64_t sessionSampleBegin=nowQ();unsigned chrome=0,requester=0,other=0;
-                try{auto c=sessionsEvidence(d.Get(),dir/(L"SessionsSample_"+std::to_wstring(++n)+L".csv"),&other,&requester,&chrome);activeNow.store(c);if(chrome)active.store(chrome);if(requester)requesterSeen.store(requester);if(other)otherSeen.store(other);if(c)activeSamples.fetch_add(1);else activeSamples.store(0);}
-                catch(const std::exception& e){activeNow.store(0);activeSamples.store(0);logText(dir/L"SessionEvidenceError.txt",e.what());}
+                const uint64_t sessionSampleBegin=nowQ();unsigned chrome=0,requester=0,other=0,game=0;bool valid=true,physical=false;
+                try{auto c=sessionsEvidence(d.Get(),dir/(L"SessionsSample_"+std::to_wstring(++n)+L".csv"),&other,&requester,&chrome,&game);activeNow.store(c);if(chrome)active.store(chrome);if(requester)requesterSeen.store(requester);if(other)otherSeen.store(other);if(game)gameSeen.store(game);if(c)activeSamples.fetch_add(1);else activeSamples.store(0);}
+                catch(const std::exception& e){valid=false;activeNow.store(0);activeSamples.store(0);logText(dir/L"SessionEvidenceError.txt",e.what());}
                 const uint64_t sessionSampleEnd=nowQ();
                 // Independent read-only route and period snapshots.
                 try{
-                    if(!defaultEvidence(d.Get(),dir/(L"DefaultSample_"+std::to_wstring(n)+L".txt")))physicalDefaultMaintained.store(false);
+                    physical=defaultEvidence(d.Get(),dir/(L"DefaultSample_"+std::to_wstring(n)+L".txt"));if(!physical&&!get32(shared.preparation))physicalDefaultMaintained.store(false);
                     if(n==1)probeKsInterface(d.Get(),adapter,dir/L"KS_PacketConstraints.txt");
                     probeSharedEngine(d.Get(),dir/(L"SharedEngine_"+std::to_wstring(n)+L".txt"),
-                        chrome,requester,other,shared,sessionSampleBegin,sessionSampleEnd);
-                }catch(const std::exception& e){physicalDefaultMaintained.store(false);logText(dir/L"NegotiationProbeError.txt",e.what());}
+                        chrome,requester,other,game,shared,sessionSampleBegin,sessionSampleEnd);
+                }catch(const std::exception& e){valid=false;if(!get32(shared.preparation))physicalDefaultMaintained.store(false);logText(dir/L"NegotiationProbeError.txt",e.what());}
+                routeLog<<sessionSampleBegin<<','<<nowQ()<<','<<game<<','<<requester<<','<<chrome<<','<<other<<','<<physical<<','<<valid<<'\n';routeLog.flush();
                 for(int i=0;i<10&&!quit.load();++i)Sleep(100);
             }
             CoUninitialize();
@@ -502,8 +569,8 @@ static int captureWorker(const fs::path& dir,const wchar_t* adapter,Shared& shar
         {std::ofstream f(dir/L"SpoolStats.txt");f<<"queue_limit_bytes="<<(32ull*1024*1024)<<"\npeak_queue_bytes="<<spool.peakBytes()<<"\nwriter_failed="<<m.writerFailed<<'\n';}
         trace.stop();m.traceLost=trace.lost;touch(shared);
         quit.store(true);if(sessionWorker.joinable())sessionWorker.join();
-        m.chromeActive=active.load();m.requesterActive=requesterSeen.load();m.otherActive=otherSeen.load();
-        try{m.defaultAfter=defaultEvidence(d.Get(),dir/L"DefaultAfter.txt")&&physicalDefaultMaintained.load();unsigned other=0,req=0,chrome=0;sessionsEvidence(d.Get(),dir/L"SessionsAfter.csv",&other,&req,&chrome);if(chrome)m.chromeActive=chrome;if(req)m.requesterActive=req;if(other)m.otherActive=other;}
+        m.chromeActive=active.load();m.requesterActive=requesterSeen.load();m.otherActive=otherSeen.load();m.gameActive=gameSeen.load();
+        try{m.defaultAfter=defaultEvidence(d.Get(),dir/L"DefaultAfter.txt")&&physicalDefaultMaintained.load();unsigned other=0,req=0,chrome=0,game=0;sessionsEvidence(d.Get(),dir/L"SessionsAfter.csv",&other,&req,&chrome,&game);if(chrome)m.chromeActive=chrome;if(req)m.requesterActive=req;if(other)m.otherActive=other;if(game)m.gameActive=game;}
         catch(const std::exception& e){logText(dir/L"RouteEvidenceError.txt",e.what());}
         {std::ofstream f(dir/L"Resources.csv");f<<"qpc,process_cpu_100ns,system_idle_100ns,system_kernel_100ns,system_user_100ns,working_set_bytes,private_bytes,peak_working_set_bytes\n";for(auto& v:res)f<<v.q<<','<<v.cpu<<','<<v.idle<<','<<v.kernel<<','<<v.user<<','<<v.ws<<','<<v.priv<<','<<v.peak<<'\n';if(!f)m.resourceValid=0;}
         {std::ofstream f(dir/L"ResourceSummary.csv");f<<"status,cpu_ms,one_core_pct,peak_ws_bytes,peak_private_bytes\n";if(m.resourceValid&&res.size()>1&&res.back().q>res.front().q){double cpu=(res.back().cpu-res.front().cpu)/10000.0;uint64_t ws=0,priv=0;for(auto& v:res){ws=std::max(ws,v.peak);priv=std::max(priv,v.priv);}f<<"MEASURED,"<<cpu<<','<<100*cpu/ms(res.back().q-res.front().q)<<','<<ws<<','<<priv<<'\n';}else f<<"NOT_MEASURED,,,,\n";}
@@ -615,7 +682,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
         for(auto& row:p1.boundary)if(row[2]==20&&!t.sourceStart)t.sourceStart=uint64_t(row[3])|(uint64_t(row[4])<<32);
         for(auto& kv:p1.records){auto& h=kv.second.header;if(!h.frame_count||h.p1_qpc<start||h.p1_qpc>cutoff)continue;if(!t.firstP1){t.firstP1=h.p1_qpc;if(!t.rate){t.rate=h.sample_rate_hz;t.bits=h.container_bits;t.valid=h.valid_bits;t.encoding=h.encoding;t.channels=h.channels;t.packet=h.frame_count;}}t.firstP1=std::min(t.firstP1,h.p1_qpc);t.lastP1=std::max(t.lastP1,h.p1_qpc);}
         {std::ofstream x(dir/L"Boundary.csv");x<<"version,seq,branch,qpc_lo,qpc_hi,session_lo,session_hi,packet,current,next,running,packet_count,slot_index,slot_valid,slot_packet,flags,eos_bytes,packet_bytes,block_align,eos_submitted,submission_fault,accepted_records,ntstatus,slot_bytes,slot_flags,source_attached\n";for(auto& row:p1.boundary){for(size_t i=0;i<row.size();++i)x<<(i?",":"")<<row[i];x<<'\n';}if(!x)throw std::runtime_error("boundary write");}
-        uint64_t matched=0,modified=0,metadata=0,missing=0,extra=0,p1Frames=0,p2Frames=0,sequence=0;
+        uint64_t matched=0,modified=0,metadata=0,missing=0,extra=0,p1Frames=0,p2Frames=0,sequence=0,nonzeroObservedFrames=0,decodedObservedFrames=0;
         uint64_t nextFrame=0,nextSeq=0;uint32_t prevPacket=0;bool firstP1=true;
         uint64_t p2Next=0,p2NextFrame=0;for(auto& row:rows){if(row.h.record_seq!=p2Next||row.h.first_frame!=p2NextFrame)++sequence;p2Next=row.h.record_seq+1;p2NextFrame=row.h.first_frame+row.h.frame_count;}
         for(auto& kv:p1.records){auto& h=kv.second.header;p1Frames+=h.frame_count;if(h.record_seq!=nextSeq||h.first_frame!=nextFrame||(!firstP1&&h.acx_packet!=uint32_t(prevPacket+1)))++sequence;nextSeq=h.record_seq+1;nextFrame=h.first_frame+h.frame_count;prevPacket=h.acx_packet;firstP1=false;}
@@ -646,6 +713,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
              for(uint32_t j=0;j<h.frame_count;++j){
                  double l=0,r=0;auto data=bytes+size_t(j)*h.block_align;
                  if(!decodeSample(h,data,0,l)||!decodeSample(h,data,1,r)){reset();continue;}
+                 ++decodedObservedFrames;if(l!=0.0||r!=0.0)++nonzeroObservedFrames;
                  if(!count){first=h.first_frame+j;fp1=h.p1_qpc;fp2=x.observed;}
                  double t=double(count)/n;const double f[4]={997,1499,431,659};const double v[4]={l,r,l,r};
                  for(unsigned k=0;k<4;++k){cs[k]+=v[k]*std::cos(tau*f[k]*t);sn[k]+=v[k]*std::sin(tau*f[k]*t);}
@@ -662,10 +730,25 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
         uint64_t coverage=first&&last>=first?last-first:0;
         bool terminalOk=terminalValid&&sdclient::exactNormal(terminal)&&((window&&terminal.state==sdpcm::StateStopped&&terminal.reason==sdpcm::ReasonClientStop)||reconnect)&&!terminal.pending_requests&&!terminal.in_flight_requests&&terminal.accepted_frames==p1Frames&&terminal.published_frames==p2Frames&&terminal.accepted_records==p1.records.size()&&terminal.published_records==rows.size();
         bool exact=metaValid&&(window||reconnect)&&receiveError.empty()&&stopError.empty()&&terminalOk&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!p1.boundary.empty()&&!b11&&!b13&&!b31&&!sequence&&!metadata&&!modified&&!missing&&!extra&&t.frames>0&&p1Frames>0&&matched==p1Frames&&matched==p2Frames&&p1.records.size()==rows.size();
-        bool route=meta.requesterActive>0&&!chromeActive&&!meta.otherActive&&defaultAfter;
-        bool idle=metaValid&&rows.empty()&&p1.records.empty()&&terminalOk&&chromeActive==0&&!meta.requesterActive&&!meta.otherActive&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!b11&&!b13&&!b31&&receiveError.empty()&&stopError.empty();
-        {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":idle?"NO_PCM_UNPROVEN":"FAIL_OR_UNPROVEN")<<"\nT02_REFERENCE_ROUTE_EVIDENCE="<<(route?"INDEPENDENT_REQUESTER_ACTIVE_PHYSICAL_DEFAULT_SAMPLED":"UNPROVEN")<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<traceLost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nnormal_source_transition="<<reconnect<<"\nterminal_reason="<<terminal.reason<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nactive_requester_sessions="<<meta.requesterActive<<"\nactive_other_sessions="<<meta.otherActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
-        {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds="<<TransitionObservationSeconds<<"\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<t.lastP1<<"\nfirst_p1_qpc="<<t.firstP1<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=explicit target endpoint shared requester; Acer default sampled; no DJMAX compatibility claim; final mixer identity unproven\nP0=UNAVAILABLE\n";
+        // Read sampled session evidence within the actual observation, not prep.
+        unsigned observedSamples=0,gameSamples=0,requestSamples=0,routeInvalid=0,unrelatedSamples=0;
+        {std::ifstream f(dir/L"SessionTimeline.csv");std::string line;std::getline(f,line);
+         while(std::getline(f,line)){unsigned long long a=0,b=0;unsigned game=0,req=0,chrome=0,other=0,physical=0,valid=0;
+            if(std::sscanf(line.c_str(),"%llu,%llu,%u,%u,%u,%u,%u,%u",&a,&b,&game,&req,&chrome,&other,&physical,&valid)!=8){++routeInvalid;continue;}
+            if(a<start||b>cutoff||b<a)continue;
+            ++observedSamples;if(game)++gameSamples;if(req)++requestSamples;
+            if(!physical||!valid)++routeInvalid;if(chrome||other)++unrelatedSamples;
+         }}
+        bool route=observedSamples>0&&gameSamples==observedSamples&&!routeInvalid&&!unrelatedSamples&&defaultAfter&&nonzeroObservedFrames>0;
+        {std::ofstream f(dir/L"AppContribution.txt");f<<"session_samples_observed="<<observedSamples<<"\ndjmax_active_samples="<<gameSamples
+          <<"\nsilent_requester_active_samples="<<requestSamples<<"\ninvalid_route_samples="<<routeInvalid
+          <<"\nunrelated_active_samples="<<unrelatedSamples<<"\ndecoded_observed_frames="<<decodedObservedFrames
+          <<"\nnonzero_observed_frames="<<nonzeroObservedFrames
+          <<"\nrequester_signal=AUDCLNT_BUFFERFLAGS_SILENT\ncontribution="<<(route?"DJMAX_SESSION_AND_NONZERO_PCM_SAMPLED_REVIEW_REQUIRED":"UNPROVEN")
+          <<"\napp_initialize_share_mode=NOT_DIRECTLY_OBSERVED\nfinal_mixer_identity=UNPROVEN\n";}
+        bool idle=metaValid&&rows.empty()&&p1.records.empty()&&terminalOk&&chromeActive==0&&!meta.requesterActive&&!meta.otherActive&&!meta.gameActive&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!b11&&!b13&&!b31&&receiveError.empty()&&stopError.empty();
+        {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":idle?"NO_PCM_UNPROVEN":"FAIL_OR_UNPROVEN")<<"\nT02_APP_ROUTE_EVIDENCE="<<(route?"DJMAX_ACTIVE_NONZERO_PCM_PHYSICAL_DEFAULT_SAMPLED":"UNPROVEN")<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<traceLost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nnormal_source_transition="<<reconnect<<"\nterminal_reason="<<terminal.reason<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nactive_requester_sessions="<<meta.requesterActive<<"\nactive_other_sessions="<<meta.otherActive<<"\nactive_djmax_sessions="<<meta.gameActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
+        {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds="<<TransitionObservationSeconds<<"\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<t.lastP1<<"\nfirst_p1_qpc="<<t.firstP1<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=explicit endpoint shared silent requester; DJMAX session and nonzero PCM sampled; app share mode and final mixer unproven\nP0=UNAVAILABLE\n";
          if(!rows.empty()){auto h=rows.front().h;x<<"sample_rate="<<h.sample_rate_hz<<"\nchannels="<<h.channels<<"\ncontainer_bits="<<h.container_bits<<"\nvalid_bits="<<h.valid_bits<<"\nencoding="<<h.encoding<<"\nblock_align="<<h.block_align<<"\nchannel_mask="<<h.channel_mask<<"\nreference_mapped_68f="<<(68ull*h.sample_rate_hz+24000)/48000<<'\n';std::map<uint32_t,uint64_t> counts;for(auto& v:rows)++counts[v.h.frame_count];for(auto& kv:counts)x<<"actual_frames_"<<kv.first<<"_records="<<kv.second<<'\n';}if(!x)throw std::runtime_error("context write");}
         // Test every real header, not just the first packet in an epoch.
         {std::ofstream f(dir/L"PacketMapping.csv");
@@ -688,7 +771,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
          }if(!f)throw std::runtime_error("packet mapping audit write");}
         {std::ofstream f(dir/L"ObservedPacketCounts.csv");f<<"boundary,rate,frames,records\n";std::map<std::pair<uint32_t,uint32_t>,uint64_t> a,b;for(auto& kv:p1.records)if(kv.second.header.p1_qpc>=start&&kv.second.header.p1_qpc<=cutoff)++a[{kv.second.header.sample_rate_hz,kv.second.header.frame_count}];for(auto& row:rows)if(row.observed>=start&&row.observed<=cutoff)++b[{row.h.sample_rate_hz,row.h.frame_count}];for(auto& kv:a)f<<"P1,"<<kv.first.first<<','<<kv.first.second<<','<<kv.second<<'\n';for(auto& kv:b)f<<"P2,"<<kv.first.first<<','<<kv.first.second<<','<<kv.second<<'\n';}
         {std::vector<AppObservation> observed,p1Observed;for(auto& row:rows)if(row.observed>=start&&row.observed<=cutoff)observed.push_back(row);for(auto& kv:p1.records){auto h=kv.second.header;if(h.p1_qpc>=start&&h.p1_qpc<=cutoff)p1Observed.push_back({h,h.p1_qpc,0});}if(!observed.empty()||!p1Observed.empty())appTiming(observed,p1Observed,dir);} // failed-run values are partial, never pass evidence
-        std::cout<<"P01="<<(exact?"PASS":"FAIL_OR_UNPROVEN")<<" REFERENCE_ROUTE="<<(route?"OBSERVED":"UNPROVEN")<<" MATCHED="<<matched<<std::endl;
+        std::cout<<"P01="<<(exact?"PASS":"FAIL_OR_UNPROVEN")<<" APP_ROUTE="<<(route?"OBSERVED":"UNPROVEN")<<" MATCHED="<<matched<<std::endl;
 
     t.exact=exact;t.idle=idle;t.route=route;
     {std::ofstream f(dir/L"ObservationScope.txt");f<<"cutoff_qpc="<<cutoff<<"\nobservation_start_qpc="<<start<<"\npreparation_frames="<<t.prepFrames<<"\nobserved_frames="<<t.frames<<"\npost_cutoff_drain_frames="<<t.tailFrames<<"\nspool_incomplete="<<spoolIncomplete<<"\nmeta_valid="<<metaValid<<"\n";}
@@ -758,8 +841,8 @@ static void watchFormats(std::shared_ptr<NoticeState> state,fs::path dir,std::ws
     CoUninitialize();state->done.store(true);
 }
 
-// Bounded test-only shared render requester. Its nonzero stereo signal is
-// intentionally mixed by Windows. It is NOT a product stream or an app reference.
+// Bounded test-only shared render requester. Silent buffers negotiate the
+// public shared period without adding diagnostic tones to app PCM.
 struct RequestState {
     std::atomic<bool> stop{false},done{false},failed{false},allow{false},reopen{false};
     std::atomic<uint64_t> generation{0},activeGeneration{UINT64_MAX},attemptTick{0};
@@ -789,15 +872,22 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     auto dir=root/(L"Request_"+std::to_wstring(phase));fs::create_directories(dir);
     std::ofstream o(dir/L"Request.log"),stats(dir/L"RenderStats.csv");
     if(!o||!stats)throw std::runtime_error("request evidence open");
-    o<<"request_pid="<<GetCurrentProcessId()<<"\nphase="<<phase<<"\nrequest_begin_qpc="<<qpc()<<"\ngeneration="<<generation<<"\nsignal=stereo_float32_997Hz_left_1499Hz_right_0.003_peak_10ms_ramp\n";o.flush();
+    o<<"request_pid="<<GetCurrentProcessId()<<"\nphase="<<phase<<"\nrequest_begin_qpc="<<qpc()<<"\ngeneration="<<generation<<"\nsignal=AUDCLNT_BUFFERFLAGS_SILENT\n";o.flush();
     stats<<"qpc,submitted_frames,render_events,event_timeouts,buffer_frames,padding\n";stats.flush();
     // Explicit verified endpoint; no default-route or player manipulation.
-    if(!defaultEvidence(d,dir/L"DefaultBefore.txt")){o<<"disposition=EXPECTED_PHYSICAL_DEFAULT_NOT_CONFIRMED\n";state->failed.store(true);return;}
-    unsigned other=0,req=0,chrome=0;
-    sessionsEvidence(d,dir/L"SessionsBefore.csv",&other,&req,&chrome);
-    o<<"chrome_before="<<chrome<<"\nother_before="<<other<<"\nrequester_before="<<req<<'\n';o.flush();
-    if(other||req||chrome){o<<"disposition=PREEXISTING_UNEXPECTED_OR_INITIAL_SESSION_DO_NOT_REQUEST\n";state->failed.store(true);return;}
-    o<<"order_evidence="<<(phase==1?(chrome?"CHROME_ALREADY_ACTIVE_NOT_REQUESTER_FIRST":"NO_CHROME_ACTIVE_BEFORE_REQUEST"):(chrome?"CHROME_ACTIVE_BEFORE_REQUEST":"CHROME_NOT_ACTIVE_BEFORE_REQUEST"))<<'\n';o.flush();
+    bool routeReady=defaultEvidence(d,dir/L"DefaultBefore.txt");
+    if(!routeReady)std::cout<<"SETUP: expected Acer physical default not confirmed; see DefaultBefore.txt. Automatic preparation continues.\n"<<std::flush;
+    unsigned routeWait=0;
+    while(!routeReady&&!obsolete()){
+        Sleep(1000);
+        if(!obsolete())routeReady=defaultEvidence(d,dir/(L"DefaultWait_"+std::to_wstring(++routeWait)+L".txt"));
+    }
+    if(!routeReady||obsolete()){o<<"disposition=EXPECTED_PHYSICAL_DEFAULT_NOT_CONFIRMED_OR_WINDOW_CHANGED\n";if(!obsolete())state->failed.store(true);return;}
+    unsigned other=0,req=0,chrome=0,game=0;
+    sessionsEvidence(d,dir/L"SessionsBefore.csv",&other,&req,&chrome,&game);
+    o<<"chrome_before="<<chrome<<"\nother_before="<<other<<"\nrequester_before="<<req<<"\ndjmax_before="<<game<<'\n';o.flush();
+    if(other||req||chrome){o<<"disposition=UNRELATED_OR_DUPLICATE_SESSION_DO_NOT_REQUEST\n";state->failed.store(true);return;}
+    o<<"order_evidence="<<(game?"DJMAX_ALREADY_ACTIVE_PUBLIC_SHARED_REQUEST_ONLY":"REQUESTER_BEFORE_DJMAX_TARGET_SELECTION")<<'\n';o.flush();
     requestSnapshot(d,o,"BEFORE_INIT");
     Handle event;event.h=CreateEventW(nullptr,FALSE,FALSE,nullptr);if(!event.h)win(GetLastError(),"request event");
     ComPtr<IAudioClient3> c;HRESULT h=d->Activate(__uuidof(IAudioClient3),CLSCTX_ALL,nullptr,reinterpret_cast<void**>(c.GetAddressOf()));probeHr(o,"activate",h);o.flush();hr(h,"request client3");
@@ -820,7 +910,7 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     o<<"initialize_begin_qpc="<<qpc()<<'\n';o.flush();
     h=c->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK,target,w.p,nullptr);
     o<<"initialize_end_qpc="<<qpc()<<'\n';probeHr(o,"initialize_shared_68",h);o.flush();
-    if(FAILED(h)){state->failed.store(true);if(requestInvalidated(h))state->reopen.store(true);requestSnapshot(d,o,"INIT_FAILED");return;}
+    if(FAILED(h)){state->failed.store(true);if(requestInvalidated(h))state->reopen.store(true);o<<"disposition=PUBLIC_SHARED_INITIALIZE_FAILED_NO_FORCE\n";o.flush();requestSnapshot(d,o,"INIT_FAILED");return;}
     h=c->SetEventHandle(event.h);probeHr(o,"set_event",h);o.flush();hr(h,"request SetEventHandle");
     UINT32 buffer=0;h=c->GetBufferSize(&buffer);probeHr(o,"get_buffer_size",h);o<<"buffer_frames="<<buffer<<'\n';o.flush();hr(h,"request buffer size");
     if(!buffer)throw std::runtime_error("empty render buffer");
@@ -829,10 +919,8 @@ static void requestOne(const fs::path& root,IMMDevice* d,const std::shared_ptr<R
     auto fill=[&](UINT32 n){
         if(!n)return;BYTE* data=nullptr;HRESULT x=render->GetBuffer(n,&data);
         if(FAILED(x)){if(requestInvalidated(x))state->reopen.store(true);probeHr(o,"render_get_buffer",x);o.flush();hr(x,"request GetBuffer");}
-        auto p=reinterpret_cast<float*>(data);constexpr double tau=6.2831853071795864769;
-        for(UINT32 j=0;j<n;++j){uint64_t k=submitted+j;double gain=.003*std::min(1.0,double(k)/(rate/100.0));
-            p[2*j]=float(gain*std::sin(tau*997.0*double(k%rate)/rate));p[2*j+1]=float(gain*std::sin(tau*1499.0*double(k%rate)/rate));}
-        x=render->ReleaseBuffer(n,0);
+        // The public WASAPI silent flag specifies silence regardless of buffer contents.
+        x=render->ReleaseBuffer(n,AUDCLNT_BUFFERFLAGS_SILENT);
         if(FAILED(x)){if(requestInvalidated(x))state->reopen.store(true);probeHr(o,"render_release_buffer",x);o.flush();hr(x,"request ReleaseBuffer");}submitted+=n;
     };
     o<<"preroll_begin_qpc="<<qpc()<<"\npreroll_frames="<<buffer<<'\n';o.flush();
@@ -1059,7 +1147,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     Handle con;HANDLE input=GetStdHandle(STD_INPUT_HANDLE);DWORD mode=0;bool keyboard=GetConsoleMode(input,&mode)!=0;
     if(!keyboard&&!mock){con.h=CreateFileW(L"CONIN$",GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);if(con.h==INVALID_HANDLE_VALUE)con.h=nullptr;if(con.h){input=con.h;keyboard=GetConsoleMode(input,&mode)!=0;}}
     if(!keyboard&&!mock)event("ESC_UNAVAILABLE",0,"no console input");
-    if(mock)std::cout<<"Mock observation started.\n"<<std::flush;else std::cout<<"Driver loaded. Automatic independent shared reference preparation; no game trial.\n"<<std::flush;
+    if(mock)std::cout<<"Mock observation started.\n"<<std::flush;else std::cout<<"Driver loaded. Automatic shared-period preparation; no game control or security change.\n"<<std::flush;
     uint64_t displayAt=0,retryAt=start,total=0,failures=0;unsigned consecutive=0;bool noticeFailureLogged=false;
     std::string recentGap="UNKNOWN";uint64_t prevLast=0;bool gapRecorded=false;
     Handle process,mapping;View view;DWORD pid=0;size_t noticeCount=0;uint64_t seenMixGeneration=0,enterReadyTick=0,enterGeneration=0;UINT32 enterRate=0;
@@ -1107,7 +1195,10 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             const uint64_t generation=reqState->generation.load(),attempt=reqState->attemptTick.load();
             {std::lock_guard<std::mutex> l(st.lock);
                 if(traceQueryOK&&st.opened.load()&&!st.done.load()&&!st.discontinuity&&st.pending.empty()&&st.lastTick>=evidenceAfter&&session){
-                    permit=!reqState->allow.load()&&get32(view.p->stage)==Waiting&&st.running==0&&st.zeroSession==session&&st.zeroTick;
+                    const bool zeroArmed=get32(view.p->stage)==Waiting&&st.running==0&&st.zeroSession==session&&st.zeroTick;
+                    const bool alreadySingle=get32(view.p->stage)==Capturing&&st.running==1&&st.faultedRunning.empty()&&st.acceptedSession==session;
+                    // Request the ordinary shared period; never force release of an existing app stream.
+                    permit=!reqState->allow.load()&&(zeroArmed||alreadySingle);
                     zero=st.zeroTick;
                     const uint64_t engine=uint64_t(get64(view.p->engine68Tick)),last=uint64_t(get64(view.p->last)),checked=nowQ();
                     currentReady=target&&reqState->activeGeneration.load()==generation&&st.faultedRunning.empty()&&st.running==1&&st.acceptedSession==session&&st.acceptedRate==rate&&
@@ -1117,7 +1208,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
                     accepted=st.acceptedTick;id=st.acceptedId;
                 }
             }
-            if(permit){zeroProofTick=zero;event("RUN_ZERO_ARM_CONFIRMED",attempts.size(),std::to_string(zero));reqState->allow.store(true);}
+            if(permit){if(zero)zeroProofTick=zero;event("PUBLIC_SHARED_REQUEST_ALLOWED",attempts.size(),std::to_string(zero));reqState->allow.store(true);}
             if(currentReady&&!readinessSeen){readyTick=nowQ();event("MAPPED_PERIOD_EVIDENCE_READY",attempts.size(),"rate="+std::to_string(rate)+" frames="+std::to_string(target)+" generation="+std::to_string(generation)+" source="+std::to_string(id)+" accepted_qpc="+std::to_string(accepted));}
         }
         if(readinessSeen&&!currentReady){event("MAPPED_PERIOD_EVIDENCE_INVALIDATED",attempts.size(),"format/lifecycle/current evidence changed");readyTick=0;}
@@ -1128,7 +1219,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             prompted=true;
             event(readinessSeen?"INITIAL_MAPPED_PERIOD_EVIDENCE_READY":"INITIAL_PREPARATION_UNPROVEN",attempts.size(),"automatic preparation continues");
             std::cout<<(readinessSeen?"Initial mapped-period evidence available.\n":"Initial mapped-period evidence not yet confirmed; automatic preparation continues.\n")
-                <<"Keep Acer X34 P (AMD High Definition Audio Device) as Windows default. The independent reference already explicitly targets Sound Device. Set the supported Sound Device format, then press ENTER.\n"<<std::flush;
+                <<"Keep Acer X34 P as Windows default. Select Sound Device in DJMAX and set the desired format at your own pace. Press ENTER only when setup is complete.\n"<<std::flush;
             enter=false;
             if(!keyboard)esc=true;
         }
@@ -1189,7 +1280,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             displayAt=now+uint64_t(freq);
             try{auto v=appResource();supervisorResources<<v.q<<','<<v.cpu<<','<<v.idle<<','<<v.kernel<<','<<v.user<<','<<v.ws<<','<<v.priv<<','<<v.peak<<'\n';supervisorResources.flush();}catch(const std::exception& e){event("SUPERVISOR_RESOURCE_ERROR",attempts.size(),"counter unavailable");}
             auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?(armHold==1?"ARM_HOLD_MULTIPLE_RUN":armHold==2?"ARM_HOLD_SOURCE_FAULT":"RECONNECTING"):stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
-            if(!measuring){if(stopped){Sleep(25);continue;}if(prompted)std::cout<<"SETUP: keep Acer default / select Sound Device format, then ENTER. mapped evidence="<<(currentReady?"READY":"UNPROVEN")<<" requester rate="<<reqState->activeRate.load()<<" target="<<mapped68(reqState->activeRate.load())<<"\n"<<std::flush;else std::cout<<"PREPARING: "<<state<<"\n"<<std::flush;Sleep(25);continue;}
+            if(!measuring){if(stopped){Sleep(25);continue;}if(prompted)std::cout<<"SETUP: keep Acer default / select Sound Device in DJMAX / set format, then ENTER. mapped evidence="<<(currentReady?"READY":"UNPROVEN")<<" requester rate="<<reqState->activeRate.load()<<" target="<<mapped68(reqState->activeRate.load())<<"\n"<<std::flush;else std::cout<<"PREPARING: "<<state<<"\n"<<std::flush;Sleep(25);continue;}
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:TransitionObservationSeconds)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
             std::cout<<" P2_total="<<total+(p?uint64_t(get64(p->frames)):0)<<" failed_attempts="<<failures<<" notices="<<noticeCount<<" last_gap_ms="<<recentGap<<" P01=PENDING ESC=STOP"<<(!mock&&!stopped?(currentReady?" | current mapped-period evidence; final mixer review required":" | current mapped-period evidence unproven"):"")<<"\n"<<std::flush;
@@ -1257,7 +1348,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     // transition may be right-censored with no new PCM at cutoff.
     {std::ofstream f(root/L"Unrecovered.csv");f<<"last_active_epoch,last_p2_qpc,cutoff_qpc,elapsed_ms,notices_after_last,disposition\n";if(prev<attempts.size()){auto& a=attempts[prev].timing;unsigned n=0;for(auto& x:notices)if(x.tick>a.last&&x.tick<=cutoff)++n;f<<prev+1<<','<<a.last<<','<<cutoff<<','<<ms(LONGLONG(cutoff)-LONGLONG(a.last))<<','<<n<<",END_TAIL_REVIEW_REQUIRED\n";}else f<<"0,0,"<<cutoff<<",,"<<notices.size()<<",NO_PCM_UNPROVEN\n";}
     std::ofstream result(root/L"Results.txt");
-    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds="<<TransitionObservationSeconds<<"\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<enterReadyTick<<"\nenter_request_generation="<<enterGeneration<<"\nenter_request_rate="<<enterRate<<"\nenter_request_target_frames="<<mapped68(enterRate)<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\napplication_identity=INDEPENDENT_WASAPI_REFERENCE_ONLY\nDJMAX=NOT_TESTED_ANTICHEAT"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\nT02=REFERENCE_ONLY_REVIEW_REQUIRED\ntransition_review_required=1\n";
+    result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds="<<TransitionObservationSeconds<<"\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<enterReadyTick<<"\nenter_request_generation="<<enterGeneration<<"\nenter_request_rate="<<enterRate<<"\nenter_request_target_frames="<<mapped68(enterRate)<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\napplication_identity=DJMAX_SESSION_EVIDENCE_REVIEW_REQUIRED\nrequester_signal=AUDCLNT_BUFFERFLAGS_SILENT"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\nT02=APP_CONTRIBUTION_AND_MAPPING_REVIEW_REQUIRED\ntransition_review_required=1\n";
     return auditOK&&passed&&prepared&&mappedObserved&&!reqState->failed.load()?0:1;
 }
 int wmain(int argc,wchar_t** argv){
@@ -1277,16 +1368,17 @@ int wmain(int argc,wchar_t** argv){
                 if(std::wstring(argv[6])==L"1"){touch(*view.p);Sleep(100);rc=7;}
                 else{while(!shouldStop(*view.p,deadline)){touch(*view.p);Sleep(20);}rc=0;}
             }else rc=captureWorker(argv[1],argv[3],*view.p,deadline);
-        }else if(argc==4&&mode==L"--observe-independent-shared")rc=supervisor(argv[1],argv[3],0);
+        }else if(argc==4&&mode==L"--observe-app-shared")rc=supervisor(argv[1],argv[3],0);
         else if(argc==4&&mode==L"--self-test-supervisor"){
             fs::path root=argv[1];if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new self-test directory required");
             int esc=supervisor(root/L"MockESC",argv[3],1),deadline=supervisor(root/L"MockDeadline",argv[3],2);
             bool spoolOK=false,decodeOK=false;
             {Spool spool(root/L"MockSpool.bin");sdpcm::Record h{};h.payload_bytes=4;uint8_t data[4]={0,0,0,0};spool.push(h,123,data);spool.finish();spoolOK=!spool.failed()&&fs::file_size(root/L"MockSpool.bin")==sizeof(uint64_t)+sizeof(h)+4;}
             {sdpcm::Record h{};h.channels=1;h.container_bits=16;h.valid_bits=16;h.block_align=2;h.encoding=1;uint8_t sample[2]={0,128};double v=0;decodeOK=decodeSample(h,sample,0,v)&&v==-1;}
+            bool physicalNameOK=acerModel(L"Acer X34 P (2- AMD High Definition Audio Device)")&&acerModel(L"Acer X34P")&&!acerModel(L"Acer X34P2")&&!acerModel(L"DSDPCM (Sound-Device)");
             bool mapOK=mapped68(44100)==62&&mapped68(48000)==68&&mapped68(88200)==125&&mapped68(96000)==136&&mapped68(176400)==250&&mapped68(192000)==272&&mapped68(352800)==500&&mapped68(384000)==544&&mapped68(0)==0&&std::string(legal68(68,4,48,480))=="LEGAL"&&std::string(legal68(68,48,48,480))=="ILLEGAL"&&std::string(legal68(68,0,48,480))=="UNKNOWN";
             bool packetOK=packetMatchesMappedPeriod(44100,62,0)&&packetMatchesMappedPeriod(96000,136,0)&&!packetMatchesMappedPeriod(48000,480,0)&&!packetMatchesMappedPeriod(44100,68,0)&&packetMatchesMappedPeriod(48000,20,sdpcm::Eos)&&!packetMatchesMappedPeriod(48000,69,sdpcm::Eos)&&!packetMatchesMappedPeriod(0,0,0);
-            bool ok=!esc&&!deadline&&spoolOK&&decodeOK&&mapOK&&packetOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\nmap_and_legality="<<mapOK<<"\npacket_mapping="<<packetOK<<"\n";rc=ok?0:1;
+            bool ok=!esc&&!deadline&&spoolOK&&decodeOK&&mapOK&&packetOK&&physicalNameOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\nmap_and_legality="<<mapOK<<"\npacket_mapping="<<packetOK<<"\nphysical_name_normalization="<<physicalNameOK<<"\n";rc=ok?0:1;
         }
     }catch(const std::exception& e){std::cerr<<"OBSERVER_ERROR: "<<e.what()<<std::endl;if(argc>=2)try{if(fs::exists(argv[1]))logText(fs::path(argv[1])/L"Fatal.txt",e.what());}catch(...){}}
     CoUninitialize();return rc;
