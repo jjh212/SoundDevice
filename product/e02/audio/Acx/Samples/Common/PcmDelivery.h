@@ -43,6 +43,8 @@ void PcmSourceDiagRegister();
 void PcmSourceDiagUnregister();
 void PcmSourceDiagDescribe(PcmSource*, const GUID*, ULONG, ULONG, BOOLEAN);
 void PcmSourceDiagDestroy(PcmSource*);
+// Startup-only metadata. No PCM or address export; never changes admission.
+void PcmSourceDiagStartup(PcmSource*, ULONG kind, ULONG packet, ULONG current, ULONG flags, ULONG state, NTSTATUS status);
 void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current, ULONGLONG detail, NTSTATUS result);
 #endif
 void PcmPublish(PcmSource* source, ULONG packet, const UCHAR* payload);

@@ -705,6 +705,42 @@ CodecR_EvtCircuitPowerDown(
     return STATUS_SUCCESS;
 }
 
+#if defined(SDPCM_SYNTHETIC_TRACE)
+EVT_ACX_OBJECT_PREPROCESS_REQUEST SdRenderWritePacketPreprocess;
+void SdRenderWritePacketPreprocess(ACXOBJECT Object, ACXCONTEXT DriverContext, WDFREQUEST Request)
+{
+    UNREFERENCED_PARAMETER(DriverContext);
+    PAGED_CODE();
+    // Read only the documented KS property value; dispatch exactly once.
+    // Do not complete, change, or admit any packet here.
+    auto stream=(ACXSTREAM)Object;
+    auto ctx=GetStreamEngineContext(stream);
+    if(ctx && ctx->StreamEngine){
+        ACX_REQUEST_PARAMETERS params;
+        ACX_REQUEST_PARAMETERS_INIT(&params);
+        AcxRequestGetParameters(Request,&params);
+        KSRTAUDIO_SETWRITEPACKET_INFO info{};
+        NTSTATUS observed=STATUS_INVALID_PARAMETER;
+        if(params.Type==AcxRequestTypeProperty &&
+           IsEqualGUID(params.Parameters.Property.Set,KSPROPSETID_RtAudio) &&
+           params.Parameters.Property.Id==KSPROPERTY_RTAUDIO_SETWRITEPACKET &&
+           params.Parameters.Property.Verb==AcxPropertyVerbSet &&
+           params.Parameters.Property.Value &&
+           params.Parameters.Property.ValueCb>=sizeof(info)){
+            __try {
+                RtlCopyMemory(&info,params.Parameters.Property.Value,sizeof(info));
+                observed=STATUS_SUCCESS;
+            } __except(EXCEPTION_EXECUTE_HANDLER) {
+                observed=GetExceptionCode();
+            }
+        }
+        static_cast<CRenderStreamEngine*>(ctx->StreamEngine)->TraceStartupKs(
+            NT_SUCCESS(observed)?info.PacketNumber:MAXULONG,info.Flags,observed);
+    }
+    (VOID)AcxStreamDispatchAcxRequest(stream,Request);
+}
+#endif
+
 EVT_WDF_OBJECT_CONTEXT_CLEANUP SdRenderStreamCleanup;
 void SdRenderStreamCleanup(WDFOBJECT object)
 {
@@ -798,6 +834,10 @@ Return Value:
     rtCallbacks.EvtAcxStreamGetPresentationPosition = EvtStreamGetPresentationPosition;
 
     RETURN_NTSTATUS_IF_FAILED(AcxStreamInitAssignAcxRtStreamCallbacks(StreamInit, &rtCallbacks));
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    RETURN_NTSTATUS_IF_FAILED(AcxStreamInitAssignAcxRequestPreprocessCallback(StreamInit,
+        SdRenderWritePacketPreprocess,nullptr,AcxRequestTypeProperty,&KSPROPSETID_RtAudio,KSPROPERTY_RTAUDIO_SETWRITEPACKET));
+#endif
 
     //
     // Buffer notifications are supported.

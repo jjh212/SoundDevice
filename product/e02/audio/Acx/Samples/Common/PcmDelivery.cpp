@@ -86,7 +86,8 @@ static ULONGLONG gSourceDiagId = 0, gSourceDiagSeq = 0;
 static const EVENT_DESCRIPTOR SourceDiagEvent = {1,0,0,4,0,0,0};
 enum : ULONG { DiagCreate=1, DiagConfigure=2, DiagRun=3, DiagStop=4,
     DiagProtect=5, DiagPacket=6, DiagArm=7, DiagRejectStart=8,
-    DiagRejectAttach=9, DiagBind=10, DiagDestroy=11, DiagAccepted=12 };
+    DiagRejectAttach=9, DiagBind=10, DiagDestroy=11, DiagAccepted=12,
+    DiagStartupKs=13, DiagStartupCallback=14, DiagStartupResult=15, DiagStartupState=16, DiagStartupQuery=17 };
 static void SourceDiag(PcmSource* s, ULONG kind, ULONG packet, ULONG bytes,
                        ULONG flags, ULONG detail, NTSTATUS result, ControlContext* control=nullptr)
 {
@@ -508,6 +509,14 @@ void PcmSourceDiagDescribe(PcmSource* s,const GUID* mode,ULONG pin,ULONG codec,B
     SOURCE_DIAG(s,DiagCreate,MAXULONG,0,0,0,STATUS_SUCCESS);
 }
 void PcmSourceDiagDestroy(PcmSource* s){Lock guard;SOURCE_DIAG(s,DiagDestroy,MAXULONG,0,0,0,STATUS_SUCCESS);}
+void PcmSourceDiagStartup(PcmSource* s, ULONG kind, ULONG packet, ULONG current, ULONG flags, ULONG state, NTSTATUS status){
+    Lock guard;
+    // Startup only: actual current counter < 4, no fabricated ownership.
+    if(current>=4 || kind<DiagStartupKs || kind>DiagStartupQuery) return;
+    const ULONG validMask=(s->slots[0].valid?1u:0u)|(s->slots[1].valid?2u:0u);
+    const ULONG detail=(state&0xffu)|(validMask<<8)|((s->nextPacket&0xffffu)<<16);
+    SOURCE_DIAG(s,kind,packet,current,flags,detail,status);
+}
 
 void SdPcmTraceP1(const sdpcm::Record&, const void*);
 void SdPcmTraceBoundary(const ULONG*, ULONG);

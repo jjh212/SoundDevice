@@ -1022,8 +1022,14 @@ NTSTATUS CRenderStreamEngine::Run()
     PAGED_CODE();
     if (m_CurrentState != AcxStreamStatePause) return CStreamEngine::Run();
     // Register before the base timer can enter ProcessPacket.
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmSourceDiagStartup(&m_PcmSource,16,0,(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1),0,(ULONG)m_CurrentState,STATUS_SUCCESS);
+#endif
     PcmStartSource(&m_PcmSource);
     NTSTATUS status = CStreamEngine::Run();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmSourceDiagStartup(&m_PcmSource,16,1,(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1),0,(ULONG)m_CurrentState,status);
+#endif
     if (!NT_SUCCESS(status))
         PcmStopSource(&m_PcmSource, sdpcm::ReasonSourcePauseOrStop, FALSE);
     return status;
@@ -1064,6 +1070,23 @@ NTSTATUS CRenderStreamEngine::AssignDrmContentId(ULONG DrmContentId, PACXDRMRIGH
     return valid ? STATUS_SUCCESS : STATUS_INVALID_PARAMETER;
 }
 
+#if defined(SDPCM_SYNTHETIC_TRACE)
+void CRenderStreamEngine::TraceStartupKs(ULONG packet, ULONG flags, NTSTATUS status)
+{
+    const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+    if(current<4) PcmSourceDiagStartup(&m_PcmSource,13,packet,current,flags,(ULONG)m_CurrentState,status);
+}
+_Use_decl_annotations_
+PAGED_CODE_SEG
+NTSTATUS CRenderStreamEngine::GetCurrentPacket(PULONG CurrentPacket)
+{
+    const NTSTATUS status=CStreamEngine::GetCurrentPacket(CurrentPacket);
+    if(NT_SUCCESS(status)&&*CurrentPacket<4)
+        PcmSourceDiagStartup(&m_PcmSource,17,*CurrentPacket,*CurrentPacket,0,(ULONG)m_CurrentState,status);
+    return status;
+}
+#endif
+
 _Use_decl_annotations_
 PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength)
@@ -1089,7 +1112,9 @@ NTSTATUS CRenderStreamEngine::SetRenderPacket(ULONG Packet, ULONG Flags, ULONG E
         ring0=static_cast<const UCHAR*>(m_Packets[0])+m_FirstPacketOffset;
         ring1=static_cast<const UCHAR*>(m_Packets[1]);
     }
-    (void)PcmSubmit(&m_PcmSource,currentPacket,Packet,Flags,EosPacketLength,status,ring0,ring1);
+    if(currentPacket<4) PcmSourceDiagStartup(&m_PcmSource,14,Packet,currentPacket,Flags,(ULONG)m_CurrentState,status);
+    const NTSTATUS submissionStatus=PcmSubmit(&m_PcmSource,currentPacket,Packet,Flags,EosPacketLength,status,ring0,ring1);
+    if(currentPacket<4) PcmSourceDiagStartup(&m_PcmSource,15,Packet,currentPacket,Flags,(ULONG)m_CurrentState,submissionStatus);
 #else
     (void)PcmSubmit(&m_PcmSource, currentPacket, Packet, Flags, EosPacketLength, status);
 #endif

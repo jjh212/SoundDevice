@@ -347,6 +347,8 @@ public:
     void DetachDelivery();
 #if defined(SDPCM_SYNTHETIC_TRACE)
     void DescribeDelivery(const GUID* mode, ULONG pinType, ULONG codecPinType, BOOLEAN offload);
+    void TraceStartupKs(ULONG packet, ULONG flags, NTSTATUS status);
+    NTSTATUS GetCurrentPacket(_Out_ PULONG CurrentPacket) override;
 #endif
 
 protected:
