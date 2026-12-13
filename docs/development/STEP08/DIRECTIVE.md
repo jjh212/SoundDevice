@@ -27,14 +27,14 @@ Apply designer-approved policy in [overall directive §4.1–4.3](../../IMPLEMEN
 
 - Record S01 (Windows default assignment), S02 (app configured to use Sound Device; distinguish explicit/default inherited selection), S03 (app exclusive configuration). Record configuration separately from actual stream open/ownership/PCM supply mode; mark unavailable information unknown. S03 logically requires S02; S01 is independent. Confirm app version and actual support.
 - Verify representative Windows default shared, app-selected shared and app exclusive routes. Account for both shared routes using the same Windows Audio Engine and minimize redundant tests. With multiple simultaneous shared apps, verify supply of the relevant endpoint mixer output.
-- Check actual exclusive-request priority over existing shared streams (when Windows preemption is permitted), absence of shared PCM mixing during exclusive ownership, rejection of second exclusive open, and normal contract reconnection of shared supply after exclusive release. Do not infer successful exclusive opening from settings alone. Record new epochs and normal termination/errors. Reuse STEP07 transition/recovery evidence. No OS policy changes, forced exclusive conversion or endpoint hiding required.
+- Check actual exclusive-request priority over existing shared streams (when Windows preemption is permitted), absence of shared PCM mixing during exclusive ownership, rejection of second exclusive open on the same endpoint, and normal contract reconnection of shared supply after exclusive release. Do not infer successful exclusive opening from settings alone. Record new epochs and normal termination/errors. Reuse STEP07 transition/recovery evidence. No OS policy changes, forced exclusive conversion or endpoint hiding required.
 - Record actual sustained P1→P2 supply, actual mode, accuracy/continuity, supply period and latency at evidenced boundaries for supported apps/formats. Separate shared latency from exclusive performance and assess low-latency feasibility for rhythm games. Reuse valid STEP05 instrumentation/evidence; without app-original/timing evidence, mark T01/T02 and app-original identity unverified. Do not substitute nominal periods for measured latency.
 - Do not execute/bypass anti-cheat games in test-signing state or protected content. If a game or TIDAL actual environment meets a prohibited condition, record non-execution reason and verify only the equivalent route with a permitted independent test program/unprotected signal. Never mark the target app verified on that basis. No standalone UI development or unapproved ABI changes.
 
 ### Fixed settings and acquisition boundary
 Windows shared: set Windows default output to DSDPCM (Sound-Device), app inherits default. App shared: select DSDPCM (Sound-Device) explicitly in app, exclusive OFF. App exclusive: same explicit selection, exclusive ON. Standalone app-selected tests use a separate physical DAC as Windows default; concurrent shared/priority tests use Sound Device as default. Shared supplies PCM actually delivered to P1 by Windows Audio Engine; exclusive supplies actually negotiated app PCM, both unchanged P1→P2. No direct interpretation of Sound Control Panel settings, device-side resampling or bit-depth conversion. Distinguish actual exclusive opening from setting ON.
 
-### Seven fixed scenarios
+### Eight fixed scenarios
 | ID | YouTube | DJMAX | TIDAL | Check |
 |---|---|---|---|---|
 | T01 | Windows shared | — | — | Default route |
@@ -44,8 +44,11 @@ Windows shared: set Windows default output to DSDPCM (Sound-Device), app inherit
 | T05 | Windows shared | — | App shared | Concurrent mixer output |
 | T06 | Windows shared | — | App exclusive | Priority, isolation, shared restoration |
 | T07 | Separate physical DAC | — | App exclusive | No noise/contamination during other default DAC playback |
+| T08 | — | — | App exclusive | Concurrent foobar2000 D2R exclusive playback; endpoint independence |
 
-T06: YouTube playing then TIDAL exclusive request; TIDAL exclusive playing then YouTube request; shared restoration after exclusive release. Record actual OS preemption policy and app reconnection. Do not conflate normal transition epoch termination/restart with abnormal interruption. Retain second exclusive-open rejection and feedback prevention. T04/T05 verify lossless post-mixer PCM, not pre-mixer app originals.
+T06: YouTube playing then TIDAL exclusive request; TIDAL exclusive playing then YouTube request; shared restoration after exclusive release. Record actual OS preemption policy and app reconnection. Do not conflate normal transition epoch termination/restart with abnormal interruption. Retain same-endpoint second exclusive-open rejection and feedback prevention. T04/T05 verify lossless post-mixer PCM, not pre-mixer app originals.
+
+T08 — Start foobar2000 exclusive playback on D2R, then TIDAL exclusive playback on DSDPCM (Sound-Device). Verify actual exclusive opening and concurrent operation on both endpoints, normal D2R playback, lossless continuous TIDAL PCM delivery P1→P2 on Sound Device, and no foobar2000 PCM contamination. Require P01 100%; measure P02–P06 and compare against baseline. D2R analog measurement and Sound Processor rendering to D2R are out of scope. Distinguish second exclusive opening on the same endpoint (rejected) from concurrent exclusive use on different endpoints. Record actual negotiated formats and playback states; check reverse start order and independent stopping if needed.
 
 ### STEP05–07 performance revalidation
 Designer decision (2026-12-13): FIX all four modes (Ultra, Low-latency, Media, High-quality) at 68f referenced to 48kHz (1.416667ms), round-half-up mapping to actual negotiated rate, retain 1ms declaration. Adopt successful P01 baseline `1cc792f2c234e2e0985143571127f1b17b3d6677` (no C01/C02/C03). P01 100% lossless PCM and uninterrupted supply is the sole supply-performance gate; measure, record and compare all P02–P06. End cumulative individual gates and sequential refinement. Preserve mandatory format, lifecycle, compatibility, safety and recovery requirements of each step.
@@ -55,6 +58,6 @@ Inherit actual approved results from [final 180s baseline test](../STEP05/PROBLE
 No protected-content bypass, anti-cheat game testing in test-signing state, high-latency loopback fallback, mandatory particular mode or unauthorized system changes. Retain the common prohibitions and preservation rules of the overall directive.
 
 ## Completion criteria
-Seven compatibility scenarios; actual negotiated format, routing, exclusive priority, restoration and isolation; P01 100%; measure all P02–P06 and compare against final 180s baseline. Disclose failures, unsupported, unmeasured and limitations.
+Eight compatibility scenarios; actual negotiated format, routing, exclusive priority, restoration and isolation; P01 100%; measure all P02–P06 and compare against final 180s baseline. Disclose failures, unsupported, unmeasured and limitations.
 
 Register pinned product SHA, actual changes or evidence that no change is required, self-check/actual confirmation results and remaining defects on GitHub; request independent verification. Verifier decides progression. Reuse valid existing evidence and never mark unverified facts PASS. Work budgets are managed separately in the schedule.
