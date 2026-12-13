@@ -1,0 +1,15 @@
+P01=PASS_EPOCHS_PENDING_TRANSITION_REVIEW
+observation_status=DEADLINE
+requested_seconds=180
+start_qpc=195283549164
+cutoff_qpc=197083549164
+wall_elapsed_ms=180000
+epochs=24
+passed_epochs=24
+failed_attempts=0
+format_notices=23
+ESC_available=1
+format_watch_ready=1
+format_watch_failed=0
+cleanup_unconfirmed=0
+transition_review_required=1
