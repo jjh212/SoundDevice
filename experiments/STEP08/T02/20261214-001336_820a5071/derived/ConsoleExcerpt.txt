@@ -1,0 +1,6 @@
+# Derived excerpt from supplied console; not the complete original.
+SYS_VERSION_MATCH=P01Signed
+경고: DRIVER_PREFLIGHT : Game/anti-cheat process observed; no test driver update. Close the game normally before the independent reference.
+Archive size: 904320 bytes (884 KiB)
+Everything is Ok
+T02_REFERENCE_EXIT=2 OBSERVER_EXIT= P01= RECOVERY=NOT_NEEDED
