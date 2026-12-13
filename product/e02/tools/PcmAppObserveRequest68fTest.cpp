@@ -703,7 +703,8 @@ static void requestOne(const fs::path& root,const std::wstring& adapter,const st
     if(!w.p)throw std::runtime_error("null mix format");
     probeFormat(o,"mix",w.p);probePeriods(c.Get(),w.p,"mix",o);
     bool float32=w.p->wFormatTag==WAVE_FORMAT_IEEE_FLOAT;
-    if(w.p->wFormatTag==WAVE_FORMAT_EXTENSIBLE&&w.p->cbSize>=22)float32=IsEqualGUID(reinterpret_cast<WAVEFORMATEXTENSIBLE*>(w.p)->SubFormat,GUID{0x00000003,0x0000,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}})!=0;
+    const GUID ieeeFloat={0x00000003,0x0000,0x0010,{0x80,0x00,0x00,0xaa,0x00,0x38,0x9b,0x71}};
+    if(w.p->wFormatTag==WAVE_FORMAT_EXTENSIBLE&&w.p->cbSize>=22)float32=IsEqualGUID(reinterpret_cast<WAVEFORMATEXTENSIBLE*>(w.p)->SubFormat,ieeeFloat)!=0;
     if(w.p->nSamplesPerSec!=48000||w.p->nChannels!=2||w.p->wBitsPerSample!=32||w.p->nBlockAlign!=8||!float32){
         o<<"disposition=NOT_48K_STEREO_FLOAT32_MIX_NO_REQUEST\n";o.flush();state->failed.store(true);return;
     }
