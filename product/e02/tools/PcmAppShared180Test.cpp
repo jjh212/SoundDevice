@@ -17,6 +17,7 @@ static std::wstring endpointId(IMMDevice* d) {
 }
 // Resolve a uniquely identified physical monitor endpoint, then compare its
 // stable ID, not the display-name spelling. Log all property HRESULTs.
+static std::string probeUtf8(const wchar_t* p);
 struct PhysicalEndpointEvidence {
     std::wstring id, friendly, description, interfaceName;
     HRESULT idHr=E_FAIL, storeHr=E_FAIL, friendlyHr=E_FAIL, descHr=E_FAIL, interfaceHr=E_FAIL;
@@ -54,8 +55,8 @@ static bool acerModel(const std::wstring& name){
     }return false;
 }
 static void writePhysical(std::ostream& o,const std::string& p,const PhysicalEndpointEvidence& v){
-    o<<p<<"_id="<<utf8(v.id.c_str())<<"\n"<<p<<"_friendly_name="<<utf8(v.friendly.c_str())
-     <<"\n"<<p<<"_description="<<utf8(v.description.c_str())<<"\n"<<p<<"_interface_name="<<utf8(v.interfaceName.c_str())
+    o<<p<<"_id="<<probeUtf8(v.id.c_str())<<"\n"<<p<<"_friendly_name="<<probeUtf8(v.friendly.c_str())
+     <<"\n"<<p<<"_description="<<probeUtf8(v.description.c_str())<<"\n"<<p<<"_interface_name="<<probeUtf8(v.interfaceName.c_str())
      <<"\n"<<p<<"_id_hr=0x"<<std::hex<<uint32_t(v.idHr)
      <<"\n"<<p<<"_store_hr=0x"<<uint32_t(v.storeHr)<<"\n"<<p<<"_friendly_hr=0x"<<uint32_t(v.friendlyHr)
      <<"\n"<<p<<"_description_hr=0x"<<uint32_t(v.descHr)<<"\n"<<p<<"_interface_hr=0x"<<uint32_t(v.interfaceHr)<<std::dec<<'\n';
@@ -87,7 +88,7 @@ static bool defaultEvidence(IMMDevice* d,const fs::path& file) {
         }
         expected=pinnedPhysicalId;
     }
-    out<<"expected_physical_id="<<utf8(expected.c_str())<<"\ntarget_endpoint_id="<<utf8(target.c_str())<<'\n';
+    out<<"expected_physical_id="<<probeUtf8(expected.c_str())<<"\ntarget_endpoint_id="<<probeUtf8(target.c_str())<<'\n';
     bool match=!expected.empty()&&expected!=target;
     for(int i=0;i<3;++i){
         ComPtr<IMMDevice> ep;HRESULT h=en->GetDefaultAudioEndpoint(eRender,ERole(i),ep.GetAddressOf());
@@ -1315,7 +1316,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         // outside the observation timer. A failed cleanup retains HOLD.
         bool clean=stopOrphanTrace(a.dir,a.pid);event("ORPHAN_TRACE_CLEANUP",0,clean?"stopped":"unconfirmed");
     }
-    bool auditOK=measuring&&!attempts.empty()&&!live&&!blocked&&keyboard&&noticeState->ready.load()&&!noticeState->failed.load()&&noticeState->done.load();unsigned passed=0;bool mappedObserved=true;
+    bool auditOK=measuring&&!early&&!attempts.empty()&&!live&&!blocked&&keyboard&&noticeState->ready.load()&&!noticeState->failed.load()&&noticeState->done.load();unsigned passed=0;bool mappedObserved=true;
     std::ofstream epochs(root/L"Epochs.csv");epochs<<"epoch,begin_qpc,end_qpc,worker_exit,forced,analysis_exit,frames,tail_frames,terminal_reason,route,meta_valid\n";
     for(size_t i=0;i<attempts.size();++i){
         auto& a=attempts[i];int rc=2;
@@ -1355,7 +1356,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     {std::ofstream f(root/L"Unrecovered.csv");f<<"last_active_epoch,last_p2_qpc,cutoff_qpc,elapsed_ms,notices_after_last,disposition\n";if(prev<attempts.size()){auto& a=attempts[prev].timing;unsigned n=0;for(auto& x:notices)if(x.tick>a.last&&x.tick<=cutoff)++n;f<<prev+1<<','<<a.last<<','<<cutoff<<','<<ms(LONGLONG(cutoff)-LONGLONG(a.last))<<','<<n<<",END_TAIL_REVIEW_REQUIRED\n";}else f<<"0,0,"<<cutoff<<",,"<<notices.size()<<",NO_PCM_UNPROVEN\n";}
     std::ofstream result(root/L"Results.txt");
     result<<"P01="<<(auditOK&&passed?"PASS_EPOCHS_PENDING_TRANSITION_REVIEW":"FAIL_OR_UNPROVEN")<<"\nobservation_status="<<(live||blocked?"CLEANUP_HOLD":!measuring?"PREPARATION_CANCELLED":early?"EARLY_STOP":"DEADLINE")<<"\nrequested_seconds="<<TransitionObservationSeconds<<"\nstart_qpc="<<start<<"\ncutoff_qpc="<<cutoff<<"\nwall_elapsed_ms="<<ms(LONGLONG(cutoff)-LONGLONG(start))<<"\nepochs="<<attempts.size()<<"\npassed_epochs="<<passed<<"\nfailed_attempts="<<failures<<"\nformat_notices="<<notices.size()<<"\nESC_available="<<keyboard<<"\nformat_watch_ready="<<noticeState->ready.load()<<"\nformat_watch_failed="<<(noticeState->failed.load()||(!mock&&!noticeState->done.load()))<<"\ncleanup_unconfirmed="<<(live||blocked)<<"\nzero_run_arm_qpc="<<zeroProofTick<<"\npreparation_begin_qpc="<<prepStart<<"\npreparation_ready_qpc="<<enterReadyTick<<"\nenter_request_generation="<<enterGeneration<<"\nenter_request_rate="<<enterRate<<"\nenter_request_target_frames="<<mapped68(enterRate)<<"\npreparation_68f_confirmed="<<prepared<<"\nmeasurement_started="<<measuring<<"\napplication_identity=DJMAX_SESSION_EVIDENCE_REVIEW_REQUIRED\nrequester_signal=AUDCLNT_BUFFERFLAGS_SILENT"<<"\nsource_metadata_available="<<sourceDiagOK<<"\nexternal_access_denied="<<reqState->externalRejected.load()<<"\nrequester_failed="<<reqState->failed.load()<<"\nrequester_done="<<reqState->done.load()<<"\nrequest_68f_verdict="<<(prepared&&measuring?"REQUIRES_CURRENT_AND_PACKET_EVIDENCE_REVIEW":"PREPARATION_OR_OBSERVATION_UNPROVEN")<<"\nobserved_packet_mapping="<<(mappedObserved&&passed?"MATCHED_EPOCHS_REVIEW_REQUIRED":"MISMATCH_OR_UNPROVEN")<<"\nfinal_mixer_identity=UNPROVEN\nT02=APP_CONTRIBUTION_AND_MAPPING_REVIEW_REQUIRED\ntransition_review_required=1\n";
-    return auditOK&&passed&&prepared&&mappedObserved&&!reqState->failed.load()?0:1;
+    return auditOK&&passed&&prepared&&mappedObserved&&!reqState->failed.load()&&!reqState->externalRejected.load()?0:1;
 }
 int wmain(int argc,wchar_t** argv){
     if(argc==4&&std::wstring(argv[2])==L"--identify-only")return FrozenSyntheticMain(argc,argv);
@@ -1381,7 +1382,7 @@ int wmain(int argc,wchar_t** argv){
             bool spoolOK=false,decodeOK=false;
             {Spool spool(root/L"MockSpool.bin");sdpcm::Record h{};h.payload_bytes=4;uint8_t data[4]={0,0,0,0};spool.push(h,123,data);spool.finish();spoolOK=!spool.failed()&&fs::file_size(root/L"MockSpool.bin")==sizeof(uint64_t)+sizeof(h)+4;}
             {sdpcm::Record h{};h.channels=1;h.container_bits=16;h.valid_bits=16;h.block_align=2;h.encoding=1;uint8_t sample[2]={0,128};double v=0;decodeOK=decodeSample(h,sample,0,v)&&v==-1;}
-            bool physicalNameOK=acerModel(L"Acer X34 P (2- AMD High Definition Audio Device)")&&acerModel(L"Acer X34P")&&acerModel(L"Acer X34 P AMD High Definition Audio Device")&&!acerModel(L"Acer X34P2")&&!acerModel(L"DSDPCM (Sound-Device)");
+            bool physicalNameOK=acerModel(L"5 - Acer X34 P(AMD High Definition Audio Device)")&&acerModel(L"Acer X34 P (2- AMD High Definition Audio Device)")&&acerModel(L"Acer X34P")&&acerModel(L"Acer X34 P AMD High Definition Audio Device")&&!acerModel(L"Acer X34P2")&&!acerModel(L"DSDPCM (Sound-Device)");
             bool mapOK=mapped68(44100)==62&&mapped68(48000)==68&&mapped68(88200)==125&&mapped68(96000)==136&&mapped68(176400)==250&&mapped68(192000)==272&&mapped68(352800)==500&&mapped68(384000)==544&&mapped68(0)==0&&std::string(legal68(68,4,48,480))=="LEGAL"&&std::string(legal68(68,48,48,480))=="ILLEGAL"&&std::string(legal68(68,0,48,480))=="UNKNOWN";
             bool packetOK=packetMatchesMappedPeriod(44100,62,0)&&packetMatchesMappedPeriod(96000,136,0)&&!packetMatchesMappedPeriod(48000,480,0)&&!packetMatchesMappedPeriod(44100,68,0)&&packetMatchesMappedPeriod(48000,20,sdpcm::Eos)&&!packetMatchesMappedPeriod(48000,69,sdpcm::Eos)&&!packetMatchesMappedPeriod(0,0,0);
             bool ok=!esc&&!deadline&&spoolOK&&decodeOK&&mapOK&&packetOK&&physicalNameOK;std::ofstream f(root/L"SelfTest.txt");f<<"mock_supervisor="<<(ok?"PASS":"FAIL")<<"\nmock_ESC="<<esc<<"\nmock_DEADLINE="<<deadline<<"\nspool="<<spoolOK<<"\ndecode="<<decodeOK<<"\nmap_and_legality="<<mapOK<<"\npacket_mapping="<<packetOK<<"\nphysical_name_normalization="<<physicalNameOK<<"\n";rc=ok?0:1;
