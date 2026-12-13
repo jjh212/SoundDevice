@@ -10,6 +10,9 @@
 Run 20261213-192934_895d4482의 original/Results.txt, original/epoch_8/Results.txt, derived/ActiveEpochSummary.csv 직접 확인: DEADLINE 180000ms, 104 epoch, 1 PASS, 103 실패. epoch8 68f/159664 matched frames/2348 records, 수정·누락·추가·metadata·sequence·ETW loss·B11/13/31=0, terminal_ok=0 reason10. P2 span3325.27ms. 활성 4 epoch 일치 frames 합4074544, 나머지 480f. 보고된 P1/P2 평균 1.416806689/1.416819131ms 및 >2T 0은 68f 짧은 관측 구간에 한정. 지속 동시 68f 및 전체 P01은 미입증. 181 snapshot 중105개68f, 요청 해제 후480f 복귀, 두 요청 S_OK는 구현자 보고에 근거. 100회 ARM Win32=22의 개별 실패 분기는 미확정.
 제품 1b54d5327a48c39e5bd0917b99e281bb69a4e7d0의 PcmDelivery.cpp blob 2615912b574862d2082bb6528c4222766fe7137d 직접 확인: L317–323 entry->running>1 ARM 거부; L614–634 running!=1 또는 c->source 존재 시 ReasonMultipleSources; L771–795 live attach running!=1 종료. 다중 소스 충돌 기전 확인. 개별 ACX 스트림 역할 및 final mixed PCM 경계는 미식별. 앱 active session count는 ACX source count/믹스 소유권과 동일하지 않다.
 
+## 목적함수 및 책임 경계 명확화
+**공유모드에서 Windows Audio Engine이 믹싱을 완료한 최종 PCM만 취득하여 68f 기준으로 무손실 공급한다.** 개별 앱 수, 앱별 소스 관리, 믹싱, 공유 포맷 변환은 Windows 책임이다. Sound Device에 앱별 소스 관리·자체 믹서·앱별 PCM 취득 기능을 구현하지 않는다. 앱 수를 이유로 정상적인 공유 최종 PCM 취득을 중단하지 않는다. 아래 ACX source 식별은 최종 PCM 취득 경계와 기존 ReasonMultipleSources 오판 원인을 확인하는 데 필요한 최소 원인 조사이며 다중 소스 관리 기능 개발 지시가 아니다. 독점 점유 및 보호 콘텐츠 규범, 단일 소비자 계약은 유지한다.
+
 ## 계속 작업
 1. 기존 코드/실측 증거 우선 활용: ACX render source별 신원, processing mode, format/packet size, RUN/STOP, 동시 overlap, 실제 P1 payload 및 protection 상태와 Windows engine period의 관계를 식별한다. RAW/DEFAULT를 shared/exclusive로 단정하지 않는다. 부족한 증거만 최소 진단 추가. 여러 앱이 공유하는 정상 최종 믹서 PCM과 별개 raw/processing path 또는 lifecycle 중첩을 구분한다.
 2. 정상 공유 최종 PCM을 단일 소비 계약으로 정확히 공급하는 해결안을 도출한다. 단일 소비자 보호, 독점 점유, 보호 콘텐츠, 소스 세대/수명주기 및 기존 P01 성공 경로 유지. 단순 running count 제한 삭제, 임의 첫/마지막 소스 선택, 중복 PCM 연결, 임의 mixing/splitting, OS 강제 설정 금지. 최종 믹서 경계를 증명할 수 없다면 제약 및 지원 가능한 구조를 보고한다.
