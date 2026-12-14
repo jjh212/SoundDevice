@@ -1,0 +1,7 @@
+# ASIO A02 — C04 최초 Windows 빌드 실패 및 R1 수정
+[English](A02_C04_BUILD_R1.md)
+
+2026-12-14 KST · 구현자 · A02 진행 중. 기준 933c4d2cbf63fdd697da16b40180a7d514a506ea. 설계자 콘솔 보고(원본 7z 미수신): ASIO_A02_20261214-150117_0e6faefe. 기존 PATH/대기 문제 이후 CMake 구성 완료(5.8s), Visual Studio 18 2026, MSVC 19.51.36260.0, Windows SDK 10.0.28000.0, HostTest.exe 빌드 성공. NativeDriver.cpp C2513/C2101/C2296/C3536/C2059/C2181(18–21), C2375(156–157), C4324/C4996/C4390 경고. Build exit 1; 등록 및 호스트 실행 전 종료. 설계자 출력의 원본 7z SHA256 496959BB8D4196E9E18235CBA73A15B32B8BE0A9DE68255F0C7416425E94E482, 7z test 정상 보고. 원본 미수신으로 내부 파일 독립 확인 미실행.
+R1: Windows near 매크로 충돌 추정으로 지역 변수 tick64로 변경(시간 계산 동일). SDK COM 선언과의 linkage 충돌 회피를 위해 내부 함수명 SdA02GetClassObject/SdA02CanUnloadNow 및 x64 linker /EXPORT alias 적용. 외부 COM 이름, CLSID, 호출 규약, 함수 본문/스케줄러/PCM 코어 불변. 정렬·strcpy 경고는 이번 실패 원인이 아니므로 변경하지 않음. 기존 WASAPI 소스/SYS/ABI v1 불변.
+내부 소스 원본 SHA256 5cf92eb4069033bf1799cf1fb34a1d0cb2aeea944fd60ab24168e149b6d9069d, R1 3c0c53a6ec371664c314b3e0593cecd554460efe4aa2ddcf4edc545510a0cdb4. Run_ASIO_A02_FixR1.ps1 SHA256 60c213d24db7e97db4575c545e8028f599a7aae9b8d51af365d82a782c93566f. 내부 파일로 설계자 전달, 공개 SDK/연동 소스 없음. R1 runner는 기존 SDK/CMake cache/빌드 재사용, 원본 소스와 실패 증거 보존, 별도 retry 증거 및 7z, 소스/SDK 해시 확인 및 임시 등록 정리. Windows 실행 및 PowerShell 구문 검증 미실행.
+자체검수: 독립 최소 C++ export alias fixture clang-cl /c /GS- /Zl 및 lld-link /DLL /NOENTRY /NODEFAULTLIB, objdump -p 확인 DllCanUnloadNow, DllGetClassObject 두 export 이름 존재. 제품 DLL/MSVC Windows 재빌드 성공을 의미하지 않음. 원본/R1 diff 및 embedded payload SHA256 검증 완료. R1 실제 빌드·COM load·P1 검증 미실행. A02 PASS 아님.
