@@ -1,0 +1,21 @@
+EXP-ASIO-A03-C01/C02
+Linux x86_64; C++20; synthetic PCM/ticks, no actual ASIO host.
+g++ (Debian 14.2.0-19) 14.2.0
+clang version 17.0.0 (https://github.com/swiftlang/llvm-project.git 10999b6d034fe318f3d56c83bddb6572593a8bb0)
+CaptureCore.h unchanged Git blob 43a5e63d7e2c9619431805c021013725d385f159
+AsioSupply.h SHA256 82a64ae8f4d2e361154c08105d608dc90d23c43ce2ed7fa585762eea932e237f
+AsioSupplyTest.cpp SHA256 90b2cc7a9dc51302c66c188daac2be794c7c4f1f844c603de386cb7c3dc128d5
+AsioSharedQueue.h SHA256 6eb709cf21c7f38387a6968abff4453c70451aa51b4a1780e69a854ba85a5235
+AsioSharedQueueTest.cpp SHA256 e78cb3baeb8b66ccdf8050ba45b2b2906b239f762e47129d874027a300f85f9f
+
+g++ -std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror AsioSupplyTest.cpp -o supply-test && ./supply-test
+PASS 48 synthetic rate/H combinations; 3603680 frames, 28829440 exact bytes, 26012 records; tail, provenance, sequence, backpressure, abort and restart
+clang++ -std=c++20 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined AsioSupplyTest.cpp -o supply-test-san && ./supply-test-san
+PASS 48 synthetic rate/H combinations; 3603680 frames, 28829440 exact bytes, 26012 records; tail, provenance, sequence, backpressure, abort and restart
+g++ -std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror AsioSharedQueueTest.cpp -o queue-test && ./queue-test
+PASS separate POSIX consumer, read-only data mapping, 128000 frames, 1024000 exact bytes, 1883 records including tail
+PASS stale nonce, bounded full, accepted prefix byte preservation, abnormal terminal, invalid credit
+clang++ -std=c++20 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined AsioSharedQueueTest.cpp -o queue-test-san && ./queue-test-san
+PASS separate POSIX consumer, read-only data mapping, 128000 frames, 1024000 exact bytes, 1883 records including tail
+PASS stale nonce, bounded full, accepted prefix byte preservation, abnormal terminal, invalid credit
+All four compiler/test commands exit 0.

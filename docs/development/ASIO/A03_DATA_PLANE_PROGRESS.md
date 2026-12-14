@@ -1,0 +1,19 @@
+# ASIO A03 — Separate supply schema, reblocking and shared-memory data-plane self-check
+[한국어](A03_DATA_PLANE_PROGRESS_KO.md)
+
+2026-12-14 KST · Implementer · A03 in progress, not completion/independent approval request.
+[Authorization](A02_C04_R1_INDEPENDENT_REVIEW.md), [A03](A03.md), baseline f37966a646ff95be6cb4e941f0e550fc667b681e, codex/asio-development.
+Preserve successful A02 C04-R1 path, existing WASAPI product/e02, SYS and ABI v1. SDK 2.3.5/integration code/binary disclosure restrictions remain. Changes limited to original SDK-independent data plane and tests.
+
+## Implementation
+product/asio/AsioSupply.h: separate ASIO schema v1 (not PCM ABI v1), stereo PCM32LE, epoch/sequence/firstFrame/rate/hostFrames/frequency, host generation/hostOffset/frames/P1 QPC/completion-proof spans. Separate H/S, S=round(rate*68/48000), exact byte reblocking, normal shortTail only actual remaining frames; fault cannot become normal terminal; Validator checks sequence/range/time/residue/format. Unused structure array space is not transmitted PCM; only frames*8 is payload.
+product/asio/AsioSharedQueue.h: fixed 64-slot shared memory, separate data/credit pages, x64 same-ABI candidate, lock-free atomic_ref acquire/release, producer-only data writes, separate consumer credit, epoch/nonce, monotonic credit, no overwrite on full, terminal and accepted-prefix preservation. Span 32B/Record 5024B static assertions. OS control plane/ACL and malicious-peer handling unimplemented. Linux read-only data mapping verified; Windows memory model/mapping/handles/access/notification/process-death verification OPEN. Queue capacity 64 is a candidate, not performance/latency PASS.
+No changes to product DLL/real-time callbacks/P1 evidence connection. Removal of product SdA02Attach dependency, SDK synchronous/asynchronous/late and unsupported-host ownership, actual QPC frequency/P2 read QPC, Windows independent consumer and ACL/peer crash recovery remain. No duplicate A04 180s trials.
+
+## EXP-ASIO-A03-C01/C02 self-check
+Linux x86_64 container, GCC 14.2.0, Clang 17.0.0, C++20. Synthetic PCM and timestamps with assumed 10MHz QPC. Not actual ASIO host, Windows scheduler, load or long-run trials.
+C01: eight rates × six H (32,64,68,72,128,4096) × 101 blocks, 48 combinations, all 3,603,680f/28,829,440B/26,012 records exact. Rate mapping, residue, generation spans, sequence, timestamp alteration rejection, saturation, abort, restart. No actual host negotiation claim.
+C02: Linux fork separate process, shared mmap, child mprotect PROT_READ, separate credit page. 48kHz H128 S68, 1000 blocks/128,000f/1,024,000B, 1,883 records (1,882×68 + 24f tail), normal terminal and actual child exit 0, all bytes exact. Stale nonce, invalid credit, 64-slot saturation, prefix preservation and abnormal terminal. Simulated absent consumer/no returned credit, not actual forced peer-death/recovery. Fork-inherited mapping is not Windows independent EXE/ACL evidence.
+Both GCC -Werror and Clang -Werror ASan/UBSan exit 0. Reproduce in product/asio for AsioSupplyTest.cpp and AsioSharedQueueTest.cpp: g++ -std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror <file> -o <test>, execute; clang++ -std=c++20 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined <file> -o <test-san>, execute. Added CMake test registration (changed CMake/MSVC invocation untested).
+Source Git blobs: CaptureCore.h 43a5e63d7e2c9619431805c021013725d385f159 (unchanged A02), AsioSupply.h fe8e937324a483e6401b1573f016904870c7307a, AsioSupplyTest.cpp eda081dacac147f935369b888086a9df9af4310c, AsioSharedQueue.h e6083b1dd170d3f3752e1ac4bc3051365987e5f3, AsioSharedQueueTest.cpp cc8a4973185e6d6b7a1440a8f4f7c4c190f9d2b3.
+[Run record](../../../experiments/ASIO/A03/C01_C02/self-check.txt). A03 actual P01/P2/Windows/host trials unexecuted. Retain existing A02 field PASS scope. Implementer self-check PASS limited to synthetic data plane.
