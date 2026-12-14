@@ -1,0 +1,12 @@
+# ASIO A02 — C04-R1 독립 검증 및 A03 착수 승인
+[English](A02_C04_R1_INDEPENDENT_REVIEW.md)
+
+2026-12-14 KST. [구현자 제출](https://github.com/jjh212/SoundDevice/blob/ddc8cf861fcc8e53656764c35202c2732353dd92/docs/development/ASIO/A02_C04_R1_FIELD_RESULT_KO.md). 판정: 제출 증거 범위에서 A02 기준 호스트 취득 기능 통과 인정, A03 착수 승인. 일반 호스트 호환성/전체 P01/성능/릴리스 PASS 아님.
+
+## 독립 확인 범위
+A02 승인 8727e3446ca24fce7954ce1f9e2c877643cfd104 대비 제출 커밋 compare: 5 commits, 14 added files, 기존 product/e02 변경 없음. 공개 CaptureCore.h 43a5e63d7e2c9619431805c021013725d385f159 및 CaptureCoreTest.cpp 2b1c07e8fef1b87e37b2809e774980cabb83a6bd 소스 검토: 직렬 producer/단일 consumer, 완료 소유권 ticket, 순서·크기·시각·포화·미완료 fault, 원본 planar→interleaved 바이트 복사, release/acquire 및 quiescent reset 전제, 기존 68f 매핑. 코어 pop은 P2 아님. 공개 C01 실행 기록 확인(독립 재실행 아님). C02/C03 SDK 헤더 결합/합성 시험 및 C04 최초 빌드 오류/R1 수정 이력, 한영 결과서 확인.
+C04-R1 제출 보고: Windows x64 Release, build exit 0, HostTest exit 0, 오류0/경고7, COM CoCreateInstance, 48kHz stereo PCM32LE H=128f, 각 3초 2 cycle, bufferSwitch/timeInfo, 동기 outputReady/prefill, 정상 stop/dispose/restart. 보고 수치 산술 재계산: 1126×128=144128f, 1127×128=144256f, 합 2253 blocks/288384f/2307072B; 일치100%, 변조·누락·중복·역순0은 구현자 원본 전수 비교 보고. 원본 7z SHA256 B50B769E35512BCF41F1D72DF1B64FA40AAAC4A91C66D89ED7D989D168BDA656. GitHub 비공개 SDK 연동 소스/실측 원본 및 바이너리 접근 불가, 현재 파일 검색 및 작업 컨테이너에서도 원본 미확보. 독립 PCM 전수 재비교, Windows 빌드/로드 재실행, R1 비공개 diff/해시, 실제 레지스트리 상태 및 binary hash 독립 확인 미실행. 원본 비공개 보존 유지, A03 통합 검증에서 공유 허용 원자료를 함께 확인; 별도 재시험/중복 제출 요구 없음. 현재 검증 범위 명시하고 개발 진행.
+QPC frequency 미기록: tick 수치만 인정, ms/2T/클럭 드리프트 확정 금지. P1 fixture와 P2 독립 소비는 구분. 128f 실측은 호환 후보이며 32/64/68/72f 및 다른 rate의 실측 증거 아님.
+
+## A03 구현 지시
+기존 [A03](A03_KO.md) 계약 적용. R1 성공 경로 보존, SdA02Attach 시험 전용 의존을 제품 독립 ASIO transport/consumer 연결로 대체(기존 fixture는 시험용 유지 가능). 일반 ASIO 호스트가 전용 내부 attach 호출 없이 정상 start/stop/restart할 수 있게 하며 실제 P1→독립 프로세스 P2 전수 비교. SDK 2.3.5 실제 소유권 규범에 따라 동기/비동기/late outputReady 및 미지원 host 경로의 유효 완료 세대, 마지막 half/tail, quiescence를 검증; 불확정 데이터는 fault 및 미지원/OPEN으로 기록, 무음 삽입/삭제/가짜 완료 금지. 초기 H=128f R1 성공 기준과 S=68f reblock, residue/terminal short record, per-span P1 QPC, 실제 P2 read QPC 및 QueryPerformanceFrequency를 같은 증거에 기록. P01 100%, 변조·누락·중복·역순·비정상 중단0. 별도 schema/ACL/credit/epoch, bounded queue, peer exit·recovery, 독립 소비자 실제 프로세스, no fixture bypass. 기존 WASAPI SYS/ABI v1 불변. A04 32/64/68/72f 및 180초/rate/P02~P06 시험은 예정대로 유지; A03에서 불필요한 중복 장기 시험 요구하지 않음. A05 실제 앱, A06 교차 점유 검증 유지. 기존 자체 복구/단일 실행/7z 규범 및 라이선스 공개 제한 유지. 계약 체결·배포 권리·서명 미확정 OPEN. 한영 검증요청서와 실제 고정 소스/산출물 신원, 공유 허용 원자료, 실패/OPEN 제출. 실제 문제가 있으면 최소 수정하고 정상 복구 후 계속한다.

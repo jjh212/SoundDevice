@@ -17,3 +17,6 @@ No enforced implementer time allocation. After A01 design approval progress by i
 
 ## ASIO objective correction — 2026-12-14
 Apply the final correction in the [device/rhythm-game contract](RHYTHM_GAME_CONTRACT.md). Compatibility expansion is the objective; preserve the existing 68f delivery baseline and P01. Minimum-buffer competition at 32/64f is outside mandatory current development. Do not treat the 32f user synchronization report as PCM/clock fault evidence. Verify actual supported host buffers only as needed. Preserve T02 handover and T03 resumption after A05.
+
+## A02 independent review and A03 start — 2026-12-14
+Apply the latest verdict and detailed execution rules in [A02 C04-R1 independent review and A03 authorization](A02_C04_R1_INDEPENDENT_REVIEW.md). A02 reference-host acquisition function pass recognized within submitted evidence; A03 authorized. Inherit A01 design PASS and confirmed D1–D3. Retain A04 32/64/68/72f comparison. Full P01/general host/release unverified. This supersedes prior schedule status.
