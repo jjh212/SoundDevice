@@ -16,7 +16,7 @@
 C03 adapter.beforeSwitch는 pending_을 priorHalfReleased로 복사. driver.run은 예정 switch만으로 이 함수를 호출. 따라서 정상적인 제시간 처리 host에서는 prior-half 경로를 사용할 수 있으나 미완료/지연 쓰기까지 무손실 보장할 수 없음. 별도 내부 EXP-ASIO-A03-C05-OWNERSHIP-AUDIT 합성 반례: H128, prefill 정상, half0에서 각 channel 512B 중 앞256B만 의도 값으로 기록한 후 다음 switch 호출. 실제 동시 쓰기 없이 128f를 accepted로 반환하고 1024B 중 512B가 완성될 의도 데이터와 다름. Proof::priorHalfReleased. 이후 미완료 tail stop 거부는 앞선 잘못된 취득을 소급 제거하지 못함. 실제 Windows/일반 앱 장애 관측이 아니라 완료 증거 부족의 재현 가능한 합성 반례. 동기 explicit completion C03 성공 경로 반박 아님.
 실제 SDK 헤더 + 동결 C03 adapter/core 그대로 GCC C++20 -O2 -Wall -Wextra -Wpedantic -Werror 및 Clang C++20 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined 빌드/실행 각각 exit0, 동일 출력:
 COUNTEREXAMPLE: scheduled switch accepted 128f with 512/1024 bytes not matching intended completed block; no completion proof beyond deadline
-내부 OwnershipCounterexample.cpp SHA256 eb48c33a6c342a424788e3c05b2cdd719b4df7f093a986e7b80fa8. 테스트 실행 성공은 제품 합격이 아니라 반례 재현 성공. 공개 SDK/연동 소스 없음. C03 제품 수정 없음.
+내부 OwnershipCounterexample.cpp SHA256 eb48c33a6c342a424788e3c05b2cdd719b4df7f86b5a1bf5f093a986e7b80fa8. 테스트 실행 성공은 제품 합격이 아니라 반례 재현 성공. 공개 SDK/연동 소스 없음. C03 제품 수정 없음.
 추가 정적 확인: C03 outputReady inactive probe ASE_OK, callback lane 및 inCallback 검사, 중복 ready 거부. 다른 thread/지연 통지 C04 거부 확인. 그러나 동일 lane의 다른 세대 통지를 구별할 인자가 없고 latency getter는 frames_ 고정. 일반 async/late/no-ready 정상 지원 및 latency 계약 OPEN. 미확정 최종 half를 가짜 완료로 만들지 않음.
 ## 3. 권한·종료 계약 감사
 WinTransport는 현재 user+SYSTEM protected DACL, local-only pipe 및 remote reject, 실제 PID/동일 SID/session 확인, 별도 anonymous data/credit, 제한 access handle 전달. C03 data write map 거부, C04 bad hello/second peer/peer death/full recovery 실측. 다른 user/session/remote 부정 시험은 없음. 동일 사용자 악의적 peer를 막는 완전한 보안 경계 아님. grant 전 duplicate 실패 시 revoke, grant 전송 시작 뒤 peer 소유권으로 넘기므로 ack 실패 또는 수신 전송 실패 때 살아 있는 peer가 일부 remote handles를 남길 수 있음; 실제 누수량 미측정. pipe 연결 해제만으로 peer 사망 판정 불가. 정상 terminal publication이 awaitDrain보다 앞서므로 drain 실패 시 producer stop 오류와 consumer terminal 관측을 구분할 필요. 해당 정적 잔여 사항이 C03/C04 정상 실측을 무효화하지는 않음. 권한/종료 계약 전체 PASS 아님.
@@ -26,3 +26,6 @@ WinTransport는 현재 user+SYSTEM protected DACL, local-only pipe 및 remote re
 3. ACL/handshake 실패 handle 정리 및 terminal/drain 합의의 추가 검증 범위 확정 요청. 기존 정상 시험 반복 대신 필요한 경우 해당 경계만 새 시험.
 4. 기존 A04 32/64/68/72f 및 180초/rate/성능, A05 실제 앱, A06 cross API, 계약 서명·배포 권리 OPEN 유지.
 구현자 판정: C03·C04 PASS 범위 보존, 일반 완료 소유권/전체 권한 계약 미확정으로 A03 전체 완료 판정 보류. 새로운 Windows 실측 또는 제품 변경 없음.
+
+## 정정 이력 — C05
+실제 보존 원본 1289 bytes를 재해시하여 eb48c33a6c342a424788e3c05b2cdd719b4df7f86b5a1bf5f093a986e7b80fa8 확인. 이전 KO eb48c33a6c342a424788e3c05b2cdd719b4df7f093a986e7b80fa8는 오기, EN은 일치. 기존 제출 고정 커밋 보존. [C05 수정 후보](A03_C05_FIELD_PREPARATION_KO.md).

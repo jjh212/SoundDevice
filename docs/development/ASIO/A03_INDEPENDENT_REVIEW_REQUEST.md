@@ -28,3 +28,6 @@ WinTransport has current user+SYSTEM protected DACL, local pipe and remote rejec
 3. Decide required additional ACL/failed-handshake handle cleanup and terminal/drain agreement verification. If necessary test only relevant boundaries, not repeat successful normal tests.
 4. Keep A04 32/64/68/72f and 180s/rate/performance, A05 actual apps, A06 cross API, contract signature and distribution rights OPEN.
 Implementer verdict: retain C03/C04 PASS scope; hold full A03 completion because general completion ownership/full access contract unresolved. No new Windows field trial or product modification.
+
+## Correction history — C05
+Rehashed retained 1289-byte original: eb48c33a6c342a424788e3c05b2cdd719b4df7f86b5a1bf5f093a986e7b80fa8. Prior KO eb48c33a6c342a424788e3c05b2cdd719b4df7f093a986e7b80fa8 was a transcription error; EN correct. Original fixed submission commit retained. [C05 candidate](A03_C05_FIELD_PREPARATION.md).
