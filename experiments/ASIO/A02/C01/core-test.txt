@@ -1,0 +1,20 @@
+EXP-ASIO-A02-C01
+Source blobs:
+CaptureCore.h 43a5e63d7e2c9619431805c021013725d385f159
+CaptureCoreTest.cpp 2b1c07e8fef1b87e37b2809e774980cabb83a6bd
+CMakeLists.txt bd52904f897be86d0bc0f6265a7da095ce568e69
+Environment: Linux container, C++20, synthetic timestamps.
+g++ (Debian 14.2.0-19) 14.2.0
+clang version 17.0.0 (https://github.com/swiftlang/llvm-project.git 10999b6d034fe318f3d56c83bddb6572593a8bb0)
+Final command stdout:
+PASS SDK-independent acquisition core: exact bytes, ownership, order, size, incomplete tail, bounded overflow, clock regression, restart, 10000-block ring reuse, mapping and rational ticks
+PASS SDK-independent acquisition core: exact bytes, ownership, order, size, incomplete tail, bounded overflow, clock regression, restart, 10000-block ring reuse, mapping and rational ticks
+Internal ctest changing into directory: /tmp/sd-asio-a02/build
+Test project /tmp/sd-asio-a02/build
+    Start 1: CaptureCoreTest
+1/1 Test #1: CaptureCoreTest ..................   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.01 sec
+Exit 0. No actual ASIO host or Windows test.
