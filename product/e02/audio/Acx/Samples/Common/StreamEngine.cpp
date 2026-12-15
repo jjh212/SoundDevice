@@ -808,13 +808,14 @@ CStreamEngine::ScheduleNextPass()
         }
         const ULONGLONG arm=KSCONVERT_PERFORMANCE_TIME(
             m_PerformanceCounterFrequency.QuadPart,KeQueryPerformanceCounter(NULL));
-        // Never arm before actual safety floor. Use only half the available
-        // slack, capped at T/8 (R2 sampled fast dispatch <54us, median lead
-        // 109..126us; a conservative one-shot probe, not a new guard).
+        // SH02: permit the existing learned lead only while debt remains.
+        // Never exceed the existing EWMA cap or half the actual safety slack.
+        // No debt: preserve rc.5 T/8. No change to repayment or guard logic.
         const ULONGLONG slack=nextPacketTime>max(safe,arm)?nextPacketTime-max(safe,arm):0;
         const ULONGLONG cap=min(period/2,5000ull);
+        const ULONGLONG leadLimit=m_GlitchAdjust?cap:period/8;
         const ULONGLONG lead=returned && !overdue && m_H32LeadEnabled && m_H32NotifyHealthy?
-            min(min(min(m_R5WakeLeadHns,cap),period/8),slack/2):0;
+            min(min(min(m_R5WakeLeadHns,cap),leadLimit),slack/2):0;
         const ULONGLONG target=nextPacketTime-lead;
         const ULONGLONG wait=target>arm?target-arm:1;
         m_H32SelectedHns=nextPacketTime;
