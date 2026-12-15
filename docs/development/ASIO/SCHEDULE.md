@@ -3,6 +3,9 @@
 2026-12-15 designer confirmed. Previous schedule retained in Git history.
 **Objective: Deliver the actual H-frame PCM provided by the host in WASAPI exclusive and ASIO modes unmodified, losslessly and with normal continuity under S=H. Prioritize delivery stability, minimize capture/delivery delay and resource cost, and verify D3 first-active ownership, normal refusal of later arrivals and recovery in a new epoch after release on the same Sound Device.**
 
+## Latest designer change — 32-combination test
+[Latest A06-02 directive](A06_02.md): 32/64/128/256f at 48kHz, eight proportionally mapped rates, 32 combinations each30s (16min pure observation), automated independent WASAPI exclusive host in one command. Neither 256f nor 2048f is a cap. Actual H=S, report unsupported/different negotiations separately. No manual settings/load/intermediate approvals. Overrides prior single30s/matrix prohibition only for this path. Retain A06-01 and 03–06.
+
 | Prior step | Inherited status |
 |---|---|
 | A01–A03 | Inherit prior approvals/actual verification scope |
@@ -13,7 +16,7 @@
 | Order | Step directive | Objective | Status |
 |---|---|---|---|
 | A06-01 | [WASAPI exclusive S=H correction](A06_01.md) | Complete product delivery of actual completed WASAPI exclusive H-frame host blocks under S=H without alteration, preserving existing shared and ASIO behavior. | Start |
-| A06-02 | [WASAPI exclusive standalone field test](A06_02.md) | Verify actual H=S and P01 for WASAPI exclusive in a 30-second field observation. | Pending |
+| A06-02 | [WASAPI exclusive 32-combination field test](A06_02.md) | 8 rates × 4 frames each30s, H=S/P01 and P02–06. | Pending |
 | A06-03 | [ASIO standalone field test/evidence inheritance](A06_03.md) | Confirm ASIO S=H normal delivery remains valid on the integrated candidate. | Pending |
 | A06-04 | [WASAPI exclusive first → late ASIO request](A06_04.md) | Retain WASAPI exclusive ownership, normally refuse late ASIO activation, and confirm unchanged first-owner S=H delivery. | Pending |
 | A06-05 | [ASIO first → late WASAPI exclusive request](A06_05.md) | Retain ASIO ownership, normally refuse late WASAPI exclusive activation, and confirm unchanged first-owner S=H delivery. | Pending |
