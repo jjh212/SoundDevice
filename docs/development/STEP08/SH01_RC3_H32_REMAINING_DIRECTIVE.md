@@ -1,0 +1,28 @@
+# SH01-rc.3 — Shared H32 44.1 kHz negotiation and 88.2 kHz clock recovery refinement
+[한국어](SH01_RC3_H32_REMAINING_DIRECTIVE_KO.md) · [rc.2 results](https://github.com/jjh212/SoundDevice/blob/97e6f56c589bf41a6fd9a59b94d6950754f323ca/docs/development/STEP08/SH01_RC2_H32_EXCLUSIVE_REUSE_RESULT.md) · [rc.2 directive](SH01_RC2_H32_EXCLUSIVE_REUSE_DIRECTIVE.md)
+
+2026-12-16 KST · Independent verifier. Designer's target remains H proportional to 32f@48kHz, actual S=H, 0.5ms contract. No premature relaxation.
+
+## 1. rc.2 independent review and disposition
+Product 3bab03b503fd7594a49da7c5d745736a104d9a59, SYS 4d984456c2d9d7ab6be3cf48faa227d7d48207fb9d6b8d25d8c885d530103833. Git comparison shows four changed product files StreamEngine.cpp/h and PcmDelivery.cpp/h. Direct string comparisons to exclusive R3 40c1af2506a141348081195d11a6f4a7741f7967 match H32 timer body (4208 chars), ScheduleNextPass H32 body (3997 chars), and region containing PcmH32RefillState; identical StreamEngine.h blob 4227a93e7b68dfe1a148503f61336f2050895d2e. Confirmed extended H32 representation predicate for integer32/float32 stereo and integer16 stereo. Test source 0339337ae011d3166e05a121b471372904110af6 confirms IAudioClient3 request/current query. Cross-checked all eight rows of private SH01_rc2_8cell_independent_metrics.csv. Seven actual H=S float32 stereo, B63 R3 observed 7/7, single B67/B68 per condition, B11/B13/B31=0, B69=119, B70=0; reported exact P1/P2 40129402 frames. Raw archive materialization not authorized, no direct raw PCM/ETL/binary recheck; judgment limited to report, CSV and Git source review. Reported restoration and DECLARATION_MATCH acknowledged; actual app route/priority follow-up.
+
+| Fs/H | P01 | P2 rate % | peak/final internal debt ms |
+|---|---|---:|---|
+|44100/29|FAIL negotiation|—|—|
+|48000/32|PASS|100.000966|34.4505/0|
+|88200/59|HOLD|99.992576|16.0368/1.8148|
+|96000/64|PASS|100.000284|8.7143/0|
+|176400/118|PASS|100.002183|9.5894/0|
+|192000/128|PASS|99.997893|7.2575/0|
+|352800/235|PASS|100.000819|12.9187/0|
+|384000/256|PASS|100.000006|8.4108/0|
+
+Approve protection of six P01 passing paths and evidence; withhold rc.2 overall adoption/Golden promotion. Matched four completed rc.1/rc.2 conditions P1 >2T 2959→2087(-29.47%), P2 3495→5270(+50.79%), increased P2 short/T12/CPU. Address P02–06 regressions in later supply-stability refinement; no new numeric P01 gate. Preserve exclusive and shared 68f Goldens.
+
+## 2. rc.3 implementation — only two unresolved conditions
+- Separate candidate based on rc.2 product 3bab03b503fd7594a49da7c5d745736a104d9a59. Preserve six passing R3 paths, constants, lifecycle/refill/PCM/ABI and evidence. No modifications to existing exclusive R3/shared Golden packages.
+- 44.1kHz/29f: rc.1 and rc.2 native float32 mix, min23/fundamental1/legal; rc.2 IsFormatSupported S_OK and MATCH_FORMAT=0 yet InitializeSharedAudioStream 0x88890016(AUDCLNT_E_BUFFER_SIZE_ERROR). Failure before initialization success; distinguish from R3 scheduling. Microsoft IAudioClient3 documentation https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient3-initializesharedaudiostream (checked 2026-12-16): buffer computed from requested period, legal requests satisfy min/max/fundamental. Internal cause of this HRESULT not established. Narrow cause with actual initialization stage results, whether ACX AllocateRtPackets reached, actual packet bytes/count/MDL/offset and status, engine/mix/format/session/period contract evidence; make minimal necessary fix. No speculative format substitution, removing safety checks or forced Windows settings. Retain requested/actual H29, no larger substitute. Minimal evidence-based negotiation path change allowed; verify actual shared engine H=29 and ACX H=S29.
+- 88.2kHz/59f: completed exact PCM, B11/B13/B31=0; B53 1347, B55 13995, actual debt added/repaid 10694812/10676664hns, remaining18148hns(1.8148ms), P2 drift2.227059ms. Analyze final overdue/repayment time series; preserve R3 safety spacing/refill/lead/debt definition. If needed permit one candidate reusing bounded T/4 repayment previously successful in ASIO rc.4 for actual debt recovery only (different rate/boundary, no guarantee of transfer). T/8→T/4 only when healthy notify, nonoverdue, bounded by actual debt and safe slack, precisely scoped to 88200/59 H32. If analysis indicates inappropriate, choose minimal fix within existing R3 recovery and document evidence. No changes to other conditions/exclusive behavior, new timer/recovery architecture or universal preventive lead change. Do not disguise interruptions or excessive P2 short regression as improvement.
+
+## 3. Measurement and submission
+One candidate; 44100/29 and 88200/59, 30s each (60s total), one command/build/sign/install, automatic sequence/restoration/collection. Same host/environment/deterministic nonzero signal/boundaries. Actual H=S and R3 activation/B67/B68, P01 full exact/normal time-axis/termination/restoration; all P02–06 with rc.2 comparison. Record 44.1 failure boundary/HRESULT and continue 88.2 if safe. No repeat of six passing conditions, H48/H64/exclusive tests, external load, separate execution approvals or unbounded retry. Preserve six prior and two new evidence identities separately; no claim one binary has measured 8/8. Confirm protected paths by actual diff. Existing contract/restoration, native 7z -t7z -v400m Full/Review SHA256 and bilingual report. Implementer requests review. Target relaxation, Golden promotion, final integration and product Requester policy remain separate decisions.
