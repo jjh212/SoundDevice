@@ -82,3 +82,6 @@ Register pinned product SHA, actual changes or evidence that no change is requir
 
 ## Resumption condition after ASIO fork — 2026-12-14
 On codex/asio-development inherit WASAPI T01/T02 normal-delivery PASS. Defer T03–T08 until [ASIO A01–A05 catch-up](../ASIO/SCHEDULE.md) completes and independently passes. Resume original T03–T08 on same product with [A06 integrated testing](../ASIO/A06.md). Preserve original objectives, mandatory requirements and OPEN items.
+
+## Independent mode Golden versions (2026-12-15)
+[Four-mode Golden registry](../CAPTURE_MODE_GOLDEN_REGISTRY.md) assigns ASIO v1.0.0, WASAPI-EX v1.0.0, WASAPI-SH v1.0.0, WIN-SH v1.0.0 separately. See registry for frozen identities, validated scope and protected prior successes. No new field test or product change.

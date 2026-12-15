@@ -36,3 +36,6 @@
 
 ## 최신 결정 — A06-02-R3 채택 및 현 단계 동결 (2026-12-15)
 [R3 독립 검증 및 ASIO/WASAPI 독점 증거 동결](A06_02_R3_H32_INDEPENDENT_REVIEW_FREEZE_KO.md). R3 H32 P01 8/8, 정상 평균 공급률 및 종료 debt0, 채택. 기존1ms H64/128/256 24/24와 합산 조건 성공32/32(동일 바이너리 아님). ASIO adaptive48k4/4 및 별도 S64 8rate8/8 보존. 설계자 오늘 범위 종료, A06-03~06 대기, 추가 실험 없음. 제품 릴리스 및 공통 표준 확정 아님.
+
+## 모드별 Golden 독립 버전 관리 (2026-12-15)
+[4개 취득 모드 Golden 관리대장](../CAPTURE_MODE_GOLDEN_REGISTRY_KO.md)에 ASIO v1.0.0, WASAPI-EX v1.0.0, WASAPI-SH v1.0.0, WIN-SH v1.0.0을 각각 지정. 성공 범위와 동결 신원/이전 성공 보호 기준은 관리대장 참조. 추가 실측/제품 변경 지시 없음.

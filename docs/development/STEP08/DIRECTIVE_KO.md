@@ -82,3 +82,6 @@ T08 — foobar2000에서 D2R 독점 재생을 먼저 시작한 후 TIDAL에서 D
 
 ## ASIO 분기 후 재개 조건 — 2026-12-14
 codex/asio-development에서 WASAPI T01·T02 정상 공급 PASS 계승. [ASIO A01~A05 추격](../ASIO/SCHEDULE_KO.md) 완료 및 독립 승인 전 T03~T08 보류. 이후 [A06 통합 시험](../ASIO/A06_KO.md)으로 기존 T03~T08을 동일 제품에서 재개. 기존 시험 목적·필수 요건 및 OPEN 유지.
+
+## 모드별 Golden 독립 버전 관리 (2026-12-15)
+[4개 취득 모드 Golden 관리대장](../CAPTURE_MODE_GOLDEN_REGISTRY_KO.md)에 ASIO v1.0.0, WASAPI-EX v1.0.0, WASAPI-SH v1.0.0, WIN-SH v1.0.0을 각각 지정. 성공 범위와 동결 신원/이전 성공 보호 기준은 관리대장 참조. 추가 실측/제품 변경 지시 없음.

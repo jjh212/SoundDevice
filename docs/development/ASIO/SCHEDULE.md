@@ -36,3 +36,6 @@ Each needed field observation 30s, one condition at a time. Stage01 implementati
 
 ## Latest decision — A06-02-R3 adoption and current-stage freeze (2026-12-15)
 [R3 independent review and ASIO/WASAPI exclusive evidence freeze](A06_02_R3_H32_INDEPENDENT_REVIEW_FREEZE.md). R3 H32 P01 8/8, recovered average rate and final debt0, adopt. Together with prior1ms H64/128/25624/24, all32 conditions have success evidence (different binaries). Preserve ASIO adaptive48k4/4 and separate S64 eight-rate8/8. Designer's scope today closed, A06-03–06 pending, no additional tests. Not release or common standard finalization.
+
+## Independent mode Golden versions (2026-12-15)
+[Four-mode Golden registry](../CAPTURE_MODE_GOLDEN_REGISTRY.md) assigns ASIO v1.0.0, WASAPI-EX v1.0.0, WASAPI-SH v1.0.0, WIN-SH v1.0.0 separately. See registry for frozen identities, validated scope and protected prior successes. No new field test or product change.
