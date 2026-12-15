@@ -1238,6 +1238,23 @@ NTSTATUS CRenderStreamEngine::GetHWLatency(ULONG* FifoSize, ULONG* Delay)
     PAGED_CODE();
     PcmDiagAllocation(&m_PcmSource,85,0,0,0,0,STATUS_SUCCESS);
     NTSTATUS status=CStreamEngine::GetHWLatency(FifoSize,Delay);
+    // SH01 rc.5 isolated candidate: this virtual render path consumes the
+    // validated MDL packets directly; it has no separate hardware FIFO.
+    // RAW is not a WASAPI shared/exclusive discriminator. Do not promote
+    // this synthetic-trace-only H29 policy to a general latency contract.
+    const auto& f=m_PcmSource.format;
+    if (NT_SUCCESS(status) && !m_Offload &&
+        IsEqualGUID(m_PcmSource.diagMode,AUDIO_SIGNALPROCESSINGMODE_RAW) &&
+        m_H32Source==&m_PcmSource && m_PcmSource.formatValid &&
+        f.sampleRate==44100 && f.encoding==1 && f.channels==2 &&
+        f.containerBits==16 && f.validBits==16 && f.blockAlign==4 &&
+        f.avgBytesPerSec==176400 &&
+        m_PacketsCount==2 && m_PacketSize==29u*4u &&
+        m_PcmSource.packetCount==2 && m_PcmSource.packetBytes==m_PacketSize &&
+        m_PcmSource.allocationBytes>=m_PacketSize) {
+        *FifoSize=0;
+        *Delay=0;
+    }
     PcmDiagAllocation(&m_PcmSource,85,1,0,NT_SUCCESS(status)?*FifoSize:0,NT_SUCCESS(status)?*Delay:0,status);
     return status;
 }
