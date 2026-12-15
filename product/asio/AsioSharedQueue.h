@@ -6,7 +6,7 @@
 #include <atomic>
 #include <cstddef>
 namespace sd::asio_supply {
-constexpr std::uint64_t queueMagic=0x315053414d435044ull;
+constexpr std::uint64_t queueMagic=0x325053414d435044ull;
 constexpr std::size_t sharedSlots=64;
 static_assert(std::atomic_ref<std::uint64_t>::is_always_lock_free);
 struct alignas(64) DataPage {
@@ -20,7 +20,8 @@ struct alignas(64) CreditPage {
 };
 static_assert(std::is_standard_layout_v<DataPage> && std::is_trivially_copyable_v<DataPage>);
 static_assert(std::is_standard_layout_v<CreditPage> && std::is_trivially_copyable_v<CreditPage>);
-static_assert(sizeof(Span)==32 && sizeof(Record)==5024);
+static_assert(sizeof(Span)==32 && sizeof(Record)==32864);
+static_assert(sizeof(DataPage)<=UINT32_MAX);
 static_assert(offsetof(DataPage,write)%8==0 && offsetof(CreditPage,read)%8==0);
 // Loads are non-writing; consumer data mapping must be read-only. Atomic refs
 // require same-architecture lock-free mapped-memory support; verify on target.
@@ -35,10 +36,11 @@ class Writer {
     DataPage& d_; const CreditPage& c_;
     std::uint64_t w_{}, priorRead_{}, frames_{};
     bool ended_{};
+    Validator validator_{};
 public:
     Writer(DataPage& d,CreditPage& c,std::uint64_t nonce,std::uint64_t epoch):d_(d),c_(c){
         // Initialize before granting mappings. Never reset a live peer's page.
-        d_={};c={};d_.magic=c.magic=queueMagic;d_.layoutBytes=sizeof d_;c.layoutBytes=sizeof c;
+        std::fill_n(reinterpret_cast<std::byte*>(&d_),sizeof d_,std::byte{});c={};d_.magic=c.magic=queueMagic;d_.layoutBytes=sizeof d_;c.layoutBytes=sizeof c;
         d_.nonce=c.nonce=nonce;d_.epoch=c.epoch=epoch;
     }
     QueueResult push(const Record& r) noexcept {
@@ -46,10 +48,12 @@ public:
         auto ack=load(c_.read);
         if(!d_.nonce||!d_.epoch||c_.magic!=queueMagic||c_.layoutBytes!=sizeof c_||c_.nonce!=d_.nonce||c_.epoch!=d_.epoch||
            ack<priorRead_||ack>w_||w_==UINT64_MAX||r.epoch!=d_.epoch||r.seq!=w_||r.firstFrame!=frames_||
-           !r.frames||r.frames>maxSupply||frames_>UINT64_MAX-r.frames)return QueueResult::invalid;
+           !validShape(r)||frames_>UINT64_MAX-r.frames)return QueueResult::invalid;
         priorRead_=ack;
         if(w_-ack>=sharedSlots)return QueueResult::full;
-        d_.records[w_%sharedSlots]=r;
+        if(!validator_.accept(r))return QueueResult::invalid;
+        auto& slot=d_.records[w_%sharedSlots];
+        std::memcpy(&slot,&r,offsetof(Record,pcm)+std::size_t(r.frames)*8);
         frames_+=r.frames;store(d_.write,++w_);return QueueResult::ok;
     }
     // Only producer calls; snapshot is immutable after terminal release.
@@ -71,6 +75,7 @@ public:
         valid_=nonce&&epoch&&d.magic==queueMagic&&c.magic==queueMagic&&d.layoutBytes==sizeof d&&c.layoutBytes==sizeof c&&
             d.nonce==nonce&&c.nonce==nonce&&d.epoch==epoch&&c.epoch==epoch&&!load(c.read);
     }
+    bool valid()const noexcept{return valid_;}
     QueueResult pop(Record& out) noexcept {
         if(!valid_||fault_)return QueueResult::invalid;
         auto w=load(d_.write);
@@ -81,8 +86,9 @@ public:
             w=load(d_.write);if(w==r_)return QueueResult::terminal;
             if(w<r_||w-r_>sharedSlots){fault_=true;return QueueResult::invalid;}
         }
-        out=d_.records[r_%sharedSlots];
-        if(out.epoch!=d_.epoch||!validator_.accept(out)){fault_=true;return QueueResult::invalid;}
+        const auto& slot=d_.records[r_%sharedSlots];
+        if(slot.epoch!=d_.epoch||!validator_.accept(slot)){fault_=true;return QueueResult::invalid;}
+        std::memcpy(&out,&slot,offsetof(Record,pcm)+std::size_t(slot.frames)*8);
         store(c_.read,++r_);return QueueResult::ok;
     }
     bool normalEnd()const noexcept {

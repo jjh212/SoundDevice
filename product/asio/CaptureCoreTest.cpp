@@ -56,7 +56,7 @@ int main() {
     }
     constexpr std::uint32_t rates[]={44100,48000,88200,96000,176400,192000,352800,384000};
     constexpr std::uint32_t expected[]={59,64,118,128,235,256,470,512};
-    for(unsigned i=0;i<8;++i) { CHECK(rateCandidate(rates[i])); CHECK(supplyFrames(rates[i])==expected[i]); }
+    for(unsigned i=0;i<8;++i) { CHECK(rateCandidate(rates[i])); CHECK(representativeFrames(rates[i])==expected[i]); }
     std::uint64_t tick{};
     CHECK(ticksForFrames(48000ull*180,48000,10000000,tick)&&tick==1800000000ull);
     CHECK(ticksForFrames(64,48000,10000000,tick)&&tick==13333);

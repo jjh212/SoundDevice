@@ -26,8 +26,8 @@ inline constexpr bool rateCandidate(std::uint32_t rate) noexcept {
         if (rate == r) return true;
     return false;
 }
-// ASIO-only target, 64 frames at 48 kHz, round-half-up. WASAPI is separate.
-inline constexpr std::uint32_t supplyFrames(std::uint32_t rate) noexcept {
+// Representative test H only; actual ASIO supply S is the negotiated H.
+inline constexpr std::uint32_t representativeFrames(std::uint32_t rate) noexcept {
     return static_cast<std::uint32_t>((std::uint64_t(rate) * 64 + 24000) / 48000);
 }
 // Exact rational offset, no repeated rounding accumulation. False on overflow.
