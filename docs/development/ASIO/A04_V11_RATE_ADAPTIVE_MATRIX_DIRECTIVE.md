@@ -1,0 +1,32 @@
+# ASIO v1.1.0-rc.1 — Rate-dependent minimum buffer negotiation and integrated 32-condition field-test directive
+[Korean](A04_V11_RATE_ADAPTIVE_MATRIX_DIRECTIVE_KO.md) · [Golden registry](../CAPTURE_MODE_GOLDEN_REGISTRY.md) · [Prior Adaptive approval](A04_SH_ADAPTIVE30_INDEPENDENT_REVIEW.md) · [ASIO schedule](SCHEDULE.md)
+
+2026-12-15 KST · Independent verifier · Designer authorization to resolve ASIO first and register the directive before proceeding. Intake baseline a2074e97da031c645e5e7c3dcbf479850b9a5828. This directive supersedes the previous A06-03-first restart and no-additional-test restriction for this ASIO scope only. Resume A06-03–06 after candidate disposition.
+
+## 1. Objective and baseline
+Negotiate the minimum ASIO host buffer by actual sample rate using the time-proportional 48kHz 32f reference. Accept variable completed host H at or above that minimum and supply original PCM losslessly on its normal timeline with S=H. Field-test all eight rates and four families using one candidate DLL. Preserve ASIO v1.0.0 Golden A04 Adaptive DLL SHA256 9df26707c31f923f94ea6ae88ded001cda502c298bb5847745e9a5cf36585ff6, NativeDriver.cpp f5e6bb8f87aeabc6463e16541d2eb567f6eb834f775bc51620f1a1d0058dc81a, AdaptiveWake.h 1c555997941c8950054f9256a172cd1fd064d4e7313e085c1c43514a5c40b38e, R3Schedule.h a0331ba5e8843bc0cf3d63076a55ccaf718c61dbb9c3afb5857a74c8cb4fa50b and all success/restoration evidence. Use prior S64 eight-rate 180s 8/8, Adaptive 48k 4/4, 80 direct-supply functional and 40 adaptive synthetic successes for comparison/protection, not as a pass of the new candidate's 32 conditions.
+
+## 2. Verified defects and implementation
+The verifier extracted NativeDriver.cpp embedded in Run_ASIO_A04_SH_Adaptive30.ps1: line171 getBufferSize min32/max4096/preferred128/granularity1; lines179–181 createBuffers f<32/f>4096. AsioBufferAdapter.h embedded in the prior A04_H64_S64 runner checks positive size/capacity/supported rate, not a rate-dependent lower limit. Implementer first verifies actual Golden source identity. Public product/asio/AsioSupply.h lines32–33 and61–62 also impose fixed32, preventing 44.1k 29f delivery/validation. CaptureCore.h representativeFrames is an S64 representative test helper. Changing only Native advertisement is insufficient.
+- Hmin(Fs)=floor((32×Fs+24000)/48000), integer round-half-up. Eight supported rates, actual negotiated rate. Use the same policy in getBufferSize/createBuffers and all relevant producer/transport/independent consumer/record validation boundaries. Support 44.1k 29f; reject requests below each rate's minimum with normal ASIO errors. Preserve max4096, granularity1 and intermediate/nonstandard H. Keep preferred128 when valid; raise to minimum if lower (not a forced host choice). Rate changes require normal stop/dispose, renegotiation and new epoch; no stale contract.
+- Preserve single logical S=H record, PCM bytes/format/order/ownership/safety/normal terminal, R5.2/R3 scheduling and clock recovery, rational cumulative timeline with actual T=H/Fs. No arbitrary clamp/reblock/split/merge/accumulation delay, fabricated PCM or time manipulation. Keep 4096 capacity (2048 is merely the largest test target). Align public/private headers and actual independent consumer contract; explicitly identify old consumer rejection of 29f. No unnecessary layout/schema change; record actual compatibility changes. Isolate candidate from Golden.
+- Minimum functional checks: actual getBufferSize at all eight rates, rejection of Hmin-1, negotiation/acceptance of Hmin and four families, requery after rate change and new epoch, 44.1k29f single-record delivery/consumption and normal end, preservation of upper-bound/nonstandard H contracts. Reuse existing tester; do not fragment into separate field runs. Self-audit public/private sources and actual build inputs.
+- Do not change WASAPI exclusive/shared/Windows shared products, SYS/INF/CAT/ABI v1 or prior 1ms/R3 0.5ms successes. D3 integration belongs to subsequent A06 scope, not this candidate. Do not overwrite Golden files/evidence.
+
+## 3. Single integrated field test
+Target H=floor((Fs×48k reference H+24000)/48000), actual S=H. PCM32LE stereo, same candidate DLL/tester/environment, 30s normal active observation each, 32 conditions, 16min pure measurement. One command: necessary build/temporary registration once, functional checks and automatic sequential matrix, normal cleanup/restoration/packaging. Confirm actual negotiation/format/H=S; different negotiated values/rejection are not target PASS. Record individual performance failures and continue when safely recoverable; stop only on actual danger or failed recovery. No imposed load/candidate exploration/manual settings or timed playback/intermediate approval/persistent one-shot lock/automatic retest.
+
+| Fs (Hz) | H32 | H64 | H128 | H256 |
+|---:|---:|---:|---:|---:|
+|44100|29|59|118|235|
+|48000|32|64|128|256|
+|88200|59|118|235|470|
+|96000|64|128|256|512|
+|176400|118|235|470|941|
+|192000|128|256|512|1024|
+|352800|235|470|941|1882|
+|384000|256|512|1024|2048|
+
+## 4. Evaluation, submission and progression
+P01 absolute: reference PCM exact100%, zero modifications/missing/duplicates/reorder/abnormal stops, actual normal timeline/H=S/normal terminal. Exact generated prefix alone is not normal delivery PASS. Existing P02–06 definitions: P02 rate/fit ppm/phase/debt added/repaid/final; P03 P1/P2 >2T, excess/max gap; P04 absolute jitter P50/P95/P99/max; P05 T01/T12/T02; P06 CPU/memory. No new numeric P02–06 pass gates. Compare comparable prior observations, protected success/regressions and resource cost. Analyze P01 failures using existing evidence and submit to verifier; no automatic next candidate/retest.
+Actual source diff/hash, candidate DLL/tester/runner SHA256, functional checks, 32 rows of actual rate/H/S/format/time/frames/errors/terminal and P01–06, raw PCM/QPC/log/failure/restoration evidence, native 7z -t7z -v400m Full/Review and SHA256. Follow existing safety/restoration/evidence rules; no disclosure of restricted SDK/private keys/private source. Register bilingual integrated self-audit and independent review request in GitHub; deliver title and pinned link. Keep v1.0.0 Golden until independent disposition and designer confirmation; no automatic v1.1.0 promotion. This is implementation and field-test start authority, not performance approval or a record of product modification.

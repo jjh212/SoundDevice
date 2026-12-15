@@ -1,6 +1,9 @@
 # Sound Device — 제품 개발 일정표
 [English](E02_DEVELOPMENT_SCHEDULE.md) | 한국어
 
+## 2026-12-15 후속 설계자 결정 — ASIO v1.1.0 우선 착수 (최신)
+**다음 작업: [ASIO 주파수별 최소 버퍼 가변 협상 및 32조건 통합 실측](development/ASIO/A04_V11_RATE_ADAPTIVE_MATRIX_DIRECTIVE_KO.md).** A04 Adaptive Golden 보존, 8주파수×4계열 각30초 단일 실행. A06-03~06은 본 후보 독립 판정 후 재개. 기존 4종 Golden 및 성공 자료 보존. 아래 이전 재개 순서보다 본 결정 우선.
+
 ## 2026-12-15 최신 인수 상태 및 다음 재개 지점 (이전 상태표·68f 전모드 문구보다 우선)
 **오늘 작업 종료: A06-02-R3 채택 및 모드별 Golden 4종 동결. 다음 작업: A06-03 — ASIO 단독 실측·기존 성과 인수.** [인수인계](development/CAPTURE_HANDOVER_20261215_KO.md) · [Golden 관리대장](development/CAPTURE_MODE_GOLDEN_REGISTRY_KO.md) · [세부 일정](development/ASIO/SCHEDULE_KO.md).
 현재 계약은 공유 2종 S=68f@48k 비례, WASAPI 독점/ASIO S=H. 기존1ms와 R3 H32 승인0.5ms 후보 예외 구분. 이전 단계표의 대기 표시는 역사 상태이며 현행 진행은 아래 표를 따른다. 기존 10 STEP의 목적·완료 조건 및 예산 역사 보존. 오늘 추가 시험/구현 없음.

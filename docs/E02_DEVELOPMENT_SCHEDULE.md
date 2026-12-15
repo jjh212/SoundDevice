@@ -1,6 +1,9 @@
 # Sound Device — Product development schedule
 English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
+## 2026-12-15 subsequent designer decision — ASIO v1.1.0 first (latest)
+**Next work: [ASIO rate-dependent minimum negotiation and integrated 32-condition field test](development/ASIO/A04_V11_RATE_ADAPTIVE_MATRIX_DIRECTIVE.md).** Preserve A04 Adaptive Golden, eight rates × four families each30s in one run. Resume A06-03–06 after independent candidate disposition. Preserve four Golden baselines and success evidence. This decision supersedes the previous restart order below.
+
 ## Latest intake and next restart — 2026-12-15 (supersedes historical status table and all-mode68f wording)
 **Today's close: A06-02-R3 adoption and four independent Golden baselines. Next A06-03 — ASIO standalone evidence intake.** [Handover](development/CAPTURE_HANDOVER_20261215.md) · [Golden registry](development/CAPTURE_MODE_GOLDEN_REGISTRY.md) · [Detailed schedule](development/ASIO/SCHEDULE.md).
 Current shared two S=68f@48k proportional; WASAPI exclusive/ASIO S=H. Distinguish existing1ms and approved R3 H32 0.5ms candidate exception. Earlier status table historical; current below. Preserve original10 STEP objectives/completion criteria and historical budgets. No further test/implementation today.
