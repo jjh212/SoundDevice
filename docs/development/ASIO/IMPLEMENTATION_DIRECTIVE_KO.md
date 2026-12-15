@@ -48,3 +48,6 @@ D1은 미결(설계자 설명 요청). 공식 Steinberg FAQ https://forums.stein
 
 ## 설계자 변경 결정 — 2026-12-15
 [ASIO A04 — 48kHz 기준 H64/S64 비례 매핑 및 실측 구현지시서](A04_H64_S64_DIRECTIVE_KO.md)를 적용한다. ASIO만 48kHz 기준 64f, 그 외 rate 비례증감(round-half-up); 이전 ASIO S68/대표 H68 목표보다 우선한다. C03 알고리즘 및 기존 WASAPI 68f 정책 보존. 추가 후보군 탐색 종결 유지. 실측 및 A04 독립 승인 대기.
+
+## 최신 ASIO 설계 변경 — 2026-12-15
+[직접 공급 S=H FIX 지시서](A04_SH_DIRECT_SUPPLY_DIRECTIVE_KO.md)가 이전 고정 S64 정책보다 우선한다. 48k 64f는 대표 기준이며 실제 공급은 협상 H와 동일. WASAPI 직접 공급은 추후 별도 검증, 현재 성공본/ABI 불변.

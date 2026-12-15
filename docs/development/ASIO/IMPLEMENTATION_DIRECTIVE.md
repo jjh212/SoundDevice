@@ -48,3 +48,6 @@ Designer confirmed DSDPCM adopts the Proprietary license. D1 Proprietary, D2 sep
 
 ## Designer change — 2026-12-15
 Apply the [ASIO A04 — 48 kHz H64/S64 proportional mapping and field-test directive](A04_H64_S64_DIRECTIVE.md). ASIO only: 64f at 48 kHz, proportional scaling at other rates (round-half-up); supersedes previous ASIO S68/representative H68 targets. Preserve the C03 algorithm and existing WASAPI 68f policy. No further candidate exploration. Field tests and independent A04 approval pending.
+
+## Latest ASIO design change — 2026-12-15
+The [S=H FIX direct-delivery directive](A04_SH_DIRECT_SUPPLY_DIRECTIVE.md) supersedes fixed S64. 64f at 48k is representative; actual delivery equals negotiated H. WASAPI direct delivery will be separately verified later; existing baseline/ABI unchanged.

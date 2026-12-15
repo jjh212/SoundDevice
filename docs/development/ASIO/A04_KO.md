@@ -21,3 +21,6 @@ A01 승인 host buffer policy 및 68f 공급 매핑 적용. 실제 min/max/prefe
 
 ## 설계자 변경 결정 — 2026-12-15
 [H64/S64 최신 구현지시서](A04_H64_S64_DIRECTIVE_KO.md) 우선 적용. ASIO 48kHz 기준 64f 및 그 외 주파수 비례증감, C03 보존, WASAPI 68f 불변. 이전 ASIO S68/대표 H68 목표 및 후보 탐색 지시를 대체한다.
+
+## 설계자 최신 결정 — S=H FIX (2026-12-15)
+[직접 공급 최신 구현지시서](A04_SH_DIRECT_SUPPLY_DIRECTIVE_KO.md)를 우선 적용한다. 실제 협상 H 그대로 S, 누적·분할·병합 없음. 48k 기준 64 성공 보존, 32/32·128/128 및 256/256 호환 확인. C03 및 WASAPI 성공본 보존.
