@@ -346,6 +346,13 @@ CStreamEngine::Pause()
     //
     WdfTimerStop(m_NotificationTimer, TRUE);
 
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    if (m_H32Adaptive) {
+        const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+        PcmDiagTimer(m_Stream,67,current,current,m_GlitchAdjust,STATUS_SUCCESS);
+        PcmDiagTimer(m_Stream,68,current,current,m_H32PeakDebtHns,STATUS_SUCCESS);
+    }
+#endif
     // Save the position we paused at.
     UpdatePosition();
 
@@ -400,6 +407,9 @@ CStreamEngine::Run()
     m_R5WakeDueHns = 0;
     m_R5FloorHns = 0;
     m_R5WakeLeadHns = 0;
+    m_H32LeadEnabled = false;
+    m_H32NotifyHealthy = true;
+    m_H32PeakDebtHns = 0;
 
     ScheduleNextPass();
 
@@ -557,6 +567,56 @@ CStreamEngine::s_EvtStreamPassCallback(
     timerCtx = GetStreamTimerContext(Timer);
     This = timerCtx->StreamEngine;
 
+    // H32: learn only from the original arm, not guard re-arms. The
+    // processing deadline is independent of the learned wake advance.
+    if (This->m_H32Adaptive && This->m_R5FloorHns)
+    {
+        const ULONGLONG now = KSCONVERT_PERFORMANCE_TIME(
+            This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+        const ULONGLONG period = (ULONGLONG)This->m_PacketSize * HNS_PER_SEC / This->GetBytesPerSecond();
+        const ULONGLONG cap = min(period / 2, 5000ull);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+        const bool sample = This->m_CompletedPackets<8 || (This->m_CompletedPackets & 1023ull) == 0;
+        const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&This->m_CurrentPacket,-1,-1);
+        if(sample) PcmDiagTimer(This->m_Stream,61,current,current,now,STATUS_SUCCESS);
+#endif
+        if (This->m_R5WakeDueHns)
+        {
+            const ULONGLONG due = This->m_R5WakeDueHns;
+            This->m_R5WakeDueHns = 0;
+            // Ignore early/abnormally late dispatch and prior failed notify.
+            if (This->m_H32NotifyHealthy && now >= due && now-due <= period)
+            {
+                const ULONGLONG excess = min(now-due,cap);
+                This->m_R5WakeLeadHns = min((7*This->m_R5WakeLeadHns+excess+4)/8,cap);
+                if (This->m_H32LeadEnabled)
+                {
+                    if (This->m_R5WakeLeadHns <= period/16) This->m_H32LeadEnabled=false;
+                }
+                else if (This->m_R5WakeLeadHns >= period/8) This->m_H32LeadEnabled=true;
+            }
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            if(sample) PcmDiagTimer(This->m_Stream,57,current,current,This->m_R5WakeLeadHns,STATUS_SUCCESS);
+#endif
+        }
+        if(now < This->m_R5FloorHns)
+        {
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            PcmDiagTimer(This->m_Stream,58,current,current,This->m_R5FloorHns-now,STATUS_SUCCESS);
+#endif
+            const ULONGLONG arm = KSCONVERT_PERFORMANCE_TIME(
+                This->m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+            const ULONGLONG remaining = This->m_R5FloorHns > arm ? This->m_R5FloorHns-arm : 1;
+            const BOOLEAN pending = WdfTimerStart(Timer,-(LONGLONG)remaining);
+            ASSERT(pending == FALSE);
+            UNREFERENCED_PARAMETER(pending);
+            return;
+        }
+        This->m_R5FloorHns=0;
+        This->StreamPassCallback();
+        return;
+    }
+
     // R5: observe original timer wake, never process a packet before the
     // R4 notification-return spacing floor. Early wake only re-arms the timer.
     if (This->m_R5FloorHns)
@@ -623,12 +683,14 @@ CStreamEngine::StreamPassCallback()
     // Tell ACX we've completed the packet.
 #if defined(SDPCM_SYNTHETIC_TRACE)
     const NTSTATUS notifyStatus=AcxRtStreamNotifyPacketComplete(m_Stream,completedPacket,qpcCompleted);
+    if(m_H32Adaptive) m_H32NotifyHealthy=NT_SUCCESS(notifyStatus);
     if (m_DeferRenderCatchup)
         m_LastRenderNotifyHns = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
     PcmDiagTimer(m_Stream,50,(ULONG)completedPacket,
         (ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1),qpcCompleted,notifyStatus);
 #else
-    (void)AcxRtStreamNotifyPacketComplete(m_Stream, completedPacket, qpcCompleted);
+    const NTSTATUS notifyStatus=AcxRtStreamNotifyPacketComplete(m_Stream, completedPacket, qpcCompleted);
+    if(m_H32Adaptive) m_H32NotifyHealthy=NT_SUCCESS(notifyStatus);
     if (m_DeferRenderCatchup)
         m_LastRenderNotifyHns = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
 #endif
@@ -668,6 +730,70 @@ CStreamEngine::ScheduleNextPass()
     nextPacketTime = m_StartTime + m_GlitchAdjust + nextPacketTimeFromLastPauseHns;
 
     currentTime = KSCONVERT_PERFORMANCE_TIME(m_PerformanceCounterFrequency.QuadPart, KeQueryPerformanceCounter(NULL));
+
+    // R2 isolated H32 scheduler: the old R3 T/2 floor alone allowed
+    // 358..551us completion-return gaps immediately before R1 faults.
+    // Choose ceil(7T/8) for this single candidate, retain <=T/8 debt
+    // repayment, and gate processing on the whole absolute deadline.
+    if (m_DeferRenderCatchup && m_H32Adaptive)
+    {
+        const ULONGLONG numerator=(ULONGLONG)m_PacketSize*HNS_PER_SEC;
+        const ULONGLONG period=numerator/bytesPerSecond;
+        const ULONGLONG spacing=(7*numerator+8ull*bytesPerSecond-1)/(8ull*bytesPerSecond);
+        const bool returned=m_LastRenderNotifyHns && m_LastRenderNotifyHns>=m_StartTime &&
+            m_LastRenderNotifyHns<=currentTime;
+        // If overdue, preserve time for the producer to refill after notify.
+        // Use a full T on an invalid/absent prior notification; never invent one.
+        ULONGLONG safe=currentTime+1;
+        if(returned) safe=max(safe,m_LastRenderNotifyHns+(m_H32NotifyHealthy?spacing:period));
+        if(nextPacketTime<=currentTime && (!returned || !m_H32NotifyHealthy))
+            safe=max(safe,currentTime+period);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+        const ULONG current=(ULONG)InterlockedCompareExchange((LONG*)&m_CurrentPacket,-1,-1);
+        if(nextPacketTime<=currentTime) PcmDiagTimer(m_Stream,53,current,current,currentTime-nextPacketTime,STATUS_SUCCESS);
+#endif
+        if(nextPacketTime<safe)
+        {
+            const ULONGLONG extension=safe-nextPacketTime;
+            m_GlitchAdjust+=extension; // account for every guard extension exactly once
+            nextPacketTime=safe;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            PcmDiagTimer(m_Stream,54,current,current,extension,STATUS_SUCCESS);
+#endif
+        }
+        else if(returned && m_H32NotifyHealthy && m_GlitchAdjust)
+        {
+            const ULONGLONG repayment=min(min(period/8,m_GlitchAdjust),nextPacketTime-safe);
+            m_GlitchAdjust-=repayment;
+            nextPacketTime-=repayment;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+            if(repayment) PcmDiagTimer(m_Stream,55,current,current,repayment,STATUS_SUCCESS);
+#endif
+        }
+        m_H32PeakDebtHns=max(m_H32PeakDebtHns,m_GlitchAdjust);
+        const ULONGLONG arm=KSCONVERT_PERFORMANCE_TIME(
+            m_PerformanceCounterFrequency.QuadPart,KeQueryPerformanceCounter(NULL));
+        const ULONGLONG remaining=nextPacketTime>arm?nextPacketTime-arm:1;
+        const ULONGLONG cap=min(period/2,5000ull);
+        const ULONGLONG lead=m_H32LeadEnabled && m_H32NotifyHealthy?min(m_R5WakeLeadHns,cap):0;
+        const ULONGLONG wait=remaining>lead?remaining-lead:1;
+        m_R5FloorHns=nextPacketTime; // full safe deadline, not merely spacing floor
+        m_R5WakeDueHns=arm+wait; // original arm, including first RUN reservation
+#if defined(SDPCM_SYNTHETIC_TRACE)
+        if(m_CompletedPackets<8 || (m_CompletedPackets&1023ull)==0) {
+            PcmDiagTimer(m_Stream,65,current,current,arm,STATUS_SUCCESS);
+            if(returned) PcmDiagTimer(m_Stream,66,current,current,m_LastRenderNotifyHns,STATUS_SUCCESS);
+            PcmDiagTimer(m_Stream,59,current,current,m_R5WakeDueHns,STATUS_SUCCESS);
+            PcmDiagTimer(m_Stream,60,current,current,nextPacketTime,STATUS_SUCCESS);
+            PcmDiagTimer(m_Stream,62,current,current,lead,STATUS_SUCCESS);
+            PcmDiagTimer(m_Stream,63,current,current,m_GlitchAdjust,STATUS_SUCCESS);
+            PcmDiagTimer(m_Stream,64,current,current,m_H32PeakDebtHns,STATUS_SUCCESS);
+        }
+#endif
+        inTimerQueue=WdfTimerStart(m_NotificationTimer,-(LONGLONG)wait);
+        ASSERT(inTimerQueue==FALSE);
+        return;
+    }
 
     // Preserve the original R5.2 48k/16-bit path before the Ultra extension.
     // The original byte-rate/packet test is independent of allocation caches.
@@ -966,6 +1092,7 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
         // The original R5.2 path is selected directly in ScheduleNextPass.
         m_R52LowFrameCandidate = false;
         m_R52WakeLeadAllowed = false;
+        m_H32Adaptive = false;
         const auto& f = m_PcmSource.format;
         const bool supportedRate = f.sampleRate == 44100 || f.sampleRate == 48000 ||
             f.sampleRate == 88200 || f.sampleRate == 96000 ||
@@ -987,6 +1114,9 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
                 f.containerBits == 16 && f.validBits == 16 && f.blockAlign == 4;
             m_R52LowFrameCandidate = !legacy48k16 && period >= 10000 && frames == mapped;
             m_R52WakeLeadAllowed = m_R52LowFrameCandidate;
+            const ULONGLONG h32=(32ull*f.sampleRate+24000ull)/48000ull;
+            m_H32Adaptive=m_DeferRenderCatchup && f.encoding==1 && f.containerBits==32 &&
+                f.validBits==32 && f.blockAlign==8 && period<10000 && frames==h32;
         }
         PcmConfigureSource(&m_PcmSource, m_PacketsCount, m_PacketSize,
                            allocation, m_FirstPacketOffset);
@@ -1003,6 +1133,7 @@ VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
     m_R52LowFrameCandidate = false;
     m_R52WakeLeadAllowed = false;
+    m_H32Adaptive = false;
     CStreamEngine::FreeRtPackets(Packets, PacketCount);
 }
 

@@ -779,7 +779,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
             SdPcmTraceBoundary(boundaryHistory[(first+i)%BoundaryHistoryCap], RTL_NUMBER_OF(words));
         boundaryCount=0;
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
-    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58) {
+    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58 || (branch >= 59 && branch <= 68)) {
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
     } else {
         RtlCopyMemory(boundaryHistory[boundaryNext], words, sizeof(words));
@@ -827,6 +827,9 @@ void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current,
     auto c=gControl;
     if (!Active(c) || !c->source || c->source->diagnosticStream!=stream) return;
     // 50: completion return + pre-notify QPC; 52/53: overdue HNS; 54: reservation extension; 55: clock debt repayment HNS; 56: exact low-frame rebase HNS; 57: sampled wake lead HNS; 58: early-wake guard remainder HNS.
+    // R2 sampled H32: 59 original due HNS, 60 processing deadline HNS, 61 entry HNS,
+    // 62 applied lead HNS, 63 current debt HNS, 64 peak debt HNS,
+    // 65 arm sample HNS, 66 actual last notify return HNS, 67 final debt, 68 final peak (pause if active).
     // detail is encoded in flags/eos_bytes low/high words.
     TraceBoundary(c->source,branch,packet,current,(ULONG)detail,(ULONG)(detail>>32),result);
 }

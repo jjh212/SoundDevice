@@ -776,7 +776,7 @@ static bool compare(const TraceData& p1, const std::vector<uint8_t>& p2,
            << "\nmetadata_mismatches=" << metadata << "\nsequence_errors=" << sequenceErrors
            << "\nduplicate_records=" << duplicateRecords << "\nout_of_order_records=" << outOfOrderRecords
            << "\nsequence_gap_records=" << gapRecords << "\nexecution_ok=" << executionOk
-           << "\nH_actual="<<ActualH<<"\nH_target="<<RequestedFrames<<"\nH_S_errors="<<hsErrors<<"\nH_S="<<(p2Records&&!hsErrors?"MATCH":"MISMATCH_OR_UNOBSERVED")<<"\nP0_P1_errors="<<p0p1Errors<<"\nP0_P2_errors="<<actualP0Errors<<"\nP0_submitted_frames="<<submittedFrames<<"\nP0_signal_frames="<<signalFrames<<"\nP0_complete_submission_match="<<(p0p1Errors==0&&actualP0Errors==0&&p1Frames==submittedFrames&&p2Frames==submittedFrames?"MATCH":"NOT_FULLY_OBSERVED_OR_MISMATCH")<<"\nP0_unobserved_terminal_tail_frames="<<(submittedFrames>=p2Frames?submittedFrames-p2Frames:0)<<"\nP0_signal_or_tail_errors=" << p0Bad << "\nETW_lost=" << lost
+           << "\nH_actual="<<ActualH<<"\nH_target="<<RequestedFrames<<"\nH_S_errors="<<hsErrors<<"\nH_S="<<(p2Records&&!hsErrors?"MATCH":"MISMATCH_OR_UNOBSERVED")<<"\nP0_P1_errors="<<p0p1Errors<<"\nP0_P2_errors="<<actualP0Errors<<"\nP0_submitted_frames="<<submittedFrames<<"\nP0_signal_frames="<<signalFrames<<"\nP0_complete_submission_match="<<(p0p1Errors==0&&actualP0Errors==0&&p1Frames==submittedFrames&&p2Frames==submittedFrames?"MATCH":"NOT_FULLY_OBSERVED_OR_MISMATCH")<<"\nP0_unobserved_signal_frames="<<(signalFrames>p2Frames?signalFrames-p2Frames:0)<<"\nP0_unobserved_terminal_tail_frames="<<(submittedFrames>std::max<uint64_t>(p2Frames,signalFrames)?submittedFrames-std::max<uint64_t>(p2Frames,signalFrames):0)<<"\nP0_signal_or_tail_errors=" << p0Bad << "\nETW_lost=" << lost
            << "\nmalformed_events=" << p1.malformed << "\nterminal_status_valid=" << statusValid;
     if (statusValid) report << "\nterminal_state=" << status.state
            << "\nterminal_reason=" << status.reason << "\naccepted_records=" << status.accepted_records
@@ -1059,6 +1059,10 @@ int wmain(int argc, wchar_t** argv) {
             }
         } catch (...) { readError=std::current_exception(); abort.store(true); }
         producer.join();
+        // Account for every successfully released signal block even on exception.
+        // Only explicit successful zero-drain submissions are excluded from signalFrames.
+        total=0;
+        for(const auto& sub:subs) total+=sub.count;
         {std::ofstream log(dir/L"RunApi.txt");log<<"start_hr=0x"<<std::hex<<uint32_t(startHr)<<"\nstop_hr=0x"<<uint32_t(stopHr)<<std::dec<<"\nstart_return_qpc="<<startTick<<"\nstop_return_qpc="<<stopTick<<'\n';}
         loadStop.store(true);if(load.joinable())load.join();
         sdpcm::Status terminal{};
