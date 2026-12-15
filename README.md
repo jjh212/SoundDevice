@@ -61,6 +61,8 @@ Preserve capitalization, spaces, parentheses and hyphens exactly. Apply the rele
 
 ## Status
 
+**Latest handover (2026-12-16):** [Current verifier resumption record](docs/development/CAPTURE_HANDOVER_20261216.md). ASIO/WASAPI exclusive algorithm Goldens, cumulative shared H32 8/8 successful policies. SH02-R2 directive issued, result pending. The 68f record below is historical; see current handover, constitution and schedule for latest decisions.
+
 68f passed P01 8/8 in 30s selection; final measured verdict pending for eight rates ×180 continuous seconds (24 min). No per-mode repetitions. STEP08 combines actual app compatibility and real-use validation against final STEP05–07 measurements. Require P01 100% and compatibility, measure and compare P02–P06; mark T01/T02 unmeasured without P0 evidence.
 
 Preserve E02 72f as historical research evidence.
