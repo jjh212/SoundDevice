@@ -11,12 +11,15 @@
 #include <new>
 using namespace sd::asio_supply;
 #define CHECK(x) do{if(!(x)){std::cerr<<"FAIL "<<__LINE__<<": "<<#x<<'\n';std::exit(1);}}while(false)
-static constexpr std::uint64_t nonce=0x14a030001ull, epoch=1, blocks=1000, frames=blocks*128;
+static constexpr std::uint64_t nonce=0x14a030001ull, epoch=1, blocks=1000;
+static constexpr std::uint32_t h=127, s=sd::asio_capture::supplyFrames(48000);
+static constexpr std::uint64_t frames=blocks*h;
+static_assert(s==64 && frames%s!=0);
 static std::byte token(std::uint64_t b){return std::byte((b*131+(b>>8)*17)&255);}
 static Block input(std::uint64_t gen){
     Block b{};b.ticket={epoch,gen,unsigned(1-gen%2)};b.proof=sd::asio_capture::Proof::explicitCompletion;
-    b.rate=48000;b.frames=128;b.firstFrame=gen*128;b.qpc=1000+gen*100;
-    for(std::size_t i=0;i<1024;++i)b.pcm[i]=token(b.firstFrame*8+i);
+    b.rate=48000;b.frames=h;b.firstFrame=gen*h;b.qpc=1000+gen*100;
+    for(std::size_t i=0;i<h*8;++i)b.pcm[i]=token(b.firstFrame*8+i);
     return b;
 }
 template<class T> T* map(){void* p=mmap(nullptr,sizeof(T),PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);CHECK(p!=MAP_FAILED);return new(p) T{};}
@@ -27,7 +30,7 @@ static int childRead(DataPage* d,CreditPage* c){
     while(std::chrono::steady_clock::now()<deadline){
         auto result=r.pop(rec);
         if(result==QueueResult::empty){std::this_thread::yield();continue;}
-        if(result==QueueResult::terminal){CHECK(r.normalEnd());CHECK(total==frames&&n==(frames+67)/68&&tail);return 0;}
+        if(result==QueueResult::terminal){CHECK(r.normalEnd());CHECK(total==frames&&n==(frames+s-1)/s&&tail);return 0;}
         CHECK(result==QueueResult::ok&&!tail&&rec.firstFrame==total);
         for(std::size_t i=0;i<rec.frames*8;++i)CHECK(rec.pcm[i]==token(total*8+i));
         total+=rec.frames;++n;tail=rec.flags==shortTail;
@@ -36,18 +39,18 @@ static int childRead(DataPage* d,CreditPage* c){
 int main(){
     auto* d=map<DataPage>();auto* c=map<CreditPage>();Writer w(*d,*c,nonce,epoch);
     pid_t pid=fork();CHECK(pid>=0);if(pid==0){int rc=childRead(d,c);_exit(rc);}
-    Reblock rb;CHECK(rb.start(epoch,48000,128,10000000));
+    Reblock rb;CHECK(rb.start(epoch,48000,h,10000000));
     auto emit=[&](const Record& rec){const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
         do{auto x=w.push(rec);if(x==QueueResult::ok)return true;if(x!=QueueResult::full)return false;std::this_thread::yield();}while(std::chrono::steady_clock::now()<deadline);return false;};
     for(std::uint64_t g=0;g<blocks;++g)CHECK(rb.push(input(g),emit));
     CHECK(rb.finish(true,emit)&&w.finish(rb.received(),rb.records(),Fault::none));
     int status=0;CHECK(waitpid(pid,&status,0)==pid&&WIFEXITED(status)&&WEXITSTATUS(status)==0);
-    CHECK(w.frames()==frames&&w.published()==(frames+67)/68&&load(c->read)==w.published());
+    CHECK(w.frames()==frames&&w.published()==(frames+s-1)/s&&load(c->read)==w.published());
     std::cout<<"PASS separate POSIX consumer, read-only data mapping, "<<frames<<" frames, "<<frames*8<<" exact bytes, "<<w.published()<<" records including tail\n";
     // New mappings per session; old nonce rejected. Simulate absent/crashed consumer.
     auto* d2=map<DataPage>();auto* c2=map<CreditPage>();Writer w2(*d2,*c2,nonce+1,epoch);
     Reader stale(*d2,*c2,nonce,epoch);Record rec;CHECK(stale.pop(rec)==QueueResult::invalid);
-    Reblock r2;CHECK(r2.start(epoch,48000,128,10000000));auto bounded=[&](const Record& x){return w2.push(x)==QueueResult::ok;};
+    Reblock r2;CHECK(r2.start(epoch,48000,h,10000000));auto bounded=[&](const Record& x){return w2.push(x)==QueueResult::ok;};
     bool full=false;for(std::uint64_t g=0;g<100;++g)if(!r2.push(input(g),bounded)){full=true;break;}
     CHECK(full&&r2.fault()==Fault::backpressure&&w2.published()==sharedSlots);
     CHECK(!r2.finish(true,bounded));CHECK(w2.finish(r2.received(),r2.records(),r2.fault()));

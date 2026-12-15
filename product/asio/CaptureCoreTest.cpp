@@ -55,11 +55,12 @@ int main() {
         CHECK(c->finish()); CHECK(c->pop(b) && b.frames==frames);
     }
     constexpr std::uint32_t rates[]={44100,48000,88200,96000,176400,192000,352800,384000};
-    constexpr std::uint32_t expected[]={62,68,125,136,250,272,500,544};
+    constexpr std::uint32_t expected[]={59,64,118,128,235,256,470,512};
     for(unsigned i=0;i<8;++i) { CHECK(rateCandidate(rates[i])); CHECK(supplyFrames(rates[i])==expected[i]); }
     std::uint64_t tick{};
     CHECK(ticksForFrames(48000ull*180,48000,10000000,tick)&&tick==1800000000ull);
-    CHECK(ticksForFrames(68,48000,10000000,tick)&&tick==14166);
+    CHECK(ticksForFrames(64,48000,10000000,tick)&&tick==13333);
+    CHECK(ticksForFrames(68,48000,10000000,tick)&&tick==14166); // negotiated H need not equal S
     CHECK(!ticksForFrames(UINT64_MAX,48000,UINT64_MAX,tick));
     CHECK(!ticksForFrames(1,0,10000000,tick));
     std::cout << "PASS SDK-independent acquisition core: exact bytes, ownership, order, size, incomplete tail, bounded overflow, clock regression, restart, 10000-block ring reuse, mapping and rational ticks\n";

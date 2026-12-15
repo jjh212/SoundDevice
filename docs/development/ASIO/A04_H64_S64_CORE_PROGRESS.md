@@ -1,0 +1,10 @@
+# ASIO A04 — H64/S64 proportional mapping: SDK-independent implementation progress
+[한국어](A04_H64_S64_CORE_PROGRESS_KO.md)
+
+Implementer, 2026-12-15. [Directive](A04_H64_S64_DIRECTIVE.md); base 38ce79b53f86385859310a120e25fcf1cadafd8b. This is partial implementation, not the Windows candidate or an independent verification request.
+
+- Update only the SDK-independent ASIO supplyFrames mapping to round-half-up(rate*64/48000); 59/64/118/128/235/256/470/512 frames. Actual host H remains independent of S.
+- Preserve Record layout (maxSupply=544, maxSpans=19, sizeof Record=5024), schema v1, capture and reblock/validator/queue algorithms. For H=32..4096 and all eight rates, conservative ceil((S+H-1)/H) has maximum 17, within existing capacity. Arithmetic checked; no timing measurement.
+- Update CaptureCoreTest, AsioSupplyTest and AsioSharedQueueTest for new mapping, eight H=S direct single-span cases, H!=S tail, backpressure accepted prefix, abort, sequence and separate POSIX reader. Test source edits only; C++ compilation/execution not performed in this session.
+- Existing C03 H68/S68 DLL and sources, WASAPI SYS/ABI v1, approval and evidence unchanged. The public SDK-independent source differs in recorded identity from private C05 headers; do not overwrite the private headers with the public files or infer equivalence. Actual C03 native DLL, private C05 headers and previous runner source are unavailable in the current environment. No Windows product or measurement build, registration, 180s measurement, or PASS.
+- Continue by retrieving previous private C03/C07/C05 runners and using their exact frozen inputs; clone to new candidate, minimally change supply mapping and dependent measurement contracts, preserve C03 schedule/IPC/ownership and layout, then H64/S64 48kHz 180s first, seven remaining rates only after first target is satisfied. No renewed candidate search, no S68 88.2/96kHz confirmation requirement. No restricted SDK or private source publication. Report actual evidence in the consolidated bilingual request after implementation and field testing.
