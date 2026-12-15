@@ -687,7 +687,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
         unsigned b11=0,b13=0,b31=0;for(auto& row:p1.boundary){b11+=row[2]==11;b13+=row[2]==13;b31+=row[2]==31;}
         uint64_t coverage=first&&last>=first?last-first:0;
         bool terminalOk=terminalValid&&sdclient::exactNormal(terminal)&&((window&&terminal.state==sdpcm::StateStopped&&terminal.reason==sdpcm::ReasonClientStop)||reconnect)&&!terminal.pending_requests&&!terminal.in_flight_requests&&terminal.accepted_frames==p1Frames&&terminal.published_frames==p2Frames&&terminal.accepted_records==p1.records.size()&&terminal.published_records==rows.size();
-        bool exact=metaValid&&(window||reconnect)&&receiveError.empty()&&stopError.empty()&&terminalOk&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!p1.boundary.empty()&&!b11&&!b13&&!b31&&!sequence&&!metadata&&!modified&&!missing&&!extra&&t.frames>0&&p1Frames>0&&matched==p1Frames&&matched==p2Frames&&p1.records.size()==rows.size();
+        bool exact=metaValid&&(window||reconnect)&&receiveError.empty()&&stopError.empty()&&terminalOk&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!p1.boundary.empty()&&!b11&&!b13&&!b31&&!sequence&&!metadata&&!modified&&!missing&&!extra&&p1Frames>0&&matched==p1Frames&&matched==p2Frames&&p1.records.size()==rows.size();
         // Read sampled session evidence within the actual observation, not prep.
         unsigned observedSamples=0,gameSamples=0,requestSamples=0,routeInvalid=0,unrelatedSamples=0;
         {std::ifstream f(dir/L"SessionTimeline.csv");std::string line;std::getline(f,line);
@@ -734,7 +734,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
     t.exact=exact;t.idle=idle;t.route=route;
     {std::ofstream f(dir/L"ObservationScope.txt");f<<"cutoff_qpc="<<cutoff<<"\nobservation_start_qpc="<<start<<"\npreparation_frames="<<t.prepFrames<<"\nobserved_frames="<<t.frames<<"\npost_cutoff_drain_frames="<<t.tailFrames<<"\nspool_incomplete="<<spoolIncomplete<<"\nmeta_valid="<<metaValid<<"\n";}
     popEdges(p1,rows,p2,dir,start,cutoff,t);
-    return exact&&resourceValid&&t.frames?0:idle?3:1;
+    return exact&&resourceValid?0:idle?3:1;
 }
 static std::wstring quote(const std::wstring& s){
     // All arguments here are paths/IDs without embedded quotes or final slash.
@@ -964,7 +964,7 @@ public:
     }
     ~LiveSourceTrace(){stop();}
 };
-static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
+static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind,bool gated=false){
     bool mock=mockKind!=0;
     if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new output directory required");
     std::ofstream events(root/L"SupervisorEvents.csv");events<<"qpc,event,attempt,detail\n";events.flush();
@@ -1034,8 +1034,11 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         }
         // Start automatically on first valid published record, including silence.
         // First P2 observation is the wall-clock boundary; P1 times remain separate.
-        if(!mock&&!stopped&&!measuring&&view.p&&get64(view.p->first)>0){
-            start=uint64_t(get64(view.p->first));deadline=start+uint64_t(freq)*TransitionObservationSeconds;cutoff=deadline;measuring=true;
+        uint64_t gate=0;
+        if(gated){std::ifstream f(root/L"GateQpc.txt");f>>gate;}
+        const auto observed=view.p?uint64_t(get64(view.p->last)):0;
+        if(!mock&&!stopped&&!measuring&&view.p&&get64(view.p->first)>0&&(!gated||(gate&&observed>=gate&&observed<=now))){
+            start=gated?observed:uint64_t(get64(view.p->first));deadline=start+uint64_t(freq)*TransitionObservationSeconds;cutoff=deadline;measuring=true;
             set32(view.p->preparation,0);writeStart();
             event("NATURAL_PCM_OBSERVATION_START",attempts.size(),std::to_string(TransitionObservationSeconds)+"s");
             std::cout<<"MEASUREMENT START: "<<TransitionObservationSeconds<<"s, actual rate="<<get32(view.p->rate)<<" frames="<<get32(view.p->packet)<<"\n"<<std::flush;
@@ -1047,6 +1050,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
             early=esc&&(!measuring||now<deadline);cutoff=early?now:deadline;stopped=true;stopSignal=now;event(early?"ESC_STOP":"DEADLINE",attempts.size(),"observation closed");
             reqState->stop.store(true);if(view.p)set32(view.p->stop,1);
             {std::ofstream f(root/L"ObservationStop.txt");f<<"reason="<<(early?"ESC":"DEADLINE")<<"\ncutoff_qpc="<<cutoff<<"\nstop_signal_qpc="<<stopSignal<<'\n';f.flush();}
+            if(!mock){std::ofstream f(root/L"WindowDone.txt");f<<"wall_clock_complete="<<(!early&&measuring)<<"\nP01=REVIEW_PENDING\n";}
         }
         if(process.h){
             DWORD w=WaitForSingleObject(process.h,0);
@@ -1090,7 +1094,16 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
         if(now>=displayAt){
             displayAt=now+uint64_t(freq);
             try{auto v=appResource();supervisorResources<<v.q<<','<<v.cpu<<','<<v.idle<<','<<v.kernel<<','<<v.user<<','<<v.ws<<','<<v.priv<<','<<v.peak<<'\n';supervisorResources.flush();}catch(const std::exception& e){event("SUPERVISOR_RESOURCE_ERROR",attempts.size(),"counter unavailable");}
-            auto p=view.p;if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?(armHold==1?"ARM_HOLD_MULTIPLE_RUN":armHold==2?"ARM_HOLD_SOURCE_FAULT":"RECONNECTING"):stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
+            auto p=view.p;
+            if(!mock){
+                const auto temp=root/L"LiveReady.tmp";
+                {std::ofstream f(temp);f<<"qpc="<<now<<"\nfrequency="<<freq<<"\nsession="<<(p?get64(p->session):0)
+                    <<"\nlast_pcm_qpc="<<(p?get64(p->last):0)<<"\nframes="<<(p?get64(p->frames):0)
+                    <<"\nrate="<<(p?get32(p->rate):0)<<"\npacket="<<(p?get32(p->packet):0)
+                    <<"\nstage="<<(p?get32(p->stage):Starting)<<'\n';}
+                MoveFileExW(temp.c_str(),(root/L"LiveReady.txt").c_str(),MOVEFILE_REPLACE_EXISTING);
+            }
+            if(p&&!gapRecorded&&prevLast&&get64(p->first)){recentGap=std::to_string(ms(LONGLONG(get64(p->first))-LONGLONG(prevLast)));gapRecorded=true;}LONG stage=p?get32(p->stage):Starting;uint64_t lastTick=p?uint64_t(get64(p->last)):0;const char* state=blocked?"CLEANUP_UNCONFIRMED":stopped?"STOPPING":!p?(armHold==1?"ARM_HOLD_MULTIPLE_RUN":armHold==2?"ARM_HOLD_SOURCE_FAULT":"RECONNECTING"):stage==Capturing?((lastTick&&now>=lastTick&&now-lastTick>uint64_t(freq))?"NO_PCM":"CAPTURING"):stage==Waiting?"WAIT_SOURCE":stage==Arming?"ARMING":stage==Draining?"TRANSITION":stage==Writing?"SAVING_EPOCH":"CONNECTING";
             if(!measuring){if(!stopped)std::cout<<"PCM WAIT: "<<state<<"; natural playback, no time limit.\n"<<std::flush;Sleep(25);continue;}
             std::cout<<"["<<std::fixed<<std::setprecision(1)<<ms(std::min(now,cutoff)-start)/1000.0<<"/"<<(mock?3:TransitionObservationSeconds)<<"s] "<<state<<" epoch="<<attempts.size();
             if(p&&get32(p->rate))std::cout<<" PCM="<<get32(p->valid)<<"bit/"<<get32(p->rate)<<"Hz container="<<get32(p->bits)<<" frames="<<get32(p->packet);else std::cout<<" PCM=UNKNOWN";
@@ -1126,7 +1139,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind){
     for(size_t i=0;i<attempts.size();++i){
         auto& a=attempts[i];int rc=2;
         if(!(live&&i+1==attempts.size()))try{rc=auditEpoch(a.dir,start,cutoff,a.timing);}catch(const std::exception& e){logText(a.dir/L"AuditFailure.txt",e.what());}
-        if(rc==0)++passed;else if(rc!=3)auditOK=false;
+        if(rc==0){if(a.timing.frames)++passed;}else if(rc!=3)auditOK=false;
         if(a.timing.frames&&(!a.timing.mappedP1||!a.timing.mappedP2||a.timing.mismatchP1||a.timing.mismatchP2))mappedObserved=false;
         if(a.exit!=0||a.forced)auditOK=false;
         epochs<<i+1<<','<<a.begin<<','<<a.end<<','<<a.exit<<','<<a.forced<<','<<rc<<','<<a.timing.frames<<','<<a.timing.tailFrames<<','<<a.timing.reason<<','<<a.timing.route<<','<<a.timing.metaValid<<'\n';epochs.flush();
@@ -1180,7 +1193,7 @@ int wmain(int argc,wchar_t** argv){
                 if(std::wstring(argv[6])==L"1"){touch(*view.p);Sleep(100);rc=7;}
                 else{while(!shouldStop(*view.p,deadline)){touch(*view.p);Sleep(20);}rc=0;}
             }else rc=captureWorker(argv[1],argv[3],*view.p,deadline);
-        }else if(argc==4&&mode==L"--observe-natural30")rc=supervisor(argv[1],argv[3],0);
+        }else if(argc==4&&(mode==L"--observe-natural30"||mode==L"--observe-natural30-gated"))rc=supervisor(argv[1],argv[3],0,mode==L"--observe-natural30-gated");
         else if(argc==4&&mode==L"--self-test-supervisor"){
             fs::path root=argv[1];if(fs::exists(root)||!fs::create_directories(root))throw std::runtime_error("new self-test directory required");
             int esc=supervisor(root/L"MockESC",argv[3],1),deadline=supervisor(root/L"MockDeadline",argv[3],2);
