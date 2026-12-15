@@ -27,7 +27,7 @@ function GitBlob([string]$path) {
 $prior='D:\SoundDeviceLab\SH01_SharedPeriodContractMatrix30\CandidateSignedRecovery'
 if((Sha256 (Join-Path $prior 'AudioCodec.sys')) -cne 'A57CC21B1F025682B8E870BF32F5352847D6E45DD9B8D117F1393C41FC851FD4' -or
    (Sha256 (Join-Path $prior 'AudioCodec.inf')) -cne $expectedInf -or
-   (Sha256 (Join-Path $prior 'AudioCodec.cat')) -cne 'E1AA5E19E0D958C5BCAFB34853E2E1F1F333E6269FEC2850F38CAE968E309F8'){throw 'Frozen signed SH01 rc.1 package mismatch'}
+   (Sha256 (Join-Path $prior 'AudioCodec.cat')) -cne 'E1AA5E19E0D958C5BBCAFB34853E2E1F1F333E6269FEC2850F38CAE968E309F8'){throw 'Frozen signed SH01 rc.1 package mismatch'}
 $receipt0=Get-Content -LiteralPath (Join-Path $prior 'SigningIdentity.json') -Raw|ConvertFrom-Json
 $BuildIdentityPath=Join-Path $prior 'BuildEvidence\BuildIdentity.json'
 $identityHash=Sha256 $BuildIdentityPath
