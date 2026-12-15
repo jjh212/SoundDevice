@@ -1022,8 +1022,10 @@ NTSTATUS CRenderStreamEngine::Run()
     PAGED_CODE();
     if (m_CurrentState != AcxStreamStatePause) return CStreamEngine::Run();
     // Register before the base timer can enter ProcessPacket.
-    PcmStartSource(&m_PcmSource);
-    NTSTATUS status = CStreamEngine::Run();
+    NTSTATUS status = PcmStartSource(&m_PcmSource);
+    if (!NT_SUCCESS(status)) return status; // D3: no timer or PCM on rejected activation.
+    status = CStreamEngine::Run();
+    PcmD3RunResult(status);
     if (!NT_SUCCESS(status))
         PcmStopSource(&m_PcmSource, sdpcm::ReasonSourcePauseOrStop, FALSE);
     return status;

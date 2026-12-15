@@ -3,6 +3,7 @@
 #include "private.h"
 #include "public.h"
 #include "PcmDelivery.h"
+#include "D3Ownership.h"
 
 using namespace sdpcm;
 namespace sdpcm_impl {
@@ -52,6 +53,14 @@ LIST_ENTRY gDevices;
 ULONG gDeviceCount;
 sdpcm::uint64_t gSessionId;
 ControlContext* gControl;
+WDFDEVICE gD3Control;
+sd_d3::Ownership gD3;
+WDFFILEOBJECT gD3File;
+PKEVENT gD3Revocation;
+struct D3FileContext { ULONG pid; BOOLEAN closed; sd_d3::Token token; };
+WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(D3FileContext, GetD3File);
+struct D3RequestContext { PKEVENT event; };
+WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(D3RequestContext, GetD3Request);
 
 class Lock {
     KIRQL old_;
@@ -82,6 +91,21 @@ DeviceEntry* SoleDevice() {
 #if defined(SDPCM_SYNTHETIC_TRACE)
 static const GUID SourceDiagProvider = {0x418598c2,0x65d4,0x4bc2,{0xab,0x07,0x74,0x45,0x9f,0x12,0x87,0x69}};
 static REGHANDLE gSourceDiag = 0;
+static const GUID D3DiagProvider = {0x6c29ae5b,0x903f,0x40ca,{0x98,0x75,0x46,0xf5,0x38,0x14,0x19,0xd3}};
+static REGHANDLE gD3Diag = 0;
+static ULONGLONG gD3DiagSeq = 0;
+static const EVENT_DESCRIPTOR D3DiagEvent = {1,0,0,4,0,0,0};
+// All D3 diagnostic events are lifecycle-only under gLock.
+static void D3Diag(ULONG action, NTSTATUS status, ULONG pid, ULONGLONG token) {
+    if (!gD3Diag || !EtwEventEnabled(gD3Diag, &D3DiagEvent)) return;
+    auto e = SoleDevice();
+    const ULONGLONG q = KeQueryPerformanceCounter(nullptr).QuadPart, seq = ++gD3DiagSeq;
+    const ULONG words[] = {1,action,(ULONG)status,pid,(ULONG)seq,(ULONG)(seq>>32),(ULONG)q,(ULONG)(q>>32),
+        (ULONG)token,(ULONG)(token>>32),(ULONG)gD3.active,(ULONG)(gD3.active>>32),
+        e?e->running:MAXULONG,e?(ULONG)e->online:0,gDeviceCount,gD3.revoked?1u:0u};
+    EVENT_DATA_DESCRIPTOR data{};data.Ptr=(ULONGLONG)(ULONG_PTR)words;data.Size=sizeof(words);
+    (void)EtwWrite(gD3Diag,&D3DiagEvent,nullptr,1,&data);
+}
 static ULONGLONG gSourceDiagId = 0, gSourceDiagSeq = 0;
 static const EVENT_DESCRIPTOR SourceDiagEvent = {1,0,0,4,0,0,0};
 enum : ULONG { DiagCreate=1, DiagConfigure=2, DiagRun=3, DiagStop=4,
@@ -123,8 +147,10 @@ static void SourceDiag(PcmSource* s, ULONG kind, ULONG packet, ULONG bytes,
     (void)EtwWrite(gSourceDiag, &SourceDiagEvent, nullptr, 1, &data);
 }
 #define SOURCE_DIAG(...) SourceDiag(__VA_ARGS__)
+#define D3_DIAG(...) D3Diag(__VA_ARGS__)
 #else
 #define SOURCE_DIAG(...) ((void)0)
+#define D3_DIAG(...) ((void)0)
 #endif
 
 
@@ -483,6 +509,169 @@ NTSTATUS CreateControl(WDFDRIVER driver, ControlContext** output) {
     return STATUS_SUCCESS;
 }
 
+
+// Dedicated ownership-only endpoint. Existing PCM v1 ACL/exclusive CDO unchanged.
+// All admission and revocation uses gLock, never the packet callback.
+constexpr ULONG D3Acquire = CTL_CODE(0x8001, 0x800, METHOD_BUFFERED, FILE_READ_ACCESS);
+static void RevokeD3Locked() {
+    if (gD3.revoke()) {
+        if (gD3Revocation) KeSetEvent(gD3Revocation, IO_NO_INCREMENT, FALSE);
+        D3_DIAG(5, STATUS_DEVICE_NOT_READY, 0, gD3.active);
+    }
+    // Do not transfer ownership until the prior file is cleaned up, including
+    // device loss. This prevents old user-mode workers from overlapping new PCM.
+}
+EVT_WDF_DEVICE_FILE_CREATE D3Create;
+void D3Create(WDFDEVICE device, WDFREQUEST request, WDFFILEOBJECT file) {
+    auto name = WdfFileObjectGetFileName(file);
+    NTSTATUS result = STATUS_ACCESS_DENIED;
+    if (WdfRequestGetRequestorMode(request) == UserMode && name && !name->Length) {
+        Lock guard;
+        if (device == gD3Control) {
+            GetD3File(file)->pid = WdfRequestGetRequestorProcessId(request);
+            result = STATUS_SUCCESS;
+        }
+    }
+    WdfRequestComplete(request, result);
+}
+EVT_WDF_FILE_CLEANUP D3Cleanup;
+void D3Cleanup(WDFFILEOBJECT file) {
+    PKEVENT event = nullptr;
+    bool release = false;
+    {
+        Lock guard;
+        auto f = GetD3File(file);
+        f->closed = TRUE;
+        if (file == gD3File && gD3.release(f->token)) {
+            event = gD3Revocation;
+            gD3Revocation = nullptr;
+            gD3File = nullptr;
+            D3_DIAG(4, STATUS_SUCCESS, f->pid, f->token);
+            release = true;
+        }
+    }
+    if (event) ObDereferenceObject(event);
+    if (release) WdfObjectDereference(WdfFileObjectGetDevice(file));
+}
+EVT_WDF_OBJECT_CONTEXT_CLEANUP D3RequestCleanup;
+void D3RequestCleanup(WDFOBJECT object) {
+    auto r = GetD3Request(object);
+    if (r->event) ObDereferenceObject(r->event);
+}
+EVT_WDF_IO_IN_CALLER_CONTEXT D3Caller;
+void D3Caller(WDFDEVICE device, WDFREQUEST request) {
+    WDF_REQUEST_PARAMETERS p;
+    WDF_REQUEST_PARAMETERS_INIT(&p);
+    WdfRequestGetParameters(request, &p);
+    NTSTATUS result = STATUS_INVALID_DEVICE_REQUEST;
+    auto file = WdfRequestGetFileObject(request);
+    if (p.Type == WdfRequestTypeDeviceControl &&
+        p.Parameters.DeviceIoControl.IoControlCode == D3Acquire &&
+        p.Parameters.DeviceIoControl.InputBufferLength == sizeof(ULONGLONG) &&
+        p.Parameters.DeviceIoControl.OutputBufferLength == sizeof(ULONGLONG) &&
+        WdfRequestGetRequestorMode(request) == UserMode && file &&
+        WdfRequestGetRequestorProcessId(request) == GetD3File(file)->pid &&
+        WdfRequestGetRequestorProcessId(request) == HandleToULong(PsGetCurrentProcessId()) &&
+        KeGetCurrentIrql() == PASSIVE_LEVEL) {
+        ULONGLONG* handle = nullptr;
+        result = WdfRequestRetrieveInputBuffer(request, sizeof(*handle), reinterpret_cast<PVOID*>(&handle), nullptr);
+        if (NT_SUCCESS(result)) {
+            // Reference the event in the actual requestor's handle table.
+            // No kernel-mode access override, raw pointer or inherited authority.
+            result = ObReferenceObjectByHandle(reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(*handle)),
+                EVENT_MODIFY_STATE, *ExEventObjectType, UserMode,
+                reinterpret_cast<PVOID*>(&GetD3Request(request)->event), nullptr);
+        }
+    }
+    if (NT_SUCCESS(result)) {
+        result = WdfDeviceEnqueueRequest(device, request);
+        if (NT_SUCCESS(result)) return;
+    }
+    WdfRequestComplete(request, result);
+}
+EVT_WDF_IO_QUEUE_IO_DEVICE_CONTROL D3Ioctl;
+void D3Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes, ULONG code) {
+    auto device = WdfIoQueueGetDevice(queue);
+    auto file = WdfRequestGetFileObject(request);
+    auto r = GetD3Request(request);
+    ULONGLONG* output = nullptr;
+    NTSTATUS result = STATUS_INVALID_PARAMETER;
+    if (code == D3Acquire && inBytes == sizeof(ULONGLONG) && outBytes == sizeof(ULONGLONG) && file && r->event &&
+        WdfRequestGetRequestorMode(request) == UserMode &&
+        WdfRequestGetRequestorProcessId(request) == GetD3File(file)->pid) {
+        result = WdfRequestRetrieveOutputBuffer(request, sizeof(*output), reinterpret_cast<PVOID*>(&output), nullptr);
+        if (NT_SUCCESS(result)) {
+            // Pin the control device before publication of lease state. If
+            // admission fails, drop the temporary reference outside gLock.
+            WdfObjectReference(device);
+            {
+                Lock guard;
+                auto f = GetD3File(file);
+                auto entry = SoleDevice();
+                result = STATUS_DEVICE_BUSY;
+                if (device != gD3Control || !entry || !entry->online || f->closed)
+                    result = STATUS_DEVICE_NOT_READY;
+                else if (!f->token) {
+                    const auto token = gD3.acquireAsio(true, entry->running);
+                    if (token) {
+                        f->token = token;
+                        gD3File = file;
+                        gD3Revocation = r->event;
+                        r->event = nullptr;
+                        *output = token;
+                        result = STATUS_SUCCESS;
+                    }
+                }
+                D3_DIAG(3, result, f->pid, f->token);
+            }
+            if (!NT_SUCCESS(result)) WdfObjectDereference(device);
+        }
+    }
+    WdfRequestCompleteWithInformation(request, result, NT_SUCCESS(result) ? sizeof(ULONGLONG) : 0);
+}
+NTSTATUS CreateD3Control(WDFDRIVER driver, WDFDEVICE* output) {
+    // Interactive users can request only the read-access lease IOCTL, not
+    // read PCM, map memory or access the administrator-only v1 endpoint.
+    DECLARE_CONST_UNICODE_STRING(sddl, L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;IU)");
+    DECLARE_CONST_UNICODE_STRING(name, L"\\Device\\DSDPCM-SoundDevice-D3-v1");
+    DECLARE_CONST_UNICODE_STRING(link, L"\\DosDevices\\Global\\DSDPCM-SoundDevice-D3-v1");
+    auto init = WdfControlDeviceInitAllocate(driver, &sddl);
+    if (!init) return STATUS_INSUFFICIENT_RESOURCES;
+    NTSTATUS s = WdfDeviceInitAssignName(init, &name);
+    if (!NT_SUCCESS(s)) { WdfDeviceInitFree(init); return s; }
+    WdfDeviceInitSetDeviceType(init, 0x8001);
+    WdfDeviceInitSetCharacteristics(init, FILE_DEVICE_SECURE_OPEN, TRUE);
+    WdfDeviceInitSetExclusive(init, FALSE);
+    WDF_FILEOBJECT_CONFIG config;
+    WDF_FILEOBJECT_CONFIG_INIT(&config, D3Create, WDF_NO_EVENT_CALLBACK, D3Cleanup);
+    WDF_OBJECT_ATTRIBUTES attr;
+    WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attr, D3FileContext);
+    attr.ExecutionLevel = WdfExecutionLevelPassive;
+    attr.SynchronizationScope = WdfSynchronizationScopeNone;
+    WdfDeviceInitSetFileObjectConfig(init, &config, &attr);
+    WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attr, D3RequestContext);
+    attr.EvtCleanupCallback = D3RequestCleanup;
+    WdfDeviceInitSetRequestAttributes(init, &attr);
+    WdfDeviceInitSetIoInCallerContextCallback(init, D3Caller);
+    WDF_OBJECT_ATTRIBUTES_INIT(&attr);
+    attr.SynchronizationScope = WdfSynchronizationScopeNone;
+    WDFDEVICE device = nullptr;
+    s = WdfDeviceCreate(&init, &attr, &device);
+    if (!NT_SUCCESS(s)) { if (init) WdfDeviceInitFree(init); return s; }
+    WDF_IO_QUEUE_CONFIG q;
+    WDF_IO_QUEUE_CONFIG_INIT_DEFAULT_QUEUE(&q, WdfIoQueueDispatchParallel);
+    q.PowerManaged = WdfFalse;
+    q.EvtIoDeviceControl = D3Ioctl;
+    WDF_OBJECT_ATTRIBUTES_INIT(&attr);
+    attr.ExecutionLevel = WdfExecutionLevelPassive;
+    attr.SynchronizationScope = WdfSynchronizationScopeNone;
+    s = WdfIoQueueCreate(device, &q, &attr, WDF_NO_HANDLE);
+    if (NT_SUCCESS(s)) s = WdfDeviceCreateSymbolicLink(device, &link);
+    if (!NT_SUCCESS(s)) { WdfObjectDelete(device); return s; }
+    *output = device;
+    return STATUS_SUCCESS;
+}
+
 bool SourceValid(const PcmSource* s) {
     return s->formatValid && s->packetCount == 2 && s->packetBytes &&
            s->packetBytes <= PayloadCap && s->firstOffset <= s->allocationBytes &&
@@ -501,8 +690,9 @@ using namespace sdpcm_impl;
 #if defined(SDPCM_SYNTHETIC_TRACE)
 void PcmSourceDiagRegister(){
     if(!NT_SUCCESS(EtwRegister(&SourceDiagProvider,nullptr,nullptr,&gSourceDiag))) gSourceDiag=0;
+    if(!NT_SUCCESS(EtwRegister(&D3DiagProvider,nullptr,nullptr,&gD3Diag))) gD3Diag=0;
 }
-void PcmSourceDiagUnregister(){if(gSourceDiag){EtwUnregister(gSourceDiag);gSourceDiag=0;}}
+void PcmSourceDiagUnregister(){if(gSourceDiag){EtwUnregister(gSourceDiag);gSourceDiag=0;}if(gD3Diag){EtwUnregister(gD3Diag);gD3Diag=0;}}
 void PcmSourceDiagDescribe(PcmSource* s,const GUID* mode,ULONG pin,ULONG codec,BOOLEAN offload){
     Lock guard; s->diagId=++gSourceDiagId; if(mode)s->diagMode=*mode;
     s->diagPinType=pin;s->diagCodecPinType=codec;s->diagOffload=offload;
@@ -617,20 +807,23 @@ NTSTATUS PcmAttachDevice(WDFDEVICE device) {
     if (!entry) return STATUS_INSUFFICIENT_RESOURCES;
     entry->device = device;
     ControlContext* created = nullptr;
+    WDFDEVICE d3Created = nullptr;
     bool needControl;
     { Lock guard; needControl = gControl == nullptr; }
     if (needControl) {
         NTSTATUS s = CreateControl(WdfDeviceGetDriver(device), &created);
         if (!NT_SUCCESS(s)) { ExFreePoolWithTag(entry, PoolTag); return s; }
+        s = CreateD3Control(WdfDeviceGetDriver(device), &d3Created);
+        if (!NT_SUCCESS(s)) { WdfObjectDelete(created->device); ExFreePoolWithTag(entry, PoolTag); return s; }
     }
     {
         Lock guard;
         InsertTailList(&gDevices, &entry->link);
         ++gDeviceCount;
-        if (created) gControl = created;
-        if (gDeviceCount != 1) Terminate(gControl, StateFault, ReasonMultipleSources);
+        if (created) { gControl = created; gD3Control = d3Created; }
+        if (gDeviceCount != 1) { RevokeD3Locked(); Terminate(gControl, StateFault, ReasonMultipleSources); }
     }
-    if (created) WdfControlFinishInitializing(created->device);
+    if (created) { WdfControlFinishInitializing(created->device); WdfControlFinishInitializing(d3Created); }
     return STATUS_SUCCESS;
 }
 void PcmDevicePower(WDFDEVICE device, BOOLEAN online) {
@@ -641,20 +834,25 @@ void PcmDevicePower(WDFDEVICE device, BOOLEAN online) {
     entry->online = online;
     // Initial offline/duplicate exit is not a new D0 loss. On an actual D0
     // transition all existing OPEN/ARMED/RUNNING epochs become terminal.
-    if (wasOnline && !online && gDeviceCount == 1)
-        Terminate(gControl, StateFault, ReasonDeviceRemovedOrPower);
+    if (wasOnline && !online) {
+        RevokeD3Locked();
+        if (gDeviceCount == 1) Terminate(gControl, StateFault, ReasonDeviceRemovedOrPower);
+    }
 }
 void PcmDetachDevice(WDFDEVICE device) {
     PAGED_CODE();
     Lifecycle lifecycle;
     DeviceEntry* entry = nullptr;
     ControlContext* retiring = nullptr;
+    WDFDEVICE d3Retiring = nullptr;
     {
         Lock guard;
         entry = FindDevice(device);
         if (!entry) return;
+        RevokeD3Locked();
         RemoveEntryList(&entry->link);
         if (--gDeviceCount == 0) {
+            d3Retiring = gD3Control; gD3Control = nullptr;
             retiring = gControl;
             gControl = nullptr;
             if (retiring) {
@@ -664,6 +862,7 @@ void PcmDetachDevice(WDFDEVICE device) {
         }
     }
     ExFreePoolWithTag(entry, PoolTag);
+    if (d3Retiring) WdfObjectDelete(d3Retiring);
     if (retiring) {
         // No wait for user handle closure. Drain driver-owned requests, then delete the CDO.
         KeWaitForSingleObject(&retiring->terminalEvent, Executive, KernelMode, FALSE, nullptr);
@@ -688,18 +887,23 @@ void PcmConfigureSource(PcmSource* s, ULONG count, ULONG bytes, ULONG allocation
         RtlZeroMemory(s->slots, sizeof(s->slots));
     }
 }
-void PcmStartSource(PcmSource* s) {
+NTSTATUS PcmStartSource(PcmSource* s) {
     Lock guard;
-    if (s->running) return;
+    if (s->running) return STATUS_SUCCESS;
+    if (!gD3.admitWasapi()) {
+        D3_DIAG(1, STATUS_DEVICE_BUSY, 0, gD3.active);
+        return STATUS_DEVICE_BUSY;
+    }
     s->running = TRUE;
     auto entry = FindDevice(s->device);
     if (entry) ++entry->running;
+    D3_DIAG(1, STATUS_SUCCESS, 0, 0);
 #if defined(SDPCM_SYNTHETIC_TRACE)
     ++s->diagRun;s->diagPackets=0;
 #endif
     SOURCE_DIAG(s,DiagRun,MAXULONG,0,0,0,STATUS_SUCCESS);
     auto c = gControl;
-    if (!Active(c)) return;
+    if (!Active(c)) return STATUS_SUCCESS;
     TRACE_BOUNDARY(s, 20, MAXULONG, MAXULONG, 0, 0, STATUS_SUCCESS);
     if (!entry || !entry->online || gDeviceCount != 1) {
         Terminate(c, StateFault, ReasonDeviceRemovedOrPower);
@@ -714,6 +918,11 @@ void PcmStartSource(PcmSource* s) {
         Terminate(c, StateFault, ReasonSubmissionInvalid, Unknown, true);
     } else {c->source = s;SOURCE_DIAG(s,DiagBind,MAXULONG,0,0,0,STATUS_SUCCESS);}
     TRACE_BOUNDARY(s, 21, MAXULONG, MAXULONG, 0, 0, STATUS_SUCCESS);
+    return STATUS_SUCCESS;
+}
+void PcmD3RunResult(NTSTATUS status) {
+    Lock guard; D3_DIAG(6, status, 0, 0);
+    UNREFERENCED_PARAMETER(status);
 }
 void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
     Lock guard;
@@ -721,6 +930,7 @@ void PcmStopSource(PcmSource* s, Reason reason, BOOLEAN reset) {
         auto entry = FindDevice(s->device);
         if (entry && entry->running) --entry->running;
         s->running = FALSE;
+        D3_DIAG(2, STATUS_SUCCESS, 0, 0);
     }
     s->startupRelease = 0; // Never re-open on pause/resume or counter wrap.
     SOURCE_DIAG(s,DiagStop,MAXULONG,0,reset,(ULONG)reason,STATUS_SUCCESS);
