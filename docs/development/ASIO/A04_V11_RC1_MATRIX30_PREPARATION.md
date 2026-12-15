@@ -1,0 +1,23 @@
+# ASIO v1.1.0-rc.1 — Rate-adaptive negotiation and single 32-cell measurement preparation
+[한국어](A04_V11_RC1_MATRIX30_PREPARATION_KO.md) · [Directive](A04_V11_RATE_ADAPTIVE_MATRIX_DIRECTIVE.md)
+
+2026-12-15 KST · Implementer · branch codex/asio-v1.1.0-rc.1 · public source 27b2419ad937dab9d1fa4150f29a2a7d2ed081c6. Existing Golden registry unchanged.
+
+## Implementation and self-check
+Rehashed the user's actual Run_ASIO_A04_SH_Adaptive30.ps1, SHA256 917ed1b14f9c3e6af028827404d4eb3192cfa2e5ccc8941c5c72e833a49602ad; all five embedded source hashes match. NativeDriver.cpp confirmed fixed min32/max4096/preferred128/granularity1 and createBuffers lower bound. MeasureHost.cpp queried before setting the rate, rejected H<32 and allocated frameCap/32. Candidate sets actual rate before querying, Hmin=round-half-up(32*Fs/48000), max4096, preferred=max(128,Hmin), granularity1; evidence capacity based on actual H. Existing NativeDriver R3/AdaptiveWake/PCM/transport loop unchanged. Public CaptureCore/AsioSupply share validHostFrames and preserve schema2 layout. Older independent consumers with fixed 32f minimum are incompatible with 44.1kHz 29f and must be rebuilt with the new policy.
+
+Public source Git blobs verified. GCC C++20 O2 and Clang C++20 O1 ASan/UBSan, -DNDEBUG -Wall -Wextra -Wpedantic -Werror: each 48/48 synthetic cases, 142536 exact frames (32 matrix plus 16 intermediate/4096 cases, below-min/above-max rejection at eight rates, stale epoch rejection, P1→S=H single-span→Validator byte exact and terminal). Assertions remain active in Release. Windows SDK build, field run and Windows PowerShell parser not executed in this environment. The private Golden CaptureCore/adapter/consumer files are only on the field machine: verify all original 17 source hashes and DLL/measurement/SDK identity, then apply identical policy in a separate candidate path and record actual diff and hashes. Do not claim preinspection of inaccessible originals. New contract test replaces old DirectSupplyTest range assumptions; reuse R3ScheduleTest and AdaptiveWakeTest. Golden files never overwritten.
+
+## Single runner
+Run_ASIO_A04_V11_RC1_Matrix30.ps1 SHA256 523184fe35d08861182b491be19269ae31175a15594e473a9e42a949cd999144. Delivered as an attachment, not committed because it embeds private Native/measurement sources. All five new embedded source hashes verified; static delimiter check passed, actual PowerShell AST checked in field launch. Existing successful field directory ASIO_A04_SH_ADAPTIVE30_20261215-145507_a7775412. Verify 17 Golden sources, DLL/host/consumer and two SDK headers; separate single candidate build and temporary registration. Eight rates by four H32/64/128/256 proportional families, each 30s, 960s pure observation. Minimum family probes actual getter, Hmin-1/4097 rejection, Hmin/nonstandard Hmin+1/4096 allocation and disposal, prepared-state rate-change rejection. First 44.1k 29f and 48k 32f use the same COM driver after normal stop/drain/dispose, requery and observed epoch 1→2; if first failure prevents starting the second, execute only the unattempted second cell in a fresh host, mark transition unobserved, never automatically rerun an attempted trial. Continue recoverable individual failures; stop on unsafe/unrecovered state. Nominal raw PCM 2.65GB (P1+P2), require 6GiB free including archives. No imposed load, manual timing or intermediate approval. Preserve existing safety/temporary registration cleanup, native 7z -v400m Full/Review and SHA256 per volume. Private evidence/diff remains local or in private review archives; not for public posting. Matrix.csv 32 rows actual rate/H/S/format/epoch/duration/frames/errors/terminal plus raw P0/P1/P2 QPC/PCM, Resources/R3/Wake. PCM/terminal exit does not assert real-time P01. Final P01 and P02–06 analysis and combined independent review follow actual submitted evidence. No Windows field PASS or Golden promotion yet.
+
+| File | SHA256 |
+|---|---|
+| Runner | 523184fe35d08861182b491be19269ae31175a15594e473a9e42a949cd999144 |
+| NativeDriver.cpp candidate | 7342251b831f447478740f83aa8bf652d5d354ac66c7adb8efd60cdc2e9e79a5 |
+| MeasureHost.cpp candidate | 9f1aeb6191659d198a3d58d28443b0090001e5d8d21fef45514061133304ee5c |
+| AsioSupply.h | c4b55a4b7f9cb7635306752e938ec6683a4cd467d607161d326e78dbada5286d |
+| RateAdaptiveContractTest.cpp | 79887598c4a0367168a3835cd3e86a0ad205064f2e22d62c6412146931c082ec |
+| CMakeLists.txt candidate | ca7bf641ce0f32a4ba2ab0c6fc5bba9968237f9e12f7035eaf6cf4cf04fe5bda |
+| Unchanged Golden AdaptiveWake.h | 1c555997941c8950054f9256a172cd1fd064d4e7313e085c1c43514a5c40b38e |
+| Unchanged Golden R3Schedule.h | a0331ba5e8843bc0cf3d63076a55ccaf718c61dbb9c3afb5857a74c8cb4fa50b |
