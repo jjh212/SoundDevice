@@ -82,3 +82,7 @@ Inherit WASAPI T01/T02 normal-delivery PASS. Defer STEP08 T03–T08; apply [ASIO
 
 ## 2026-12-16 designer decision — Sound Device adaptive supply follow-up research
 [Research roadmap](development/TRANSIT_ADAPTIVE_RESEARCH_ROADMAP.md). H=S foundation, adaptive T/x and adaptive sample-frame configuration. Research after current H32 P01 completion, stability refinement and successful Golden freeze; compare with fixed baselines. Current SH01-rc.3 and existing mandatory integration/distribution verification scope unchanged.
+
+
+## 2026-12-16 — SH01 cumulative H32 8/8 successful policies approved
+[Independent review and refinement baseline](development/STEP08/SH01_H32_BASELINE_REVIEW.md). Six rc.2 + one rc.3 + one rc.5, all final internal debt0. H29 FIFO0 success is trace-only isolated candidate; ordinary product contract and single integrated binary verification incomplete. Next stability refinement plan, then Golden freeze and adaptive research. Protect successful policies; no automatic extra tests/promotion.

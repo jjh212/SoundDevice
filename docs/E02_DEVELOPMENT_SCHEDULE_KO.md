@@ -82,3 +82,7 @@ WASAPI T01·T02 정상 공급 PASS 계승. STEP08 T03~T08 보류, [ASIO A01~A05 
 
 ## 2026-12-16 설계자 결정 — Sound Device 적응형 공급 기술 후속 연구
 [연구 계획](development/TRANSIT_ADAPTIVE_RESEARCH_ROADMAP_KO.md). H=S 기반 적응형 T/x 및 적응형 샘플프레임 설정 기술. 현행 H32 P01 완결·안정성 고도화·성공 Golden 동결 이후 연구하고 고정형 기준과 비교한다. 현재 SH01-rc.3 및 기존 필수 통합·배포 검증 범위 변경 없음.
+
+
+## 2026-12-16 — SH01 H32 누적 8/8 성공 정책 승인
+[독립 검수 및 후속 고도화 기준](development/STEP08/SH01_H32_BASELINE_REVIEW_KO.md). rc.2 6조건+rc.3 1조건+rc.5 1조건, 모든 최종 내부 부채0. H29 FIFO0 성공은 trace 전용 격리 후보; 일반 제품 계약 및 단일 통합 바이너리 검증 미완. 다음 공급 안정성 고도화 계획, 이후 Golden 동결·적응형 연구. 기존 성공 정책 보호, 추가 시험/승격 자동 승인 없음.
