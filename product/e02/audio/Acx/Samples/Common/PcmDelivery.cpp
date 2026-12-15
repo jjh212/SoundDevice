@@ -779,7 +779,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
             SdPcmTraceBoundary(boundaryHistory[(first+i)%BoundaryHistoryCap], RTL_NUMBER_OF(words));
         boundaryCount=0;
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
-    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58 || (branch >= 59 && branch <= 68)) {
+    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58 || (branch >= 59 && branch <= 74)) {
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
     } else {
         RtlCopyMemory(boundaryHistory[boundaryNext], words, sizeof(words));
@@ -827,9 +827,10 @@ void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current,
     auto c=gControl;
     if (!Active(c) || !c->source || c->source->diagnosticStream!=stream) return;
     // 50: completion return + pre-notify QPC; 52/53: overdue HNS; 54: reservation extension; 55: clock debt repayment HNS; 56: exact low-frame rebase HNS; 57: sampled wake lead HNS; 58: early-wake guard remainder HNS.
-    // R2 sampled H32: 59 original due HNS, 60 processing deadline HNS, 61 entry HNS,
-    // 62 applied lead HNS, 63 current debt HNS, 64 peak debt HNS,
-    // 65 arm sample HNS, 66 actual last notify return HNS, 67 final debt, 68 final peak (pause if active).
+    // H32 R3: 59 original due, 60 selected deadline, 61 entry, 62 applied lead,
+    // 63 debt, 64 peak debt, 65 arm sample, 66 last notify return, 67/68 pause debt/peak.
+    // 69 bounded refill rearm delay, 70 unresolved refill snapshot, 71 sampled refill state,
+    // 72 unadjusted nominal deadline, 73 safety floor, 74 rearm due (HNS except state).
     // detail is encoded in flags/eos_bytes low/high words.
     TraceBoundary(c->source,branch,packet,current,(ULONG)detail,(ULONG)(detail>>32),result);
 }
@@ -1089,6 +1090,20 @@ NTSTATUS PcmSubmit(PcmSource* s, ULONG currentPacket, ULONG packet, ULONG flags,
             !s->submissionFault && !s->eosSubmitted && !s->protectedContent) ? 2 : 0;
     TRACE_BOUNDARY(s, initialPrime ? 3 : 2, packet, currentPacket, flags, eosBytes, STATUS_SUCCESS);
     return STATUS_SUCCESS;
+}
+
+ULONG PcmH32RefillState(PcmSource* s, ULONG current) {
+    Lock guard;
+    if (!s || !s->running || s->packetCount != 2 || !SourceValid(s) ||
+        s->submissionFault || s->protectedContent || s->eosSubmitted ||
+        s->startupRelease || current == 0) return 0;
+    const auto& slot=s->slots[current%2];
+    if (s->nextPacket!=current || !slot.valid || slot.packet!=current) return 3;
+    if (slot.flags || slot.bytes!=s->packetBytes) return 0;
+    const ULONG next=current+1;
+    const auto& refill=s->slots[next%2];
+    return refill.valid && refill.packet==next && !refill.flags &&
+        refill.bytes==s->packetBytes ? 2u : 1u;
 }
 
 void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {

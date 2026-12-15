@@ -253,9 +253,11 @@ protected:
     ULONGLONG           m_R5WakeDueHns = 0; // original timer arm deadline, zero after observation
     ULONGLONG           m_R5FloorHns = 0; // earliest permissible next packet processing time
     ULONGLONG           m_R5WakeLeadHns = 0; // bounded wake-excess estimate
-    bool                m_H32Adaptive = false; // actual H32 time-proportional PCM32 render only
+    PcmSource*          m_H32Source = nullptr; // validated H32 render allocation; timer stopped before free
     bool                m_H32LeadEnabled = false;
     bool                m_H32NotifyHealthy = true;
+    bool                m_H32RefillDeferred = false;
+    ULONGLONG           m_H32SelectedHns = 0;
     ULONGLONG           m_H32PeakDebtHns = 0;
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
