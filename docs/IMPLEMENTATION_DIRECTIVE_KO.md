@@ -1,6 +1,13 @@
 # Sound Device — 전체 구현지시서
 [English](IMPLEMENTATION_DIRECTIVE.md) | 한국어
 
+## 2026-12-15 공급 계약 개정 (현행 우선)
+Windows 공유·앱 공유 S=68f(48kHz 비례 매핑), WASAPI 독점·ASIO S=H. 이번 개발 범위는 [ASIO 전체 개정 지시](development/ASIO/IMPLEMENTATION_DIRECTIVE_KO.md)의 WASAPI 독점 수정 및 독점/ASIO 시험. 기존 전 모드 68f 요구 및 T03~T08 복합 시험의 현행 적용을 정정한다. 공유 관련 기존 성공 및 미검증 과제는 보존한다.
+
+---
+
+## 이전 이력 / Historical record
+
 2026-12-10 KST. [설계자 확정 목적함수](../README_KO.md) 및 [역할별 개발 헌법](../AGENTS_KO.md)을 따른다. 제품 개발 브랜치: `codex/step05-07-problem-refinement`.
 
 ## 1. 목적함수

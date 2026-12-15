@@ -1,25 +1,23 @@
-# ASIO development schedule — T02 catch-up and integrated T03 resumption
-[한국어](SCHEDULE_KO.md)
+# ASIO development schedule — exclusive delivery contract completion
+[한국어](SCHEDULE_KO.md) · [Overall directive](IMPLEMENTATION_DIRECTIVE.md) · [A06](A06.md)
+2026-12-15 designer confirmed. Previous schedule retained in Git history.
+**Objective: Deliver the actual H-frame PCM provided by the host in WASAPI exclusive and ASIO modes unmodified, losslessly and with normal continuity under S=H. Prioritize delivery stability, minimize capture/delivery delay and resource cost, and verify D3 first-active ownership, normal refusal of later arrivals and recovery in a new epoch after release on the same Sound Device.**
 
-[Overall directive](IMPLEMENTATION_DIRECTIVE.md). Inherit WASAPI T01/T02 normal-delivery PASS; T03–T08 deferred. Product/approval SHAs in overall directive. New ASIO catch-up schedule; retain existing ten STEP IDs.
-| Order | Directive | Objective/completion | Provisional work estimate | Status |
-|---|---|---|---:|---|
-| A01 | [Technical/contract design](A01.md) | SDK rights, native path, format/buffer/ABI/ownership design | 1–2h | Initial research/design authorized |
-| A02 | [ASIO driver](A02.md) | x64 registration/load/callback/output acquisition | 2–4h | Pending |
-| A03 | [Lossless delivery](A03.md) | P1/P2 100%, independent consumer contract/lifecycle | 2–4h | Pending |
-| A04 | [Performance/format/stability](A04.md) | Actual negotiation/68f mapping, supported formats/eight-rate 180s as applicable, P01–06 | 2–4h | Pending |
-| A05 | [A-T01/A-T02 catch-up](A05.md) | Two actual ASIO paths each 180s PASS | 1–2h | Pending |
-| A06 | [Integrated T03–T08](A06.md) | Original WASAPI tests plus ASIO counterparts/cross-path verification | Estimate after A05 | Pending |
-| Existing STEP09–10 | Existing distribution directives, amend as needed | Integrated install/run/remove/release | Re-estimate existing schedule separately | Pending |
+| Prior step | Inherited status |
+|---|---|
+| A01–A03 | Inherit prior approvals/actual verification scope |
+| A04 | Inherit adopted adaptive S=H and performance evidence |
+| A05 | A-T01 PASS, A-T02 normal actual supply accepted; preserve original/P0 OPEN |
+| T03 R2A | 30s observation and PCM exact evidence inherited; transition/actual exclusive H OPEN |
 
-A01–A05 provisional work 8–16h (verifier planning estimate, not measured/approved budget/completion guarantee). License response/approval, field host setup, actual defects, integrated testing are separate variables. Do not automatically add to or replace prior 12h WASAPI budget. Re-estimate time/cost after A01. Pure observation: A04 24 min if eight rates supported; A05 6 min; original T03–T08 6×180s=18 min WASAPI observation; ASIO counterpart/cross-path additional based on actual support; reuse valid overlapping data. License/host purchase costs undetermined; no unauthorized purchase.
-No enforced implementer time allocation. After A01 design approval progress by independent step approval, no redundant approvals. T03 resumes after A05 independent PASS. Regression only for affected existing functions. Resolve mandatory integrated and existing OPEN items before final distribution.
+| Order | Step directive | Objective | Status |
+|---|---|---|---|
+| A06-01 | [WASAPI exclusive S=H correction](A06_01.md) | Complete product delivery of actual completed WASAPI exclusive H-frame host blocks under S=H without alteration, preserving existing shared and ASIO behavior. | Start |
+| A06-02 | [WASAPI exclusive standalone field test](A06_02.md) | Verify actual H=S and P01 for WASAPI exclusive in a 30-second field observation. | Pending |
+| A06-03 | [ASIO standalone field test/evidence inheritance](A06_03.md) | Confirm ASIO S=H normal delivery remains valid on the integrated candidate. | Pending |
+| A06-04 | [WASAPI exclusive first → late ASIO request](A06_04.md) | Retain WASAPI exclusive ownership, normally refuse late ASIO activation, and confirm unchanged first-owner S=H delivery. | Pending |
+| A06-05 | [ASIO first → late WASAPI exclusive request](A06_05.md) | Retain ASIO ownership, normally refuse late WASAPI exclusive activation, and confirm unchanged first-owner S=H delivery. | Pending |
+| A06-06 | [Normal supply recovery after ownership release](A06_06.md) | Verify another API activates in a new epoch after normal first-owner release and resumes lossless normal S=H supply. | Pending |
+| STEP09–10 | Existing distribution schedule | Final integration/distribution within separately authorized scope | Pending |
 
-## ASIO objective correction — 2026-12-14
-Apply the final correction in the [device/rhythm-game contract](RHYTHM_GAME_CONTRACT.md). Compatibility expansion is the objective; preserve the existing 68f delivery baseline and P01. Minimum-buffer competition at 32/64f is outside mandatory current development. Do not treat the 32f user synchronization report as PCM/clock fault evidence. Verify actual supported host buffers only as needed. Preserve T02 handover and T03 resumption after A05.
-
-## A02 independent review and A03 start — 2026-12-14
-Apply the latest verdict and detailed execution rules in [A02 C04-R1 independent review and A03 authorization](A02_C04_R1_INDEPENDENT_REVIEW.md). A02 reference-host acquisition function pass recognized within submitted evidence; A03 authorized. Inherit A01 design PASS and confirmed D1–D3. Retain A04 32/64/68/72f comparison. Full P01/general host/release unverified. This supersedes prior schedule status.
-
-## Latest decision 2026-12-15
-[A04 closure and A05 integrated execution](A04_CLOSE_A05_SINGLE_RUN_DIRECTIVE.md). Recognize A04 objective within submitted evidence, cancel further load tests, authorize A05. Single integrated execution from next command. 32/32 real-time FAIL, 64/128/256/4096 normal delivery PASS (30s), functional regression PASS. Track unverified final evidence. Retain A05 actual-path completion criteria and A06/T03 sequence.
+Each needed field observation 30s, one condition at a time. Stage01 implementation/self-check (no separate field test), 02–06 field or valid evidence inheritance. Do not repeat completed ASIO standalone/recovery evidence. If both recovery directions remain unknown, execute separately. No separate shared standalone/other-DAC extra tests, load or exhaustive matrix; preserve other-DAC independence policy and unverified release items. Cancel prior T03–T08 current A06 execution authority. This schedule is a plan, not all-stage PASS.

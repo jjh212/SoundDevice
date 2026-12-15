@@ -1,6 +1,13 @@
 # Sound Device — Overall implementation directive
 English | [한국어](IMPLEMENTATION_DIRECTIVE_KO.md)
 
+## 2026-12-15 supply contract revision (current precedence)
+Windows/app shared S=68f (48kHz proportional mapping); WASAPI exclusive/ASIO S=H. Current scope is WASAPI exclusive correction and exclusive/ASIO tests in the [revised ASIO overall directive](development/ASIO/IMPLEMENTATION_DIRECTIVE.md). Supersede current application of all-mode 68f and compound T03–T08 tests. Preserve existing shared successes and unverified items.
+
+---
+
+## 이전 이력 / Historical record
+
 2026-12-10 KST. Governed by the [designer-approved purpose](../README.md) and [development constitution](../AGENTS.md). Product branch: `codex/step05-07-problem-refinement`.
 
 ## 1. Objective

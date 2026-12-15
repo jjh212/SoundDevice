@@ -1,6 +1,13 @@
 # Sound Device — STEP 08 implementation directive
 English | [한국어](DIRECTIVE_KO.md)
 
+## 2026-12-15 current revision (takes precedence)
+Preserve shared S=68f reference, WASAPI exclusive S=H and ASIO S=H. Inherit prior T03 [review](../ASIO/A06_T03_R2A_INDEPENDENT_REVIEW_HS_AUDIT.md). Current [revised A06](../ASIO/A06.md) covers exclusive delivery correction/verification only. Prior T03–T08 integrated resumption/forced 180s/exclusive 68f requirements do not apply to current A06. Preserve remaining shared STEP08 tasks OPEN, outside this execution scope. Retain historical record and nonconflicting safety/quality rules below.
+
+---
+
+## 이전 이력 / Historical record
+
 ## Objective
 **Verify acquisition-mode compatibility in actual applications and validate the lossless supply performance established in STEP05/06/07 under real application use.**
 
