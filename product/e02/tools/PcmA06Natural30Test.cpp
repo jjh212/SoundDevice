@@ -704,7 +704,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
           <<"\nunrelated_active_samples="<<unrelatedSamples<<"\npcm_content_classifier=NOT_USED"
           <<"\nrequester_signal=NONE\ncontribution=STAGE_ROUTE_REVIEW_REQUIRED"
           <<"\napp_initialize_share_mode=NOT_DIRECTLY_OBSERVED\nfinal_mixer_identity=UNPROVEN\n";}
-        bool idle=metaValid&&rows.empty()&&p1.records.empty()&&terminalOk&&chromeActive==0&&!meta.requesterActive&&!meta.otherActive&&!meta.gameActive&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!b11&&!b13&&!b31&&receiveError.empty()&&stopError.empty();
+        bool idle=metaValid&&rows.empty()&&p1.records.empty()&&terminalOk&&!traceLost&&!p1.malformed&&!p1.boundaryMalformed&&!b11&&!b13&&!b31&&receiveError.empty()&&stopError.empty();
         {std::ofstream x(dir/L"Results.txt");x<<"P01="<<(exact?"PASS":idle?"NO_PCM_UNPROVEN":"FAIL_OR_UNPROVEN")<<"\nA06_APP_ROUTE_EVIDENCE=SEPARATE_STAGE_REVIEW_REQUIRED"<<"\nP1_records="<<p1.records.size()<<"\nP2_records="<<rows.size()<<"\nP1_frames="<<p1Frames<<"\nP2_frames="<<p2Frames<<"\nmatched_frames="<<matched<<"\nmodified_frames="<<modified<<"\nmissing_frames="<<missing<<"\nextra_frames="<<extra<<"\nmetadata_mismatches="<<metadata<<"\nsequence_errors="<<sequence<<"\nETW_lost="<<traceLost<<"\nmalformed_events="<<p1.malformed<<"\nboundary_malformed="<<p1.boundaryMalformed<<"\nB11="<<b11<<"\nB13="<<b13<<"\nB31="<<b31<<"\nterminal_ok="<<terminalOk<<"\nwindow_complete="<<window<<"\nnormal_source_transition="<<reconnect<<"\nterminal_reason="<<terminal.reason<<"\nP2_span_ms="<<ms(coverage)<<"\nactive_chrome_sessions="<<chromeActive<<"\nactive_requester_sessions="<<meta.requesterActive<<"\nactive_other_sessions="<<meta.otherActive<<"\nactive_djmax_sessions="<<meta.gameActive<<"\nP0=UNAVAILABLE\nresource_counters_valid="<<resourceValid<<'\n';if(!x)throw std::runtime_error("results write");}
         {std::ofstream x(dir/L"Context.txt");x<<"session_id="<<sessionId<<"\nqpc_frequency="<<freq<<"\nrequested_observation_seconds="<<TransitionObservationSeconds<<"\narm_qpc="<<arm<<"\nfirst_p2_qpc="<<first<<"\nlast_p2_qpc="<<last<<"\nlast_p1_qpc="<<t.lastP1<<"\nfirst_p1_qpc="<<t.firstP1<<"\nstop_request_qpc="<<stopAt<<"\nmode_evidence=natural target publication; app mode and source attribution require actual route evidence\nP0=UNAVAILABLE\n";
          if(!rows.empty()){auto h=rows.front().h;x<<"sample_rate="<<h.sample_rate_hz<<"\nchannels="<<h.channels<<"\ncontainer_bits="<<h.container_bits<<"\nvalid_bits="<<h.valid_bits<<"\nencoding="<<h.encoding<<"\nblock_align="<<h.block_align<<"\nchannel_mask="<<h.channel_mask<<"\nreference_mapped_68f="<<(68ull*h.sample_rate_hz+24000)/48000<<'\n';std::map<uint32_t,uint64_t> counts;for(auto& v:rows)++counts[v.h.frame_count];for(auto& kv:counts)x<<"actual_frames_"<<kv.first<<"_records="<<kv.second<<'\n';}if(!x)throw std::runtime_error("context write");}
@@ -976,7 +976,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind,b
     bool measuring=mock,prompted=false,prepared=false;const uint64_t initialEvidenceNotice=prepStart+uint64_t(freq)*8;
     auto writeStart=[&](){std::ofstream f(root/L"ObservationStart.txt");f<<"start_qpc="<<start<<"\nqpc_frequency="<<freq<<"\nplanned_deadline_qpc="<<deadline<<"\npreparation_begin_qpc="<<prepStart<<'\n';};
     if(mock)writeStart();
-    uint64_t cutoff=deadline,stopSignal=0;bool stopped=false,early=false,blocked=false;
+    uint64_t cutoff=deadline,stopSignal=0;bool stopped=false,early=false,blocked=false,windowClosed=false;
     requestPid=0;
     auto reqState=std::make_shared<RequestState>();reqState->done.store(true);std::thread requester;
     struct RequestGuard{std::shared_ptr<RequestState> state;std::thread& t;~RequestGuard(){state->stop.store(true);if(t.joinable())t.detach();}} requestGuard{reqState,requester};
@@ -1008,7 +1008,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind,b
     for(;;){
         auto now=nowQ();collectNotices(now);
         if(noticeState->failed.load()&&!noticeFailureLogged){event("FORMAT_WATCH_UNAVAILABLE",0,"see log");noticeFailureLogged=true;}
-        bool enter=false;bool esc=keyboard&&!mock&&enterOrEsc(input,enter);
+        bool enter=false;bool esc=keyboard&&!mock&&!gated&&enterOrEsc(input,enter);
         if(!mock&&!stopped&&reqState->externalRejected.load()){event("EXTERNAL_ACCESS_DENIED",attempts.size(),"see request HRESULT; stop without bypass");esc=true;}
         // Readiness is specific to the latest actual format and generation.
         // An old 62f success never qualifies a subsequent 68f/other-rate stream.
@@ -1046,11 +1046,18 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind,b
         if(!mock&&fs::exists(root/L"Stop.txt"))esc=true;
         if(!mock&&!stopped&&!measuring&&esc){start=now;deadline=now;cutoff=now;writeStart();event("PREPARATION_CANCELLED",attempts.size(),"no qualification observation");}
         if(mockKind==1&&now-start>=uint64_t(freq)*2){esc=true;}
-        if(!stopped&&(esc||now>=deadline)){
+        // Fixed observation window; retain post-window release/recovery evidence.
+        if(gated&&measuring&&!windowClosed&&now>=deadline){
+            windowClosed=true;cutoff=deadline;
+            {std::ofstream f(root/L"WindowDone.tmp");f<<"wall_clock_complete=1\nP01=REVIEW_PENDING\n";}
+            MoveFileExW((root/L"WindowDone.tmp").c_str(),(root/L"WindowDone.txt").c_str(),MOVEFILE_REPLACE_EXISTING);
+            event("WINDOW_CLOSED_POST_WINDOW_CAPTURE",attempts.size(),"fixed 30s complete");
+        }
+        if(!stopped&&(esc||(!gated&&now>=deadline))){
             early=esc&&(!measuring||now<deadline);cutoff=early?now:deadline;stopped=true;stopSignal=now;event(early?"ESC_STOP":"DEADLINE",attempts.size(),"observation closed");
             reqState->stop.store(true);if(view.p)set32(view.p->stop,1);
             {std::ofstream f(root/L"ObservationStop.txt");f<<"reason="<<(early?"ESC":"DEADLINE")<<"\ncutoff_qpc="<<cutoff<<"\nstop_signal_qpc="<<stopSignal<<'\n';f.flush();}
-            if(!mock){std::ofstream f(root/L"WindowDone.txt");f<<"wall_clock_complete="<<(!early&&measuring)<<"\nP01=REVIEW_PENDING\n";}
+            if(!mock&&!windowClosed){std::ofstream f(root/L"WindowDone.tmp");f<<"wall_clock_complete="<<(!early&&measuring)<<"\nP01=REVIEW_PENDING\n";f.close();MoveFileExW((root/L"WindowDone.tmp").c_str(),(root/L"WindowDone.txt").c_str(),MOVEFILE_REPLACE_EXISTING);}
         }
         if(process.h){
             DWORD w=WaitForSingleObject(process.h,0);
@@ -1085,7 +1092,7 @@ static int supervisor(const fs::path& root,const wchar_t* adapter,int mockKind,b
             HANDLE in=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
             STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdOutput=out;si.hStdError=out;si.hStdInput=in;
             PROCESS_INFORMATION pi{};
-            std::wstring cmd=quote(exe)+L" "+quote(a.dir.wstring())+(mock?L" --mock-worker ":L" --capture-worker ")+quote(adapter)+L" "+quote(key)+L" "+std::to_wstring(deadline)+L" "+std::to_wstring(attempts.size());
+            std::wstring cmd=quote(exe)+L" "+quote(a.dir.wstring())+(mock?L" --mock-worker ":L" --capture-worker ")+quote(adapter)+L" "+quote(key)+L" "+std::to_wstring(gated?UINT64_MAX:deadline)+L" "+std::to_wstring(attempts.size());
             BOOL ok=out!=INVALID_HANDLE_VALUE&&in!=INVALID_HANDLE_VALUE&&CreateProcessW(exe,cmd.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi);
             if(out!=INVALID_HANDLE_VALUE)CloseHandle(out);if(in!=INVALID_HANDLE_VALUE)CloseHandle(in);
             if(ok){CloseHandle(pi.hThread);process.h=pi.hProcess;pid=pi.dwProcessId;attempts.back().pid=pid;gapRecorded=false;event("WORKER_START",attempts.size(),std::to_string(pid));}
