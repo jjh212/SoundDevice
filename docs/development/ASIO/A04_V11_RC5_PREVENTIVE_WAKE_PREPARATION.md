@@ -1,0 +1,20 @@
+# ASIO v1.1.0-rc.5 — Two-cell preventive wake implementation and single-run preparation
+[한국어](A04_V11_RC5_PREVENTIVE_WAKE_PREPARATION_KO.md) · [Directive](A04_V11_RC5_PREVENTIVE_WAKE_DIRECTIVE.md) · [rc.4 result](A04_V11_RC4_SUPPLY_STABILITY_RESULT.md)
+
+2026-12-16 KST · Implementer · directive 3c70f7cbc11c343d1ef2b39cf4713add389f3ec8. Only 48000/32 and 88200/59 change debtOnly→preventive. P01 and supply stability prioritized. Preserve approved rc.4 44100/29 and 384000/256, rc.2 192000/128, other27 cells. No field repeats of other30. Windows build/field run not performed.
+
+## Implementation and actual checks
+Directly matched rc.4 runner SHA256 fc6f755ebba5740ae14f503c3b12cad41990a45a7fbd4eb08d4abe2216c27c4b and Review SHA256 74cfd29c26ef25f05836f734340484db7db148115499e413944dced2c522f7a5. Matched all23 input entries to previously extracted actual AllCandidateSourceHashes.txt; seven local originals (NativeDriver/MeasureHost/CMakeLists/AdaptiveWake/Rc3RepaymentPolicy/Rc4WakePolicy/Rc4WakePolicyTest) matched hashes. Product modification is one line in Rc4WakePolicy.h policy, adding two exact rate,H pairs to preventive branch. target/expand/Stats and NativeDriver/MeasureHost/CMakeLists unchanged. Existing diagnostics and runtime paths unchanged. No new files; two modified (policy and existing policy test), 21 protected inputs. Complete R3Schedule.h text unavailable locally; pin field hash and copy unchanged. Retain T/8 (833/836 ticks at10MHz QPF); allow base3333/3344→expanded5000ticks, actual lead determined by existing EWMA/hysteresis, no forced lead. Existing selected/safety floor/repayment/PCM/timer/callback paths unchanged.
+Executed GCC C++20 O2 and Clang C++20 O2 UBSan, -DNDEBUG -Wall -Wextra -Wpedantic -Werror, each PASS: 32pairs, 2changed/30protected, 30pairs×20000 identical observations (600000, full AdaptiveWake Stats comparison), 32768 selector combinations, cap/clamp/reset/deadline arithmetic. Actual rc.4 policy and expand condition preserved as independent test reference; verify zero-debt expansion for two changed cells and selector equivalence for non-targets/positive debt. Both embedded files hash/byte matched. No non-target runtime timing equivalence claim. Windows PowerShell parser/MSVC/field not executed; six existing tests run in field.
+## Single run
+Deliver Run_ASIO_A04_V11_RC5_PreventiveWake30.ps1 privately as attachment, not GitHub. Actual rc.4 directory ASIO_A04_V11_RC4_SUPPLY_STABILITY30_20261216-001646_a843c489; verify23 source inputs/DLL/host/consumer/SDK, copy separately, record actual diff/hashes, protect21 inputs and rc.1–4/Golden. One candidate DLL build/temporary registration, 48000/32→88200/59 each30s PCM32LE stereo, total60s, unchanged measurement tools. Separate runner check of diagnostic policy2 and repayment cap T/8 (do not conflate preventive expansion with T/4 repayment). Continue recoverable performance failures, no automatic repeat. Existing cleanup and native 7z -t7z -v400m Full/Review SHA256. Retain rc.4 operational 2GiB free-space allowance. No other30 field cells/imposed load/manual timing/additional candidate. After field evidence compare P01–06 to rc.1 successful baseline and rc.4 unadopted results; no automatic adoption/promotion.
+| Artifact | SHA256 |
+|---|---|
+| Runner | 1ea8f0833bd86c1a215814c60ba063f46dfd5d4438c3a9a49b60d19599e38c7d |
+| Rc4WakePolicy.h | 2598c9097820e365d1a3907a422020816866617c202ecff0f0568f935bea3f09 |
+| Rc4WakePolicyTest.cpp | 3700fc18d6640db22668bcebf417eb009e9a337439ba30f43e5d6d0d3ec32d1a |
+| NativeDriver.cpp unchanged | 8f92d3a61e41c868e6700375349b01f1f9a68e7d303c3f806801a02e6a0cff22 |
+| MeasureHost.cpp unchanged | c1ac74afc3a251eeae7c3e8f032eef3176194069314478abb33128537ed142ff |
+| R3Schedule.h unchanged (field input) | 8679e59ae34327def59afa040124767838b7a60f317056e5da6cac86a01e14bb |
+| AdaptiveWake.h unchanged | 86c4bb2b4320c6df3214bd95fa12852cf5dbe476494369e7abd8d58f8fdb1106 |
+| Rc3RepaymentPolicy.h unchanged | c425685c69ee10e2e4978e75095dc04c1ef90a98707c9132c98d3b8c7571e618 |
