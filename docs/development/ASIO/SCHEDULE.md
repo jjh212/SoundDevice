@@ -20,3 +20,6 @@ Apply the final correction in the [device/rhythm-game contract](RHYTHM_GAME_CONT
 
 ## A02 independent review and A03 start — 2026-12-14
 Apply the latest verdict and detailed execution rules in [A02 C04-R1 independent review and A03 authorization](A02_C04_R1_INDEPENDENT_REVIEW.md). A02 reference-host acquisition function pass recognized within submitted evidence; A03 authorized. Inherit A01 design PASS and confirmed D1–D3. Retain A04 32/64/68/72f comparison. Full P01/general host/release unverified. This supersedes prior schedule status.
+
+## Latest decision 2026-12-15
+[A04 closure and A05 integrated execution](A04_CLOSE_A05_SINGLE_RUN_DIRECTIVE.md). Recognize A04 objective within submitted evidence, cancel further load tests, authorize A05. Single integrated execution from next command. 32/32 real-time FAIL, 64/128/256/4096 normal delivery PASS (30s), functional regression PASS. Track unverified final evidence. Retain A05 actual-path completion criteria and A06/T03 sequence.
