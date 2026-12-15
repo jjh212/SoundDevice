@@ -30,7 +30,7 @@ class DirectSupply {
     bool fail(Fault f) noexcept { if(fault_==Fault::none)fault_=f; return false; }
 public:
     bool start(std::uint64_t epoch,std::uint32_t rate,std::uint32_t h,std::uint64_t frequency) noexcept {
-        if(active_||!epoch||epoch<=r_.epoch||!frequency||!asio_capture::rateCandidate(rate)||h<32||h>maxSupply)return false;
+        if(active_||!epoch||epoch<=r_.epoch||!frequency||!asio_capture::validHostFrames(rate,h))return false;
         r_={};r_.epoch=epoch;r_.rate=rate;r_.hostFrames=h;r_.frequency=frequency;
         nextGen_=received_=published_=lastQpc_=nextSeq_=0;fault_=Fault::none;active_=true;return true;
     }
@@ -59,7 +59,7 @@ public:
 };
 inline bool validShape(const Record& r) noexcept {
     if(r.schema!=version||r.source!=sourceAsio||r.encoding!=stereoPcm32LE||!r.epoch||!r.frequency||
-       !asio_capture::rateCandidate(r.rate)||r.hostFrames<32||r.hostFrames>maxSupply||r.frames!=r.hostFrames||r.spanCount!=1||r.flags!=0)return false;
+       !asio_capture::validHostFrames(r.rate,r.hostFrames)||r.frames!=r.hostFrames||r.spanCount!=1||r.flags!=0)return false;
     const auto& s=r.spans[0];
     return s.generation==r.seq&&s.hostOffset==0&&s.frames==r.frames&&s.hostFrames==r.hostFrames&&s.p1Qpc!=0&&
         s.proof<=unsigned(asio_capture::Proof::terminalRelease);
