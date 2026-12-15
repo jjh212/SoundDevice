@@ -53,6 +53,7 @@ $done=@{};$phase='PREFLIGHT';$code=2;$recovery='NOT_NEEDED';$ready=$false;$epoch
 $Stage=2;$UsageNote='No artificial load. Automatic independent shared/event host.'
 $oldPriority=[Environment]::GetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY','Process')
 function Hash([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
+$runnerSHA256=Hash $PSCommandPath
 function Logged([string]$exe,[string[]]$argsList,[string]$log){
  $saved=$ErrorActionPreference
  try{
@@ -586,7 +587,7 @@ function Invoke-MatrixCase($case) {
  $null=New-Item -ItemType Directory -Path $attempt
  $dir=Join-Path $attempt 'Measurement';$ep=Join-Path $dir 'epoch_1'
  $start=(Get-Date).ToUniversalTime().ToString('o')
- Atomic-Json (Join-Path $attempt 'Start.json') @{Case=$case;Run=$stamp;Source=$sourceSha;TesterSHA256=$testerHash;RunnerBlob=$ExpectedRunnerBlob;DriverSYS=$newSys;ContractMinimumHns=5000;StartUTC=$start}
+ Atomic-Json (Join-Path $attempt 'Start.json') @{Case=$case;Run=$stamp;Source=$sourceSha;TesterSHA256=$testerHash;RunnerBlob=$ExpectedRunnerBlob;RunnerSHA256=$runnerSHA256;DriverSYS=$newSys;ContractMinimumHns=5000;StartUTC=$start}
  Write-Host ("[{0}/24] {1} Hz / target H={2} / shared event / 30 s" -f ($done.Count+1),$case.Rate,$case.Frames)
  if((Hash $exe) -cne $testerHash){throw 'Tester changed'}
  Assert-NoLiveTester
@@ -610,7 +611,7 @@ function Invoke-MatrixCase($case) {
  if(Test-Path -LiteralPath (Join-Path $dir 'Failure.txt')){$failure=Get-Content -LiteralPath (Join-Path $dir 'Failure.txt') -Raw}
  $hold=Test-Path -LiteralPath (Join-Path $dir 'CleanupHold.txt')
  $disposition=if($hold){'CLEANUP_HOLD'}elseif($rc -eq 0 -and $v.TARGET_MATCH -eq '1' -and $v.P01 -eq 'REALTIME_REVIEW_REQUIRED'){'TARGET_OBSERVED_REALTIME_REVIEW'}elseif($v.actual_pcm_frames){'OBSERVED_FAIL_OR_OPEN'}elseif($neg.disposition){$neg.disposition}else{'NEGOTIATION_OR_CAPTURE_OPEN'}
- $row=[ordered]@{ID=$case.ID;ReferenceFrames=$case.RefFrames;Rate=$case.Rate;TargetH=$case.Frames;Seconds=30;Disposition=$disposition;ActualRate=$v.actual_pcm_rate;EngineH=$v.current_frames;EndEngineH=$v.end_frames;ACXFrames=$v.actual_acx_frames;ActualS=$v.actual_pcm_frames;TargetMatch=$v.TARGET_MATCH;ContainerBits=$v.actual_pcm_container;ValidBits=$v.actual_pcm_valid;Encoding=$v.actual_pcm_encoding;Channels=$v.actual_pcm_channels;FormatChanges=$v.format_changes;Fundamental=$neg.fundamental_frames;Minimum=$neg.min_frames;Default=$neg.default_frames;Maximum=$neg.max_frames;DeviceMinHns=$neg.device_min_hns;Legal=$neg.legal;InitializeHR=$neg.initialize_shared;StartHR=$neg.start;StopHR=$neg.stop;WindowComplete=$v.window_complete;StartQPC=$v.start_qpc;CutoffQPC=$v.cutoff_qpc;P01=$v.P01;P1P2Exact=$v.P1_P2_exact;OwnSessionSampled=$v.requester_route_sampled;P1Frames=$res.P1_frames;P2Frames=$res.P2_frames;Matched=$res.matched_frames;Modified=$res.modified_frames;Missing=$res.missing_frames;Extra=$res.extra_frames;Sequence=$res.sequence_errors;Metadata=$res.metadata_mismatches;ETWLost=$res.ETW_lost;B11=$res.B11;B13=$res.B13;B31=$res.B31;TerminalOK=$res.terminal_ok;TerminalReason=$res.terminal_reason;P1Mismatch=$v.P1_mismatch;P2Mismatch=$v.P2_mismatch;PrepFrames=$scope.preparation_frames;ObservedFrames=$scope.observed_frames;DrainFrames=$scope.post_cutoff_drain_frames;P0Submitted=$v.P0_submitted_frames;P0Match='NOT_ESTABLISHED_MIXER_BOUNDARY';T01='NOT_MEASURED';T02='NOT_MEASURED';RenderEvents=$v.render_events;RenderTimeouts=$v.render_timeouts;ReceiverCPUOneCorePct=$recv.one_core_pct;ReceiverPeakWSBytes=$recv.peak_ws_bytes;ReceiverPeakPrivateBytes=$recv.peak_private_bytes;RenderCPUOneCorePct=$renderCPU;RenderPeakWSBytes=$renderPeak;RenderPeakPrivateBytes=$renderPriv;WorkerExit=$v.worker_exit;ExitCode=$rc;Reason=$failure;StartUTC=$start;EndUTC=(Get-Date).ToUniversalTime().ToString('o');Attempt=(Rel $experiment $attempt)}
+ $row=[ordered]@{ID=$case.ID;ReferenceFrames=$case.RefFrames;Rate=$case.Rate;TargetH=$case.Frames;Seconds=30;Disposition=$disposition;ActualRate=$v.actual_pcm_rate;EngineH=$v.current_frames;EndEngineH=$v.end_frames;ACXFrames=$v.actual_acx_frames;ActualS=$v.actual_pcm_frames;TargetMatch=$v.TARGET_MATCH;ContainerBits=$v.actual_pcm_container;ValidBits=$v.actual_pcm_valid;Encoding=$v.actual_pcm_encoding;Channels=$v.actual_pcm_channels;FormatChanges=$v.format_changes;Fundamental=$neg.fundamental_frames;Minimum=$neg.min_frames;Default=$neg.default_frames;Maximum=$neg.max_frames;DeviceMinHns=$neg.device_min_hns;Legal=$neg.legal;InitializeHR=$neg.initialize_shared_hr;StartHR=$neg.start_hr;StopHR=$neg.stop_hr;WindowComplete=$v.window_complete;StartQPC=$v.start_qpc;CutoffQPC=$v.cutoff_qpc;P01=$v.P01;P1P2Exact=$v.P1_P2_exact;OwnSessionSampled=$v.requester_route_sampled;P1Frames=$res.P1_frames;P2Frames=$res.P2_frames;Matched=$res.matched_frames;Modified=$res.modified_frames;Missing=$res.missing_frames;Extra=$res.extra_frames;Sequence=$res.sequence_errors;Metadata=$res.metadata_mismatches;ETWLost=$res.ETW_lost;B11=$res.B11;B13=$res.B13;B31=$res.B31;TerminalOK=$res.terminal_ok;TerminalReason=$res.terminal_reason;P1Mismatch=$v.P1_mismatch;P2Mismatch=$v.P2_mismatch;PrepFrames=$scope.preparation_frames;ObservedFrames=$scope.observed_frames;DrainFrames=$scope.post_cutoff_drain_frames;P0Submitted=$v.P0_submitted_frames;P0Match='NOT_ESTABLISHED_MIXER_BOUNDARY';T01='NOT_MEASURED';T02='NOT_MEASURED';RenderEvents=$v.render_events;RenderTimeouts=$v.render_timeouts;ReceiverCPUOneCorePct=$recv.one_core_pct;ReceiverPeakWSBytes=$recv.peak_ws_bytes;ReceiverPeakPrivateBytes=$recv.peak_private_bytes;RenderCPUOneCorePct=$renderCPU;RenderPeakWSBytes=$renderPeak;RenderPeakPrivateBytes=$renderPriv;WorkerExit=$v.worker_exit;ExitCode=$rc;Reason=$failure;StartUTC=$start;EndUTC=(Get-Date).ToUniversalTime().ToString('o');Attempt=(Rel $experiment $attempt)}
  foreach($edge in @('P1','P2')){
   $q=$clock[$edge]
   foreach($field in @('intervals','span_frames','elapsed_ms','effective_rate_hz','rate_error_ppm','drift_ms','phase_pp_ms','min_gap_ms','max_gap_ms','mean_gap_ms','jitter_p50_ms','jitter_p95_ms','jitter_p99_ms','jitter_max_ms','gaps_over_2T','total_excess_ms','max_excess_ms','unrecovered_at_end','short_gaps')){$row[$edge+'_'+$field]=$(if($q){$q.$field})}
@@ -780,7 +781,7 @@ try{
   $ready=$true
   if(Test-Path -LiteralPath $journal){Recover-Active}
   Assert-Binding $restoreSys $restoreInf $restoreCat 'InitialRollback'
-  Atomic-Json (Join-Path $work 'Environment.json') @{OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;CPU=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors);PowerPlan=(& powercfg.exe /getactivescheme|Out-String).Trim();ExternalLoad='record only';DriverBuild=$driverBuildPerformed;DriverSigning=$driverSigningPerformed;ContractMinimumHns=5000;RunnerBlob=$ExpectedRunnerBlob}
+  Atomic-Json (Join-Path $work 'Environment.json') @{OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;CPU=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors);PowerPlan=(& powercfg.exe /getactivescheme|Out-String).Trim();ExternalLoad='record only';DriverBuild=$driverBuildPerformed;DriverSigning=$driverSigningPerformed;ContractMinimumHns=5000;RunnerBlob=$ExpectedRunnerBlob;RunnerSHA256=$runnerSHA256}
   [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY','NORMAL','Process')
   if($done.Count -lt 24){
    $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($experiment))
@@ -807,7 +808,7 @@ finally{
  [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY',$oldPriority,'Process')
  try{
   if($contractHash -or -not(Test-Path -LiteralPath (Join-Path $experiment 'Matrix24.csv'))){Save-Matrix}
-  Atomic-Json (Join-Path $work 'RunStatus.json') @{Authority=$authority;Phase=$phase;ExitCode=$code;Finalized=$done.Count;Planned=24;DriverSYS=$newSys;DriverSource=$sourceSha;TesterSHA256=$testerHash;RunnerBlob=$ExpectedRunnerBlob;DriverBuildPerformed=$driverBuildPerformed;DriverSigningPerformed=$driverSigningPerformed;ContractMinimumHns=5000;Recovery=$recovery;ActiveRecoveryJournal=(Test-Path -LiteralPath $journal);Error=$err}
+  Atomic-Json (Join-Path $work 'RunStatus.json') @{Authority=$authority;Phase=$phase;ExitCode=$code;Finalized=$done.Count;Planned=24;DriverSYS=$newSys;DriverSource=$sourceSha;TesterSHA256=$testerHash;RunnerBlob=$ExpectedRunnerBlob;RunnerSHA256=$runnerSHA256;DriverBuildPerformed=$driverBuildPerformed;DriverSigningPerformed=$driverSigningPerformed;ContractMinimumHns=5000;Recovery=$recovery;ActiveRecoveryJournal=(Test-Path -LiteralPath $journal);Error=$err}
   if(-not(Test-Path -LiteralPath $journal)){Archive-Evidence}else{Write-Warning "Raw evidence retained at $experiment; recover before archiving"}
  }catch{$archiveState='TRANSFER_HOLD';$code=2;Write-Warning $_.Exception.Message}
  $runLock.Dispose()
@@ -1004,7 +1005,7 @@ finally{
  [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY',$oldPriority,'Process')
  try{
   if($contractHash -or -not(Test-Path -LiteralPath (Join-Path $experiment 'Matrix24.csv'))){Save-Matrix}
-  Atomic-Json (Join-Path $work 'RunStatus.json') @{Authority=$authority;Phase=$phase;ExitCode=$code;Finalized=$done.Count;Planned=24;DriverSYS=$newSys;DriverSource=$sourceSha;TesterSHA256=$testerHash;RunnerBlob=$ExpectedRunnerBlob;DriverBuildPerformed=$driverBuildPerformed;DriverSigningPerformed=$driverSigningPerformed;ContractMinimumHns=5000;Recovery=$recovery;ActiveRecoveryJournal=(Test-Path -LiteralPath $journal);Error=$err}
+  Atomic-Json (Join-Path $work 'RunStatus.json') @{Authority=$authority;Phase=$phase;ExitCode=$code;Finalized=$done.Count;Planned=24;DriverSYS=$newSys;DriverSource=$sourceSha;TesterSHA256=$testerHash;RunnerBlob=$ExpectedRunnerBlob;RunnerSHA256=$runnerSHA256;DriverBuildPerformed=$driverBuildPerformed;DriverSigningPerformed=$driverSigningPerformed;ContractMinimumHns=5000;Recovery=$recovery;ActiveRecoveryJournal=(Test-Path -LiteralPath $journal);Error=$err}
   if(-not(Test-Path -LiteralPath $journal)){Archive-Evidence}else{Write-Warning "Raw evidence retained at $experiment; recover before archiving"}
  }catch{$archiveState='TRANSFER_HOLD';$code=2;Write-Warning $_.Exception.Message}
  $runLock.Dispose()
