@@ -75,3 +75,6 @@ Preserve STEP 01 existing 36/36 source PASS and progression approval. Track resi
 
 ## 2026-12-14 ASIO branch and schedule change
 Inherit WASAPI T01/T02 normal-delivery PASS. Defer STEP08 T03–T08; apply [ASIO A01–A05 catch-up and A06 integration schedule](development/ASIO/SCHEDULE.md). Preserve original ten STEP IDs and evidence; above budget is retained as prior WASAPI schedule, ASIO estimate separate/provisional. Resume T03 after A05 independent approval.
+
+
+**2026-12-16 designer decision — SH01-rc.2:** [Direct reuse of proven exclusive R3 and eight-rate H32 measurement](development/STEP08/SH01_RC2_H32_EXCLUSIVE_REUSE_DIRECTIVE.md). Initial rc.1 24-condition measurement complete, adoption withheld. Retain H32 target, 0.5ms and S=H; eight conditions, 30s each, one execution; preserve existing Goldens. Relaxation to H48/H64 only by designer after H32 refinement review. No new algorithm or unnecessary retests. Supersedes prior SH01 target selection rule.

@@ -1,0 +1,30 @@
+# SH01-rc.2 — Reuse proven WASAPI exclusive R3 optimization and measure the shared H32 family at eight rates
+[한국어](SH01_RC2_H32_EXCLUSIVE_REUSE_DIRECTIVE_KO.md) · [rc.1 directive](SH01_SHARED_PERIOD_CONTRACT_MATRIX_DIRECTIVE.md) · [rc.1 results](https://github.com/jjh212/SoundDevice/blob/32a6305848a8f7ebc6a95b65d8df899e7a4948e0/docs/development/STEP08/SH01_SHARED_PERIOD_CONTRACT_MATRIX_RESULT.md) · [exclusive Golden](../EXCLUSIVE_ALGORITHM_GOLDEN_FREEZE.md)
+
+2026-12-16 KST · Designer decision: reuse WASAPI exclusive optimization unchanged; retain the 32f target. Apply and verify the proven H32 technique before considering any relaxation. Do not start by reducing the target to 48/64f.
+
+## 1. rc.1 independent review and disposition
+Actual comparison of product 98540ef6b512fa67be6d9455a35388505b1fbad6 against shared Golden 3f0e864c160ef55df78dc6bc2cd0c86dd001ec16 shows only Device.cpp changed, base/RAW/DEFAULT 5000hns. StreamEngine.cpp blob 9e3d834c48d0a729a15a66ec621fd1a4b9bf7d47 unchanged. Cross-checked the report against all 24 rows of private SH01_rc1_24cell_independent_metrics.csv. 23 initialized/observed target H=S (including four interruptions), 19 completed 30s observations, 100721286 captured frames reported exact. H32: 0 PASS/4 HOLD/4 FAIL; H48: 0 PASS/0 HOLD/8 FAIL; H64: 1 trace PASS*/7 HOLD/0 FAIL. Seven completed H48 rates 79.2557–83.9291%, H64 99.9262–100.0007%. H32 44.1/29 initialization 0x88890016, 88.2/59 and 176.4/118 B13, 384/256 B11 (reason6); 48/96/192/352.8k completed but recovery unconfirmed. 44.1/44 and 59 actual PCM16, remaining 21 initialized conditions float32. Eight-rate minimum H 23/24/45/48/89/96/177/192, fundamental1. Raw archive materialization not authorized; no independent raw ETL/PCM/binary recheck; review limited to implementer report, CSV and directly inspected Git sources. KS topology attribution/restoration comparison OPEN, internal final debt not directly measured. Proceed based on reported successful restoration under constitution. No rc.1 adoption or Golden promotion; preserve 1ms/68f shared and exclusive Goldens.
+
+## 2. Implementation — direct reuse of proven R3
+- Base rc.1 product 98540ef6b512fa67be6d9455a35388505b1fbad6. Proven exclusive R3 product 40c1af2506a141348081195d11a6f4a7741f7967, SYS 43E15980D3559CA3B58624D397910CF75CA093E81E1A5AB1387DDEA4CC113E10, StreamEngine.cpp blob 4e299573b4d3d236e6e4fb155d8b762bf5cf73c1. Directly reuse verified H32 branch, state initialization/lifecycle, PcmDelivery refill and safety dependencies. Preserve remaining successful shared paths and public ABI; do not modify existing exclusive Golden sources/packages.
+- Preserve R3 absolute rational deadline, actual overdue+T debt, temporary B54 reservation excluded from debt, healthy T/2 and unhealthy T safety spacing, healthy nonoverdue repayment capped T/8, EWMA adaptive wake with cap=min(T/2,500us), lead bounded T/8 and slack/2, real refill-state-based at most one defer per generation, safe early dispatch, lifecycle reset and actual debt instrumentation. No new math/timer/recovery algorithms, arbitrary constant changes or wholesale scheduler replacement.
+- Existing R3 H32 activation (StreamEngine.cpp 1157–1159) requires integer PCM32, two slots, blockAlign8, actual H32 period<1ms. Minimally extend representation predicate to actual shared float32, preserving actual format/original bytes, MDL/slot/offset/packet-size validation, refill ownership and actual H=S. Record actual PCM16 or other negotiated representations separately; only minimal safe representation compatibility adaptations allowed. No integer/float conversion, fabricated slots/completions or forced remix. Record actual H32 branch activation and final internal debt per condition. Do not infer exclusive/shared mode from common ACX boundary.
+- Analyze 44.1/29 initialization HRESULT using actual mix format, requested/supported/current periods, buffer/format/session contract; make minimal necessary negotiation fix. Separate negotiation failure from scheduler failure. Do not substitute larger H for legal 29f. Trace B11/B13 reason6 actual submission/slot/refill order and reuse R3 protection; no ignoring measurement errors or weakening safety checks without evidence. Preserve rc.1 H48 failures; H48 modification/retest outside this round.
+
+## 3. Measurement — one candidate, eight conditions
+| Fs (Hz) | H=S |
+|---:|---:|
+|44100|29|
+|48000|32|
+|88200|59|
+|96000|64|
+|176400|118|
+|192000|128|
+|352800|235|
+|384000|256|
+
+30s normal observation each, eight conditions/240s. One command, one candidate build/reuse certificate/sign/install, automatic sequence/restoration/collection. Same shared host, environment, deterministic nonzero input and measurement boundaries as rc.1. Confirm actual engine H, ACX H, P1/P2 S, representation and H32 activation. Report 44.1 negotiation and B11/B13 causes, changes and outcomes. P01 full P1→P2 exact PCM100%, normal continuous time-axis supply, normal termination/restoration; record actual internal final/peak debt and trace comparison, all P02–06, no new numeric gate. T01/T02 NOT_MEASURED if P0 matching unproven. No H48/H64 or exclusive repeat, external load, intermediate approval, manual requester timing or automatic extra candidate search. Preserve successful 68f/exclusive Goldens and rc.1 evidence. Retain 0.5ms contract; supplement KS exact attribution/restoration comparison within same execution where possible, no separate procedural split.
+
+## 4. Disposition and submission
+All eight results and matched rc.1 comparisons, actual R3 reuse diff and activation/debt/refill instrumentation, source/SYS/INF/CAT/runner/tester SHA256, actual restoration, bilingual same-commit report and native 7z -t7z -v400m Full/Review plus SHA256. If P01 fails, report actual causes and applicable proven-technique improvements and request independent review. Do not abandon H32 or automatically adopt H48/H64. Designer decides any relaxation only after reviewing H32 refinement results. New Golden promotion and final exclusive/shared integration not authorized.

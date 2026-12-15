@@ -75,3 +75,6 @@ STEP 01 기존 소스 36/36 PASS 및 진행 승인 보존. D-STEP01-01, 02, 05 �
 
 ## 2026-12-14 ASIO 분기 및 일정 변경
 WASAPI T01·T02 정상 공급 PASS 계승. STEP08 T03~T08 보류, [ASIO A01~A05 추격 및 A06 통합 일정](development/ASIO/SCHEDULE_KO.md) 적용. 기존 10 STEP 및 시험 이력 보존; 위 예산표는 기존 WASAPI 일정으로 보존하며 ASIO 작업량 별도 잠정 산정. ASIO A05 독립 승인 후 T03 재개.
+
+
+**2026-12-16 설계자 확정 — SH01-rc.2:** [독점 R3 성공 기술 그대로 적용 및 32f 계열 8주파수 실측](development/STEP08/SH01_RC2_H32_EXCLUSIVE_REUSE_DIRECTIVE_KO.md). rc.1 최초 24조건 실측 완료·채택 보류. 32f 목표 유지, 0.5ms 및 S=H 유지, 8조건 각30초 단일 실행, 기존 Golden 보호. 48/64f 목표 완화는 32f 고도화 결과 검토 후 설계자 판단. 신규 알고리즘·불필요한 재시험 금지. 이전 SH01의 실측 후 최저 주기 선택 규정에 우선한다.
