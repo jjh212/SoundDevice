@@ -3,6 +3,10 @@
 
 
 
+
+## 2026-12-16 최신 결정 — SH01 공유모드 구현 착수
+[최소 주기 계약 변경 및 24조건 통합 실측 구현지시서](development/STEP08/SH01_SHARED_PERIOD_CONTRACT_MATRIX_DIRECTIVE_KO.md). 0.5ms 후보, 최소32f@48k 비례, S=H. STEP01 계약/1f 확인→STEP02 8rate×32/48/64f 각30초 단일 실행→STEP03 독립 판정 후 유도 정책 선정. 기존68f/독점 Golden 보호, 두 공유 라우팅 경로의 공통 엔진 시험24조건, 추가 실험 없음. A06-03~06 및 최종 통합 대기.
+
 ## 2026-12-16 최신 결정 — 독점 알고리즘 Golden 동결
 [독점 알고리즘 버전 확정](development/EXCLUSIVE_ALGORITHM_GOLDEN_FREEZE_KO.md). ASIO v1.1.0 및 WASAPI-EX v1.0.0 알고리즘 Golden, 각 누적 P01 32/32. 단일 최종 바이너리 통합·신원 및 중간 H 세부 실측은 추후. 기존 성공 바이너리/공유 Golden 보존. 공유 설계 논의 우선. A06-03~06 대기.
 

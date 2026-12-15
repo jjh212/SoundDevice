@@ -3,6 +3,10 @@ English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
 
 
+
+## 2026-12-16 latest decision — SH01 shared-mode implementation authorized
+[Minimum-period contract and 24-case matrix directive](development/STEP08/SH01_SHARED_PERIOD_CONTRACT_MATRIX_DIRECTIVE.md). Candidate0.5ms, minimum32f@48k rate-scaled, S=H. STEP01 contract/1f check→STEP02 8rate×32/48/64f30s each one command→STEP03 select induction policy after independent review. Preserve68f/exclusive Goldens;24 common engine cases for both shared routes, no extra trials. A06-03–06/final integration pending.
+
 ## 2026-12-16 latest decision — exclusive algorithm Golden freeze
 [Exclusive algorithm versions](development/EXCLUSIVE_ALGORITHM_GOLDEN_FREEZE.md). ASIO v1.1.0 and WASAPI-EX v1.0.0 algorithm Goldens, each cumulative P01 32/32. Final single-binary integration/identity and detailed intermediate H tests deferred. Preserve successful binaries/shared Goldens. Shared design discussion next; A06-03–06 pending.
 

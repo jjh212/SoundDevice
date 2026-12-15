@@ -7,6 +7,9 @@ The sole product function is PCM acquisition and unchanged delivery to a consume
 
 **Current design — designer revision 2026-12-15.** Windows shared/app shared S=68f FIX referenced to 48kHz (1.416667ms), round-half-up mapping to actual negotiated rate; WASAPI exclusive/ASIO S=H FIX (actual completed host block), no forced H; retain ACX 1ms declaration. Adopt successful P01 baseline `1cc792f2c234e2e0985143571127f1b17b3d6677` (no C01/C02/C03). P01 100% lossless PCM and uninterrupted supply is the sole supply-performance gate. Measure, record and compare all P02–P06; end cumulative individual gates and sequential refinement. Prioritize supply stability among qualifying candidates, then latency and resource efficiency. Preserve mandatory format, lifecycle, compatibility, safety and recovery requirements.
 
+
+**2026-12-16 designer amendment — shared-mode candidate:** Both shared modes target minimum32f@48kHz rate-scaled, actual S=H, candidate0.5ms declaration. [SH01 directive](docs/development/STEP08/SH01_SHARED_PERIOD_CONTRACT_MATRIX_DIRECTIVE.md): contract check then 8rate×32/48/64f,30s each, one command. Preserve prior1ms/68f shared and exclusive Goldens. Supersedes prior68f FIX/1ms prohibition only for this candidate; select final induction target after measurements. Playback buffering/DSP belong to Sound Processor. P01 absolute and other constitutional rules remain.
+
 ## 2. Roles
 - Designer / maintainer: defines and approves requirements, scope, design changes, development gates, and releases. Delegates step progression within the approved development schedule to the independent verifier.
 - Implementer: reads the approved directive, reuses existing implementation where applicable, implements only the assigned objective, reports actual changes and self-check results at a fixed commit.
