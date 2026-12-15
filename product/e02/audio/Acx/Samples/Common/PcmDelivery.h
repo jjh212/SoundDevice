@@ -47,4 +47,8 @@ void PcmSourceDiagDescribe(PcmSource*, const GUID*, ULONG, ULONG, BOOLEAN);
 void PcmSourceDiagDestroy(PcmSource*);
 void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current, ULONGLONG detail, NTSTATUS result);
 #endif
+// H32 scheduling observation only: 0 unavailable/startup/EOS/fault,
+// 1 current owned, next not registered; 2 both generations registered;
+// 3 current generation not registered. No ownership mutation or admission.
+ULONG PcmH32RefillState(PcmSource* source, ULONG current);
 void PcmPublish(PcmSource* source, ULONG packet, const UCHAR* payload);
