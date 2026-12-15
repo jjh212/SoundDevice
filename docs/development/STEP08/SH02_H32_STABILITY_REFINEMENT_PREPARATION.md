@@ -1,0 +1,36 @@
+# SH02 — Shared H32 stability refinement implementation and integrated field preparation
+[한국어](SH02_H32_STABILITY_REFINEMENT_PREPARATION_KO.md) · [Directive](https://github.com/jjh212/SoundDevice/blob/95b5bd3304c5706e671082658f1de0d90502761a/docs/development/STEP08/SH02_H32_STABILITY_REFINEMENT_DIRECTIVE_KO.md)
+2026-12-16 KST · Implementer · separate codex/sh02-h32-stability based on rc.5. Source/runner registered and static comparison complete; Windows nontrace/trace builds and field not executed. Preserve prior rc.2/3/5 evidence and Golden.
+
+## Matched baseline evidence
+Matched continuous record_seq/first_frame/frames and QPC frequency in successful epoch P2_observations.csv:360358 rows/360350 adjacent pairs, delta(P2)-delta(P1)=delta(T12) exact. P1>2T4325/P2>2T9468, P1 short0/P2 short8951 (half-T). 5487 P2-only long (57.95%), 3981 both,344 P1-only. Per-rate median delta T12 for P2-only +87.75 to294.6us, P1-only -86.6 to-38.2us. Does not isolate a specific delivery stage.
+| Fs / H | Source | Obs records | Both >2T | P1-only >2T | P2-only >2T | P2-only short | B53 / B55 | B69 / B70 | Sampled pairs / remaining debt / cap+headroom |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|44100/29|rc.5|45621|622|51|308|157|1333/14093|0/0|52/26/9|
+|48000/32|rc.2|45000|464|33|901|1625|1223/12795|11/0|51/19/5|
+|88200/59|rc.3|44848|488|30|321|449|1113/7510|3/0|51/7/0|
+|96000/64|rc.2|45001|456|38|847|1583|1244/12903|13/0|51/12/4|
+|176400/118|rc.2|44849|442|44|678|1170|1304/13512|15/0|51/29/5|
+|192000/128|rc.2|45000|478|40|751|1284|1290/13322|19/0|51/19/4|
+|352800/235|rc.2|45039|520|58|853|1355|1514/15327|20/0|51/22/7|
+|384000/256|rc.2|45000|511|50|828|1328|1558/15809|26/0|51/22/4|
+|Total|3 binaries|360358|3981|344|5487|8951|10579/105271|107/0|409/156/38|
+Current rc.2 Full attachment311918592B/SHA1880b469c9bb27c3b658b75f4f12b992c7209a5e9d06bb39c9916aea7f5637bc differs from original393015854B/285e8fec99ffb6f546bf37bf5b962d2ab2a45c468ace30894b5e13e7867885f6; excluded. Verified rc.2 Review SHA b07dfa324e2f83d4edc770d93a1d605b441e096dbb922cba547b2dcf18d3b465; six successful manifests each130/133 available files matched, three raw files excluded. rc.3/5 Full SHA eb2a65a639a797b2aaa64cc0891c6ca082be7082c16091c3f8bba903c985774e / c0c4a9bbeac39c8b69ffb14956b4dc16735765b3c8e2a8633605e690b1d3a069 verified, all133/136 manifest entries; direct P1 ETL event2 QPC/frame and P2 raw QPC/frame match44848/45621 observation rows. Not a new raw audit of six rc.2 cells. No repeat or raw resubmission. Derived CSV SHA54239cdbfa0bc6bbad8fc51a70ecce245ae59e0d79c57da98d250d158b6e2307.
+P1 timestamp precedes ETW/credit retrieval/mapped copy/CompleteOwned; P2 is existing receiver observation. Seven credits/Pro Audio NORMAL; spool peak2096–4608B/32MiB, writer_failed0; no queue overflow evidence. Individual ETW/copy/credit/completion/receiver/spool latency not separately measured; insufficient causal basis to modify delivery. B69=107/B70=0; B53=10579/B55=105271. 409 sampled same-packet B59/60/61/62/63/65/73/57 joins,382 wake after selected; per-rate median lateness173.2–187.9us. Of156 remaining-debt samples,38 observed lead=T/8 and slack/2>T/8, same-generation post-callback B57 also above T/8; B57 is not the prior estimator and not full-population causal proof. No cap/headroom sample at88.2. Supports limited debt-only lead candidate, not guaranteed P2 improvement.
+
+## Single candidate and common FIFO
+Consider ASIO debt-only success direction, do not transplant preventive500us or new x/H. Preserve R3 returned/nonoverdue/healthy/lead-enabled gate, actual safety slack/2, learned cap=min(T/2,5000hns), T/8 repayment (88200/59 T/4), floor/refill/one-defer/guard/PCM/ABI. Only lead limit becomes cap with remaining debt, otherwise T/8. Aim reduce P1 overdue/long gaps and propagated P2 long gaps; compare all P02–06. Delivery and observation boundaries unchanged. Direct text comparisons verify R3 timer/debt/floor and PcmDelivery unchanged. 18432 arithmetic combinations pass disabled zero, debt-free exact old policy, bounded new lead>=old and <=cap/slack/2; runtime unverified. RAW does not discriminate WASAPI shared/exclusive; identical H32 exclusive may be affected, isolated candidate, no promotion.
+Separate FIFO commit: preserve actual stream-creation RAW boolean in common DescribeDelivery, default false. Exact rc.5 predicate with only diagMode comparison replaced by common state; nonoffload actual PCM16 44100/H29/2×116B and m_H32Source/source/MDL checks preserved. Base128/capture/other H unchanged; declaration/definition common, B85 conditional only. Direct predicate comparison; runtime unverified. Do not attribute 44.1 performance solely to one of two changes.
+
+## Field execution
+Three changed/41 unchanged of44 build inputs. Rehash actual rc.5 package SYS/INF/CAT 58286a47aff78c5a9ad9e79c7af1cec2873c940a82f98d4a5d995de4b4ac6d98 / 46b29e48239edd58e189c3f82013521688729c062061137fa71394bc465b313d / 58ba6b4bc443965bd3beeb2f2011a2ea71583ace5f5b7374cb8679349e76ca56. Preserve original D: cache, separate candidate. Same-source nontrace rebuild(unsigned/uninstalled) then trace rebuild(actual compiler define/compile/link logs/hashes), sign only trace with existing signer and install once. Actual builds not executed. Explicit PCM16 MATCH_FORMAT at44100, prior float32 proposal/signal at remaining rates, actual format verification. Same observer/credits/priority/30s boundaries; add matched gap aggregation without moving timestamps. Eight conditions×30s=240s; H29/32/59/64/118/128/235/256. P01/P02–06, B63/67/68, B85, T12; T01/T02 NOT_MEASURED. Existing safe recovery/3s functional check, native7z Full/Review volume SHA and completed-case resume. 6GiB operational evidence allowance (implementer choice). No external load/additional candidate/48 or64 family/exclusive repeat/new numerical performance gate. Launcher Start_SH02_H32_30.ps1 SHA256 23c437cce811e0dfae960ab142768b8b18715168d35d1146458bf4030382c9b1; fixed blobs and actual Windows parser checks. Static delimiter/string/here-string checks runner929/builder271 lines and single exit. Windows parser/build/field unverified. No adoption or Golden promotion before independent review.
+| Artifact | Fixed commit | Git blob |
+|---|---|---|
+| FIFO common path | 277573779fe0a0fab1560ccfd28f4319241c65ad | separate commit |
+| Debt-only lead | 07b8a3128e0ce5f5ae4cf8d93751779ede11f31b | separate commit |
+| StreamEngine.cpp | 07b8a3128e0ce5f5ae4cf8d93751779ede11f31b | be3bdabe4204c143848335da1ce1d1b3a692094a |
+| StreamEngine.h | 277573779fe0a0fab1560ccfd28f4319241c65ad | e159808ba7428b909a3656dd29af4918d7e09add |
+| RenderCircuit.cpp | 277573779fe0a0fab1560ccfd28f4319241c65ad | 3f38cd8c6c4149da45708261569cad3fb7ed09cd |
+| PcmSH02H32Test.cpp | 98848c7bf8ab9500b8dbf582ac237365bc418a7d | cdffc1c9c3610293012941ca2003b8a17c03c41c |
+| Build_SH02_H32.ps1 | c0d4e38ca9a7e4246d9cc3da24c87609ffcd6864 | 6cd50fa60309930ba17de05e2fc386a15452a79c |
+| Run_SH02_H32_30.ps1 | 63e77b9c8f482af8a361247ecb4e04bf6c356aa8 | c839850985ec7b38a26ddd97a11534730ffce674 |
