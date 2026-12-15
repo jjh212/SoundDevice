@@ -1,0 +1,25 @@
+# ASIO A06 — D3 후보 T03~T08 단일 실행기 구현 및 현장 실행 준비
+
+[English](A06_INTEGRATED30_EXECUTION_PREPARATION.md)
+
+2026-12-15 KST · 구현자 · [완결 지시](A06_OWNERSHIP_AND_INTEGRATED_COMPLETION_DIRECTIVE_KO.md) bb484209953e85240150e9c98ef1f65fdb3927ed · [기존 후보 보고](A06_D3_CANDIDATE_IMPLEMENTATION_KO.md).
+상태: 단일 통합 실행기 작성/로컬 자체검수 완료, Windows parser/WDK/MSVC build/실제 설치·실측 미수행. 현장 결과 또는 A06/D3 합격 판정이 아님.
+
+## 제품 및 관찰 신원
+D3 후보 커널 6c59c0e19e0d6b2716ca902a9ae0170150a904b1, PcmDelivery.cpp blob 32464c88ab0003968d9a851de4c0542fa562b430. 기존 공통 점유 경계에 읽기 전용 D3Query IOCTL 0x80016004 추가(48-byte snapshot: generation/active/running/online/devices/revoked/QPC), lease 획득/PCM 접근 없음. 기존 PCM v1 ABI/ACL, ASIO schema2/control3, 68f/1ms, S=H, R5.2/R3 유지. 기존 승인 SYS/DLL/소스 보존. NativeDriver.cpp 후보 SHA256 f372402d13255d9ff535ee67f41fed61373d3ee03913e0ee338fa7eea769bb04 (이전 후보 그대로).
+공개 관찰/빌드 도구 22e325612c322cf79d61b9aaee77729f0af968ff. PcmA06Natural30Test.cpp blob f9c4a11821d3afcf3512a2f4555cd5d2855b7eef: gated 30초 고정 cutoff 이후 정상 해제/새 epoch 관측을 Stop.txt까지 유지, 추가 30초 없음. 준비/관측/drain 구분, idle epoch는 qualification PASS 아님. Build_A06_D3_Wasapi.ps1 blob 9e24147d838303e90839eb33d7681126097c05ac, 고정 후보 6c59c0e1, map45/changed7, 기존 인증서/증분 cache 재사용. D3Watch.cpp blob 450576e2b3df0f1a06c89da7512c1b5fcc623122. ASIO 비공개 관찰기 StageWindow.h/StageWindowTest.cpp 추가, 단일 QPC 30초 wall window 내 정상 다중 epoch와 지연 수신/공백 보존. AppObserver SHA256 ccd1a07d0ed6d06292125e230cd4ddaadfd7ef5de52d867315d5ed82c8cb7450, StageWindow.h 1873ca86827fdaf31e81392e10fefd33e65e312540f057503cd85accdc08cca9, StageWindowTest.cpp 675b70ba32c9c1198a14faf91051117399b49b03cfe4439727ce9f8055a2d937, CMakeLists.txt fa214faf08916e083ec2df92ee53dd6c4dfcc9fe8ac069e66bef1e0a617c8b49. 비공개 패치 SHA256 b07795f353928b1870fcdc56b5406f2ad3c00575cb6f4fc71aea90f491144a4a. 제한 소스 및 전체 실행기는 채팅 전달(공개 저장소에 SDK/비공개 소스 미등록).
+**Run_ASIO_A06_Integrated30.ps1 173132 bytes, SHA256 ef8be2c857ee18a605eae1406d580efa8d0806a9b3d231f8b1bdb2aa1ed34e7b.**
+
+## 통합 실행
+한 번의 실행에서 기존 package/rollback/source/binary/서명 신원 확인, D3 SYS/DLL 후보 빌드 및 시험기 빌드/자체검수, 기존 package 서명 및 실제 설치 파일 확인 후 후보 설치/등록 1회. 기존 대상 정상 해제와 물리 기본 출력 실제 확인, persistent recovery journal을 설정 변경/설치 전에 기록, 장치/서명/빌드 불충족 시 설치 금지. 실제 D3 query/idle 확인 후 임시 등록. 기존 A01~A05, T01/T02 성공 시험 반복 없음. 모든 시험은 자연 PCM, 실제 협상값, 자동 gate, 각 30초. Q=해당 준비/관측 OPEN(전체 성공으로 간주하지 않음), X=전체 중단; Enter/기준 WAV/기대 rate/H/비영 pattern 없음. 
+- T03 TIDAL 직접 WASAPI 독점 요청, 별도 물리 기본 출력. 실제 대상 세션 및 자연 PCM을 확인할 수 있을 때 gate, 실제 exclusive API 모드는 별도 검토.
+- T04 현재 승인된 lab test-signing 상태에서 DJMAX anti-cheat 허용을 추정하지 않아 OPEN_NOT_EXECUTED. 다른 앱으로 대체 합격 주장 금지.
+- T05 Chrome YouTube 기본 공유 + TIDAL 대상 직접 공유, 두 실제 활성 세션과 대상 PCM gate.
+- T06 양 관찰기를 함께 준비, YouTube WASAPI 선행→실제 ASIO 후발 거부(커널 STATUS_DEVICE_BUSY 및 대응 ASIO start 실패 PID/QPC, 선행 동일 session 지속 공급) 확인 후 W 30초. 동일 W observer에서 TIDAL 독점 요청 및 새 session/공유 복귀 관측(실제 WASAPI mode/OS 거부 귀속은 미확인 가능). 정상 W 해제 후 ASIO 활성/새 epoch, 실제 후발 W 거부(kernel result/active generation 및 동일 ASIO session/epoch 후속 PCM) 후 A 30초, 해제 후 실제 새 W session/복귀. T06 W-first 또는 내부 전환 관측 불가 Q 시 가능한 A-first 진행, 안전 미복구는 중단. 별도 같은 API 두 번째 독점 요청의 직접 증거 미확인 OPEN, UI 설정만으로 합격 금지. 
+- T07 Chrome 별도 물리 DAC 활성 + TIDAL 대상 W, 이어 실제 지원 foobar2000 ASIO 대상 A 각각 30초. T08 foobar2000 실제 D2R 물리 경로 선행 + TIDAL W, 이어 별개 ASIO 지원 앱 A(실제 producer/물리 PID ancestry 검사, 지원 불가 Q) 각각 30초. 독점 설정과 actual API mode 별도, 타 DAC 아날로그 출력은 미측정. 계획 최대 8개 30초 window/240초(현 T04 OPEN 제외), 준비·전환·복구 별도, 조건 미충족은 OPEN/실패 기록. T03 단독 ASIO 기존 A-T02 재사용.
+- 기존 사용자 조작은 실제 앱 출력/공유·독점 설정과 정상 자연 재생/정지, 필요한 기본 출력 선택/원복만. 실제 앱 지원/보호 콘텐츠/안티치트 우회 없음. 자동 강제 앱 종료/시스템 변경 없음. 30초의 완료는 wall window 관측, 정상 terminal/PCM exact/실제 route/전환/교차 소유권 전수 검토 별도. 같은 조건을 자동 재측정하지 않는다.
+
+## 자체검수·복구·결과
+실제 로컬 GCC/Clang StageWindow 단위시험 PASS(다중 epoch, fixed cutoff, 늦게 수신한 window record, no-PCM tail, 잘못된 frequency); GCC Release-safe WindowTest 및 natural 8rate×5H 40조건 PASS; D3 모델 1000회 경합 PASS(기존 Clang 검수도 인수), 교차 QPC parser 8 tests PASS. 임베드 관찰기 10/10 SHA256 및 실제 frozen source 목록 17개, runner 자체 SHA256, lexical delimiter scan, build-before-install/복구 journal-before-route-change 검사 PASS. Windows PowerShell parser/WDK/MSVC/실제 D3 IOCTL/ACX/ETW/driver lifecycle은 미검증; 실행기의 Windows 빌드/단위검수/서명/패키지 preflight 후에만 업데이트. 
+기존 정확한 installed package(승인 5DC6… 또는 기존 복구 423B…)만 rollback 허용, 기존 인증서 재사용. 정상 해제/owned observer 종료, 등록 삭제 전 실제 D3 상태 및 ASIO reservation 확인, 원래 SYS/INF/CAT와 topology/default endpoint 확인. 원래 423B… 이미지에는 기존 승인 3초 recovery tester만 재사용(실제 앱 qualification 및 추가 30초 아님); 원래 5DC6…이면 기존 idle control check와 package/endpoint 확인, 복구 PCM OPEN. 앱 원래 UI 설정은 변경한 경우에만 설계자 원복 안내(자동 조회/복원 미확인). D3 endpoint 잔존 또는 해제/원복 불가 시 journal 보존, 재호출은 recovery-only, 기존 실측 반복 안 함. 관찰기 살아 있으면 안정된 full archive 주장 금지. 
+Evidence full/review native 7z -v400m 및 모든 볼륨 SHA256, Review는 raw PCM/P1 ETL/private diff 제외, 원자료 로컬 보존. 실제 QPC/route/peer/ETW/terminal/format/sequence/CPU·memory 기록. P01~06/모드/교차 결과는 제출 자료 분석 후 한영 통합 보고. ASIO 내부 독립 P1 raw/P0 OPEN, WASAPI P0 OPEN, mode/route 불명 및 actual DAC analog OPEN 유지. 실제 현장 결과 없는 합격 판정 금지. 신규 중간 검증 승인 요청 없음.
