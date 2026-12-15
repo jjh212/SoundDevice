@@ -1,5 +1,7 @@
 // DSDPCM Sound Device: bounded inverted-call PCM delivery.
 // The normal path never waits for a consumer or allocates PCM storage.
+// Include the full WDK DDI declarations before Private.h includes wdm.h.
+#include <ntddk.h>
 #include "private.h"
 #include "public.h"
 #include "PcmDelivery.h"
