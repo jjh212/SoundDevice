@@ -86,3 +86,7 @@ Inherit WASAPI T01/T02 normal-delivery PASS. Defer STEP08 T03–T08; apply [ASIO
 
 ## 2026-12-16 — SH01 cumulative H32 8/8 successful policies approved
 [Independent review and refinement baseline](development/STEP08/SH01_H32_BASELINE_REVIEW.md). Six rc.2 + one rc.3 + one rc.5, all final internal debt0. H29 FIFO0 success is trace-only isolated candidate; ordinary product contract and single integrated binary verification incomplete. Next stability refinement plan, then Golden freeze and adaptive research. Protect successful policies; no automatic extra tests/promotion.
+
+
+## 2026-12-16 — SH02 shared H32 stability refinement start
+[Directive](development/STEP08/SH02_H32_STABILITY_REFINEMENT_DIRECTIVE.md). Protect H32 successful policies, integrate FIFO trace/nontrace, one evidence-based stability candidate. Common change: eight rates each30s one run; limited change: affected cases only. P01 mandatory and P02–06 comparison. Adaptive research/Golden promotion after verdict.
