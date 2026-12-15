@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "AsioSupply.h"
 #include <cassert>
 #include <cstdio>
