@@ -661,7 +661,7 @@ function Invoke-MatrixCase($case) {
    $row['ActualFIFOBytes']=$null
    $row['ActualHWDelayHns']=$null
    $row['LatencyEvidence']='NOT_MEASURED_OR_MULTIPLE_RETURNS_REVIEW_RAW'
-   if($latency.Count -eq 1 -and $res.ETW_lost -eq '0' -and $res.boundary_malformed -eq '0' -and $latency[0].result -eq '0'){
+   if($latency.Count -eq 1 -and $res.ETW_lost -eq '0' -and $res.boundary_malformed -eq '0' -and $latency[0].ntstatus -eq '0'){
     $row['ActualFIFOBytes']=[long]$latency[0].flags
     $row['ActualHWDelayHns']=[long]$latency[0].eos_bytes
     $row['LatencyEvidence']='ACTUAL_B85_RETURN'
