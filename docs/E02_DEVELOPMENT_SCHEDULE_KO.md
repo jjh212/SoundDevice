@@ -90,3 +90,7 @@ WASAPI T01·T02 정상 공급 PASS 계승. STEP08 T03~T08 보류, [ASIO A01~A05 
 
 ## 2026-12-16 — SH02 공유 H32 공급 안정성 고도화 착수
 [구현지시서](development/STEP08/SH02_H32_STABILITY_REFINEMENT_DIRECTIVE_KO.md). 기존 H32 성공 정책 보호, FIFO trace/nontrace 반영 및 실제 시간축 원인분리 기반 단일 안정성 후보. 공통 경로 변경 시 8주파수 각30초 한 실행, 변경 범위 한정 시 해당 조건만. P01 절대조건 및 P02~06 비교. 신규 적응형 연구·Golden 승격은 판정 이후.
+
+
+## 2026-12-16 — SH02 판정 및 SH02-R2
+[선별 및 전달 경계 지시서](development/STEP08/SH02_R2_H32_DELIVERY_BOUNDARY_DIRECTIVE_KO.md). SH02 동일 SYS 8/8 exact, P01 5 PASS/3 HOLD. 전체 lead 미채택, 384/256만 debt-only lead 승인, 다른 7조건 복원. FIFO 공통화 소스 승인. 다음 P2 추가 간격 원인분리, 필요한 경우 48k/32f 30초 새 경계 진단만. Golden 및 적응형 연구 이후 판단.

@@ -90,3 +90,7 @@ Inherit WASAPI T01/T02 normal-delivery PASS. Defer STEP08 T03–T08; apply [ASIO
 
 ## 2026-12-16 — SH02 shared H32 stability refinement start
 [Directive](development/STEP08/SH02_H32_STABILITY_REFINEMENT_DIRECTIVE.md). Protect H32 successful policies, integrate FIFO trace/nontrace, one evidence-based stability candidate. Common change: eight rates each30s one run; limited change: affected cases only. P01 mandatory and P02–06 comparison. Adaptive research/Golden promotion after verdict.
+
+
+## 2026-12-16 — SH02 verdict and SH02-R2
+[Selection and delivery boundary directive](development/STEP08/SH02_R2_H32_DELIVERY_BOUNDARY_DIRECTIVE.md). Same SYS8/8 exact, P01 5 PASS/3 HOLD. Reject common lead, approve only384/256 debt-only lead, restore other seven. Approve FIFO commonization source. Next isolate added P2 gaps; if needed48k/32f30s new boundary diagnostics only. Golden and adaptive research after verdict.
