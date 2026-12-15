@@ -1,6 +1,25 @@
 # Sound Device — 제품 개발 일정표
 [English](E02_DEVELOPMENT_SCHEDULE.md) | 한국어
 
+## 2026-12-15 최신 인수 상태 및 다음 재개 지점 (이전 상태표·68f 전모드 문구보다 우선)
+**오늘 작업 종료: A06-02-R3 채택 및 모드별 Golden 4종 동결. 다음 작업: A06-03 — ASIO 단독 실측·기존 성과 인수.** [인수인계](development/CAPTURE_HANDOVER_20261215_KO.md) · [Golden 관리대장](development/CAPTURE_MODE_GOLDEN_REGISTRY_KO.md) · [세부 일정](development/ASIO/SCHEDULE_KO.md).
+현재 계약은 공유 2종 S=68f@48k 비례, WASAPI 독점/ASIO S=H. 기존1ms와 R3 H32 승인0.5ms 후보 예외 구분. 이전 단계표의 대기 표시는 역사 상태이며 현행 진행은 아래 표를 따른다. 기존 10 STEP의 목적·완료 조건 및 예산 역사 보존. 오늘 추가 시험/구현 없음.
+|단계|현재 상태/다음 작업|
+|---|---|
+|STEP01~07|기존 개발·성공 증거 인수, 남은 검증 범위는 기존 문서 추적; 초기 단계 재개 금지|
+|STEP08 T01/T02|정상 공급 성공 근거 인수, 공유 Golden 보존, 잔여 호환성 OPEN|
+|ASIO A01~A05|기존 승인 및 A04 adaptive/A05 성과 인수, 실제 앱 raw/P0 OPEN|
+|A06-01|소스 검토 PASS, 변경 불필요|
+|A06-02|R3 H32 8/8 채택, 기존1ms24/24 보존; 동일 최종 바이너리 통합 PASS 아님|
+|A06-03|**다음 재개** — 기존 ASIO 성과 인수/통합 변경 영향 확인, 필요 시만 단독30초|
+|A06-04|WASAPI 선점/ASIO 후발 거부|
+|A06-05|ASIO 선점/WASAPI 후발 거부|
+|A06-06|해제 후 새 epoch 복귀, 기존 증거 우선|
+|STEP08 잔여|A06 이후 범위 검토; 이전 T03~T08 자동 일괄 실행 금지|
+|STEP09|배포 패키지 대기|
+|STEP10|최종 설치/실행/제거·시험 릴리스 대기|
+Golden 모드별 독립 버전 ASIO v1.0.0 / WASAPI-EX v1.0.0 / WASAPI-SH v1.0.0 / WIN-SH v1.0.0. 기존 성공 반복·추가 부하·새 합격 관문 금지. 특허 검토로 전환하며 제품 릴리스/표준 제정은 아직 아님.
+
 2026-12-10 KST, 목적함수 개정 반영. [확정 목적함수](../README_KO.md) → [전체 구현지시서](IMPLEMENTATION_DIRECTIVE_KO.md) → 본 일정표 → 일정별 구현지시서. 기존 10 STEP을 유지하며 설계자 추가 지시로 최대 작업 예산을 18시간에서 12시간으로 축소한다. 완료 조건은 유지한다. [기존 일정 원본](https://github.com/jjh212/SoundDevice/blob/a43591c6f8e9b29d1228fc215ac8ef0a6980bd88/docs/E02_DEVELOPMENT_SCHEDULE_KO.md)과 [연구 종료](../research/R003_E02_64_CLOSURE_KO.md)는 역사 기록으로 보존한다. 후보 탐색 연구가 아닌 제품 개발 일정이다.
 
 ## 1. 전체 목적함수

@@ -1,0 +1,26 @@
+# DSDPCM Sound Device — 2026-12-15 development close and successor handover
+[한국어](CAPTURE_HANDOVER_20261215_KO.md) · [Master schedule](../E02_DEVELOPMENT_SCHEDULE.md) · [ASIO schedule](ASIO/SCHEDULE.md) · [Golden registry](CAPTURE_MODE_GOLDEN_REGISTRY.md)
+Designer closed today's ASIO/WASAPI exclusive32/64/128/256 work and transitions to patent work. Next development restart A06-03. Branch codex/asio-development, intake 7a55736ea72816de1dbfd14923d68cd159cf3c05. No new field test/install/implementation authorization.
+
+## Completed and frozen
+|Mode|Golden|Validated scope|
+|---|---|---|
+|ASIO|ASIO v1.0.0 / A04 adaptive|48k 32/64/128/256 each30s P01 4/4, end debt0; prior separate S64 eight-rate180s8/8 retained|
+|WASAPI exclusive|WASAPI-EX v1.0.0 / A06-02-R3|H32 eight rates each30s P01 8/8, normal average cadence/end debt0; prior1ms H64/128/25624/24 retained|
+|WASAPI app shared|WASAPI-SH v1.0.0 / T02 FirstRelease|DJMAX explicit endpoint48k68f180s P1/P2 exact, >2T0|
+|Windows shared|WIN-SH v1.0.0 / T01 FirstRelease|Chrome/YouTube default endpoint48k68f15s epoch PASS; separate Stable18012 epochs/11 transitions retained|
+[Golden registry](CAPTURE_MODE_GOLDEN_REGISTRY.md) is authoritative for exact identities, hashes, approvals, protection and scope. Golden is mode-specific development baseline, not release. WASAPI32/32 evidence across different binaries; ASIO adaptive single DLL full32 untested. Do not rerun completed optimization for its own sake. [Pinned R3 approval](https://github.com/jjh212/SoundDevice/blob/15514966ed6ff2190f9ecb72d9768580bca343f4/docs/development/ASIO/A06_02_R3_H32_INDEPENDENT_REVIEW_FREEZE.md), [pinned Golden registry](https://github.com/jjh212/SoundDevice/blob/7a55736ea72816de1dbfd14923d68cd159cf3c05/docs/development/CAPTURE_MODE_GOLDEN_REGISTRY.md).
+Preserve failure learning R1/R2: R2 B54 accumulated debt/full-deadline rearm ~65% cadence, R3 transient extension separated from actual debt, generation snapshot bounded refill defer, recovered average cadence/end debt0. Residual instantaneous stability/jitter (96k peak115.7811ms, P2>2T etc.) recorded. Do not force ASIO user-mode wake/precision wait and WASAPI ACX-specific control into same algorithm.
+
+## Resume sequence
+1. **A06-03 first.** [Directive](ASIO/A06_03.md). Reuse Golden ASIO adaptive/A05 natural-playback evidence. Check actual integrated candidate DLL/kernel D3/ABI/active boundary identity and change impact; inherit valid identical evidence without retest. Only if necessary foobar2000 ASIO+DSD natural music30s standalone, auto negotiated rate/format/H, S=H. Do not equate latest commit or installed rollback with integration candidate. Identify common kernel effects of R3 0.5ms H32 and protected prior1ms, ASIO/D3 contract; separate Golden evidence from unified binary PASS. Determine only necessary integration changes/tests from evidence. Distinguish general1ms wording in A06-03–06 from R3 approved0.5ms candidate exception; no arbitrary contract change. If no new change/test needed, inherit and proceed.
+2. [A06-04](ASIO/A06_04.md): WASAPI exclusive first owner, actual late ASIO request normal refusal, owner exact/continuous S=H.
+3. [A06-05](ASIO/A06_05.md): ASIO first owner, actual late WASAPI exclusive request normal refusal, preserve owner delivery.
+4. [A06-06](ASIO/A06_06.md): after normal release, other API new epoch recovery. Reuse valid04/05 evidence; test only missing direction separately.
+5. After A06 review remaining [STEP08](STEP08/DIRECTIVE.md) OPEN and integrated compatibility evidence, only necessary tasks within designer scope. Old wholesale T03–T08 execution authority revoked, no automatic restart. Separate shared68f delivery/final mixer/format transitions, actual app raw/P0, other DAC/ownership unverified items. Then STEP09 package and STEP10 install/run/remove/test release. Preserve rights/signing/formal-release approval boundaries.
+
+## Resume rules
+[Constitution](../../AGENTS.md) and current implementation directive. Sole function acquisition and unmodified PCM delivery. P01 exact100%/normal continuity mandatory, P02–06 measure/compare. Shared two S=68f@48k rounded actual-rate mapping; exclusive two S=H actual completed host block, no forced H. General1ms vs approved R3 0.5ms exception distinct. Natural app playback, necessary conditions each30s, one command per condition; no artificial load/extra approvals/meaningless repeats. Verifier no product source edits; implementer self-check/safe recovery and continue, reuse valid cert/evidence, native7z -t7z -v400m SHA256, bilingual pinned links. Raw access limitation not product defect. Installed state is successfully restored after R3, not Golden deployment.
+
+## Separate next work
+Capture Technology and Capture Standard target acquisition-independent technology/specification, ASIO/WASAPI examples/test vehicles, common objective/quality contract and acquisition-specific independent optimization. Standard enactment and patentability not determined. Transition to yesterday's patent amendments and new Capture invention review. No new public technical specification instruction before patent review. This handover records existing development evidence/resume only; no product source/build/install changes.

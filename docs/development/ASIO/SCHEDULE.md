@@ -3,6 +3,9 @@
 2026-12-15 designer confirmed. Previous schedule retained in Git history.
 **Objective: Deliver the actual H-frame PCM provided by the host in WASAPI exclusive and ASIO modes unmodified, losslessly and with normal continuity under S=H. Prioritize delivery stability, minimize capture/delivery delay and resource cost, and verify D3 first-active ownership, normal refusal of later arrivals and recovery in a new epoch after release on the same Sound Device.**
 
+## Development close and restart — 2026-12-15 (latest)
+A06-01 source PASS/no change, A06-02 R3 adopted/frozen. **Next A06-03**, then A06-04→05→06. [Successor handover](../CAPTURE_HANDOVER_20261215.md) and [master schedule](../../E02_DEVELOPMENT_SCHEDULE.md). Reuse prior success first; standalone30s only if integration impact requires. Distinguish R3 0.5ms candidate, prior1ms success protection and actual integration identity. Preserve four Golden versions, no more development/tests today. Supersedes previous status table.
+
 ## Latest designer change — 32-combination test
 [Latest A06-02 directive](A06_02.md): 32/64/128/256f at 48kHz, eight proportionally mapped rates, 32 combinations each30s (16min pure observation), automated independent WASAPI exclusive host in one command. Neither 256f nor 2048f is a cap. Actual H=S, report unsupported/different negotiations separately. No manual settings/load/intermediate approvals. Overrides prior single30s/matrix prohibition only for this path. Retain A06-01 and 03–06.
 

@@ -1,6 +1,25 @@
 # Sound Device — Product development schedule
 English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
+## Latest intake and next restart — 2026-12-15 (supersedes historical status table and all-mode68f wording)
+**Today's close: A06-02-R3 adoption and four independent Golden baselines. Next A06-03 — ASIO standalone evidence intake.** [Handover](development/CAPTURE_HANDOVER_20261215.md) · [Golden registry](development/CAPTURE_MODE_GOLDEN_REGISTRY.md) · [Detailed schedule](development/ASIO/SCHEDULE.md).
+Current shared two S=68f@48k proportional; WASAPI exclusive/ASIO S=H. Distinguish existing1ms and approved R3 H32 0.5ms candidate exception. Earlier status table historical; current below. Preserve original10 STEP objectives/completion criteria and historical budgets. No further test/implementation today.
+|Stage|Current status/next work|
+|---|---|
+|STEP01–07|Inherit existing development/success evidence; track residual scope in existing docs; no restart of early stages|
+|STEP08 T01/T02|Inherit successful delivery, preserve shared Golden, compatibility OPEN|
+|ASIO A01–A05|Existing approvals/A04 adaptive/A05 evidence, actual app raw/P0 OPEN|
+|A06-01|Source review PASS, no change required|
+|A06-02|R3 H32 8/8 adopted, prior1ms24/24 preserved; not same final binary integrated PASS|
+|A06-03|**Next restart** — inherit ASIO evidence/check integration impact, only necessary standalone30s|
+|A06-04|WASAPI first owner/late ASIO refusal|
+|A06-05|ASIO first owner/late WASAPI refusal|
+|A06-06|Release/new epoch recovery, reuse evidence|
+|Remaining STEP08|Review scope after A06; no automatic wholesale old T03–T08|
+|STEP09|Package pending|
+|STEP10|Final install/run/remove/test release pending|
+Independent Golden versions ASIO v1.0.0 / WASAPI-EX v1.0.0 / WASAPI-SH v1.0.0 / WIN-SH v1.0.0. No repeat successful cases, extra load or new numeric gate. Transition to patent review; not release/standard enactment.
+
 2026-12-10 KST, amended purpose reflected. [Approved purpose](../README.md) → [Overall implementation directive](IMPLEMENTATION_DIRECTIVE.md) → this schedule → per-step directives. Retain the existing 10 steps and reduce the maximum work budget from 18 to 12 hours by additional designer instruction. Retain completion criteria. Preserve the [original schedule](https://github.com/jjh212/SoundDevice/blob/a43591c6f8e9b29d1228fc215ac8ef0a6980bd88/docs/E02_DEVELOPMENT_SCHEDULE.md) and [research closure](../research/R003_E02_64_CLOSURE.md) as history. This is product development, not candidate exploration research.
 
 ## 1. Overall objective
