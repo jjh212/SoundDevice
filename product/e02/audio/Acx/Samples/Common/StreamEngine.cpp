@@ -1094,12 +1094,18 @@ CRenderStreamEngine::~CRenderStreamEngine()
 #endif
 }
 
-#if defined(SDPCM_SYNTHETIC_TRACE)
 void CRenderStreamEngine::DescribeDelivery(const GUID* mode, ULONG pinType, ULONG codecPinType, BOOLEAN offload)
 {
+    // Actual creation mode; RAW is not a WASAPI share-mode discriminator.
+    m_RawDeliveryMode = mode && IsEqualGUID(*mode,AUDIO_SIGNALPROCESSINGMODE_RAW);
+#if defined(SDPCM_SYNTHETIC_TRACE)
     PcmSourceDiagDescribe(&m_PcmSource, mode, pinType, codecPinType, offload);
-}
+#else
+    UNREFERENCED_PARAMETER(pinType);
+    UNREFERENCED_PARAMETER(codecPinType);
+    UNREFERENCED_PARAMETER(offload);
 #endif
+}
 
 void CRenderStreamEngine::DetachDelivery()
 {
@@ -1230,21 +1236,20 @@ NTSTATUS CRenderStreamEngine::PrepareHardware()
     return status;
 }
 
-#if defined(SDPCM_SYNTHETIC_TRACE)
 _Use_decl_annotations_
 PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::GetHWLatency(ULONG* FifoSize, ULONG* Delay)
 {
     PAGED_CODE();
+#if defined(SDPCM_SYNTHETIC_TRACE)
     PcmDiagAllocation(&m_PcmSource,85,0,0,0,0,STATUS_SUCCESS);
+#endif
     NTSTATUS status=CStreamEngine::GetHWLatency(FifoSize,Delay);
-    // SH01 rc.5 isolated candidate: this virtual render path consumes the
-    // validated MDL packets directly; it has no separate hardware FIFO.
-    // RAW is not a WASAPI shared/exclusive discriminator. Do not promote
-    // this synthetic-trace-only H29 policy to a general latency contract.
+    // SH02: exact rc.5 H29 virtual FIFO contract in both builds.
+    // Preserve other formats, packet sizes, offload and capture paths.
     const auto& f=m_PcmSource.format;
     if (NT_SUCCESS(status) && !m_Offload &&
-        IsEqualGUID(m_PcmSource.diagMode,AUDIO_SIGNALPROCESSINGMODE_RAW) &&
+        m_RawDeliveryMode &&
         m_H32Source==&m_PcmSource && m_PcmSource.formatValid &&
         f.sampleRate==44100 && f.encoding==1 && f.channels==2 &&
         f.containerBits==16 && f.validBits==16 && f.blockAlign==4 &&
@@ -1255,10 +1260,11 @@ NTSTATUS CRenderStreamEngine::GetHWLatency(ULONG* FifoSize, ULONG* Delay)
         *FifoSize=0;
         *Delay=0;
     }
+#if defined(SDPCM_SYNTHETIC_TRACE)
     PcmDiagAllocation(&m_PcmSource,85,1,0,NT_SUCCESS(status)?*FifoSize:0,NT_SUCCESS(status)?*Delay:0,status);
+#endif
     return status;
 }
-#endif
 _Use_decl_annotations_
 PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::Run()

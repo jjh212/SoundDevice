@@ -351,15 +351,14 @@ public:
     NTSTATUS SetRenderPacket(ULONG Packet, ULONG Flags, ULONG EosPacketLength);
 
     void DetachDelivery();
-#if defined(SDPCM_SYNTHETIC_TRACE)
     void DescribeDelivery(const GUID* mode, ULONG pinType, ULONG codecPinType, BOOLEAN offload);
     __drv_maxIRQL(PASSIVE_LEVEL)
     PAGED_CODE_SEG
     NTSTATUS GetHWLatency(_Out_ ULONG* FifoSize, _Out_ ULONG* Delay) override;
-#endif
 
 protected:
     PcmSource m_PcmSource;
+    bool m_RawDeliveryMode = false;
 
     __drv_maxIRQL(DISPATCH_LEVEL)
     VOID ProcessPacket() override;
