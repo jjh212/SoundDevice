@@ -26,6 +26,14 @@ inline constexpr bool rateCandidate(std::uint32_t rate) noexcept {
         if (rate == r) return true;
     return false;
 }
+// Rate-dependent ASIO v1.1 minimum; zero denotes an unsupported rate.
+inline constexpr std::uint32_t minimumHostFrames(std::uint32_t rate) noexcept {
+    return rateCandidate(rate) ? static_cast<std::uint32_t>((std::uint64_t(rate) * 32 + 24000) / 48000) : 0;
+}
+inline constexpr bool validHostFrames(std::uint32_t rate, std::uint32_t frames) noexcept {
+    const auto minimum = minimumHostFrames(rate);
+    return minimum && frames >= minimum && frames <= maxFrames;
+}
 // Representative test H only; actual ASIO supply S is the negotiated H.
 inline constexpr std::uint32_t representativeFrames(std::uint32_t rate) noexcept {
     return static_cast<std::uint32_t>((std::uint64_t(rate) * 64 + 24000) / 48000);
@@ -61,7 +69,7 @@ public:
     // Caller must have joined the old producer and consumer before calling.
     bool start(std::uint64_t epoch, std::uint32_t rate, std::uint32_t frames) noexcept {
         if (active_ || write_.load() != read_.load() || epoch <= epoch_ ||
-            !rateCandidate(rate) || !frames || frames > maxFrames) return false;
+            !validHostFrames(rate, frames)) return false;
         halves_ = {}; epoch_ = epoch; rate_ = rate; frames_ = frames;
         issued_ = completed_ = first_ = lastQpc_ = 0;
         read_.store(0); write_.store(0); fault_.store(Fault::none); active_ = true;
