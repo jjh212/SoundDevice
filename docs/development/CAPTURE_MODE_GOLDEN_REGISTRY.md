@@ -4,6 +4,10 @@
 Initial management version v1.0.0 for each mode. This is a technical baseline version, distinct from product release, INF DriverVer, ABI or Capture Standard version. Golden means current best frozen development baseline in evidenced scope, not universal app/format, integrated release approval or actual installed state.
 
 
+
+## 2026-12-16 latest decision — exclusive algorithm Goldens
+[Exclusive algorithm freeze and independent versions](EXCLUSIVE_ALGORITHM_GOLDEN_FREEZE.md). **ASIO algorithm v1.1.0 / WASAPI-EX algorithm v1.0.0 Golden designated.** Each cumulative P01 32/32. ASIO final single-DLL identity pending; preserve prior v1.0.0 binary Golden. Preserve WASAPI R3 SYS and prior 1ms successes. Earlier Golden table below records binary identities, distinct from this latest algorithm designation. Both shared v1.0.0 unchanged. Detailed H tests deferred; shared design discussion next.
+
 ## 2026-12-16 ASIO refinement closure (no Golden change)
 [ASIO v1.1.0 selected policies and closure](ASIO/A04_V11_REFINEMENT_CLOSURE.md). Cumulative P01 32/32; rc.1 29, rc.2 1, rc.4 2 selected. Final single-DLL integration/identity and Golden designation remain open. All four existing Goldens below unchanged. Begin shared-mode design discussion; preserve existing 68f successes.
 
@@ -30,4 +34,5 @@ Independent MAJOR.MINOR.PATCH per mode. Major substantive contract/compatibility
 |2026-12-15|WASAPI exclusive|None|WASAPI-EX v1.0.0|R3 approved, prior1ms24 protected|
 |2026-12-15|WASAPI app shared|None|WASAPI-SH v1.0.0|T02 approved|
 |2026-12-15|Windows shared|None|WIN-SH v1.0.0|T01 FirstRelease successful epoch approved|
+|2026-12-16|ASIO algorithm|v1.0.0|v1.1.0|Selected policy Golden freeze; preserve prior binary Golden|
 Today's development remains closed; transition to patent review, no additional tests or implementation. Verifier documents only.

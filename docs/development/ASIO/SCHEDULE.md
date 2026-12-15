@@ -4,6 +4,10 @@
 **Objective: Deliver the actual H-frame PCM provided by the host in WASAPI exclusive and ASIO modes unmodified, losslessly and with normal continuity under S=H. Prioritize delivery stability, minimize capture/delivery delay and resource cost, and verify D3 first-active ownership, normal refusal of later arrivals and recovery in a new epoch after release on the same Sound Device.**
 
 
+
+## 2026-12-16 latest decision — exclusive algorithm Goldens
+[Exclusive algorithm freeze](../EXCLUSIVE_ALGORITHM_GOLDEN_FREEZE.md). ASIO v1.1.0 / WASAPI-EX v1.0.0, each cumulative P01 32/32. Final binary integration/identity and detailed H observations deferred. Preserve successful references. Shared design discussion next; A06-03–06 pending.
+
 ## 2026-12-16 latest decision — performance refinement closed
 [Selected policies and closure](A04_V11_REFINEMENT_CLOSURE.md). Cumulative P01 32/32, rc.1 29, rc.2 1, rc.4 2 selected. End performance candidates/trials. Single-DLL integration and Golden designation pending. Shared-mode design discussion next; A06-03–06 pending. Preserve existing Goldens. Supersedes earlier restart instructions.
 

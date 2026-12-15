@@ -2,6 +2,10 @@
 English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
 
+
+## 2026-12-16 latest decision — exclusive algorithm Golden freeze
+[Exclusive algorithm versions](development/EXCLUSIVE_ALGORITHM_GOLDEN_FREEZE.md). ASIO v1.1.0 and WASAPI-EX v1.0.0 algorithm Goldens, each cumulative P01 32/32. Final single-binary integration/identity and detailed intermediate H tests deferred. Preserve successful binaries/shared Goldens. Shared design discussion next; A06-03–06 pending.
+
 ## 2026-12-16 latest decision — ASIO refinement closed; shared-mode design discussion next
 [Selected policies and closure](development/ASIO/A04_V11_REFINEMENT_CLOSURE.md). Cumulative P01 32/32, rc.1 29 cases, rc.2 1, rc.4 2. End further performance trials. Single-DLL integration/Golden v1.1.0 pending; preserve current Goldens. Discuss both shared modes' rate-scaled 64f@48k reference and actual H=S negotiation policy with designer before implementation. A06-03–06 pending. Supersedes older restart sequence below.
 

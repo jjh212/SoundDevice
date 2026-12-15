@@ -2,6 +2,10 @@
 [English](E02_DEVELOPMENT_SCHEDULE.md) | 한국어
 
 
+
+## 2026-12-16 최신 결정 — 독점 알고리즘 Golden 동결
+[독점 알고리즘 버전 확정](development/EXCLUSIVE_ALGORITHM_GOLDEN_FREEZE_KO.md). ASIO v1.1.0 및 WASAPI-EX v1.0.0 알고리즘 Golden, 각 누적 P01 32/32. 단일 최종 바이너리 통합·신원 및 중간 H 세부 실측은 추후. 기존 성공 바이너리/공유 Golden 보존. 공유 설계 논의 우선. A06-03~06 대기.
+
 ## 2026-12-16 최신 결정 — ASIO 성능 고도화 종결, 공유모드 설계 논의 착수
 [최종 채택 정책 및 종결 기록](development/ASIO/A04_V11_REFINEMENT_CLOSURE_KO.md). 누적 P01 32/32 성공, rc.1 29조건·rc.2 1조건·rc.4 2조건 채택. 추가 성능 시험 종료. 단일 DLL 통합/Golden v1.1.0 확정 미완료, 기존 Golden 보호. 두 공유모드 64f@48k 비례 기준 변경 및 실제 H=S 협상 정책은 설계자와 논의 후 확정. A06-03~06 대기. 아래 이전 재개 순서보다 우선.
 
