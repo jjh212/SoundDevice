@@ -1,0 +1,12 @@
+# A06-01 독립 소스 검증 및 A06-02 WASAPI 독점 32조합 실측 착수 지시
+[English](A06_01_INDEPENDENT_REVIEW_A06_02_DIRECTIVE.md) · [제출](A06_01_IMPLEMENTER_REVIEW_KO.md) · [A06-02](A06_02_KO.md) · [일정표](SCHEDULE_KO.md)
+2026-12-15 KST · 독립 검증자 · 제출 225bd8589a4b103d63f2cc5c6e74a8e4fb5a7777.
+## 목적함수
+**48kHz 기준 32/64/128/256f를 8개 실제 rate로 비례 매핑한 32개 WASAPI 독점 조건에서 호스트 완료 PCM의 S=H 무손실·정상 연속 공급을 검증하고 P02~06 안정성·지연·자원 비용을 측정한다.**
+## A06-01 판정
+소스 검증 PASS, 무변경 결론 인정, A06-02 착수 승인. 실제 WASAPI 독점 H=S 및 연속 공급은 실측 대상이며 제품 최종 PASS 아님.
+지시 2ab7e94203875a7b88a1a69742779156b604a808→제출 compare 1커밋, 한영 보고서 2개만 추가, 제품 변경 없음. 재귀 트리 truncated=false. 직접 소스 대조: RenderCircuit.cpp 5e75359152752a38c2819e3388620c898ca8b1b1 718–725 CreateStream 인자에 ShareMode 없음; StreamEngine.cpp bd72b9ebe0878fad370aeb93d49c878043ea219e 170–173 PacketSize 보존, 979–992 실제 format/packet 전달, 1071–1112 PcmSubmit/Publish. 52f는 R5.2 조건이며 S 강제 아님. PcmDelivery.cpp 21a437454cc97bc8405aa6264059e49ddc1a4a39 715–719 2-packet/capacity 조건, 913–929 실제 packetBytes, 1063–1067 EOS 유효 길이, 1191–1249 frames=bytes/blockAlign 및 원본 copy. 2048f PCM32 stereo 16384B는 보고된 기존 307200B payload capacity 이내; 실제 할당/협상 보장은 아님. ACX packet→P2 보존 확인, 실제 앱 H/독점 식별 및 공유 독립 S68 재구성 완결은 입증하지 않음. T03 exact 및 440.106ms 전환 OPEN 유지, 재실행 금지. 비공개 ASIO/기존 바이너리 직접 재해시 및 신규 Windows 실행 없음.
+## A06-02 착수
+[A06-02 최신 32조합 지시](A06_02_KO.md)의 8rate×4frame round-half-up 매핑 전부 각30초, 한 명령 자동 순차, 순수16분. 동일 기존 signed D3 SYS 95483C66298BEDA06B45C2FA3AD903390149F11E0A4E3B2E5E46D05599D9D6F8 재사용 우선, 제품 신규 빌드/서명/변경 불필요. 필요한 측정기 수정/빌드만. 기존 공유/ASIO/1ms 선언/타이머 불변. 별도 부하, 추가 후보/포맷 전수, TIDAL/ASIO 재시험 금지.
+직접 확인한 기존 PcmStep04Test.cpp 39020080957d44d3c49fd900e399be376ce4ba6b 145–156 exclusive/event Initialize, alignment retry/GetBufferSize, 1007–1029 GetBuffer/ReleaseBuffer 및 명시적 zero tail. 이 측정기를 재사용·일반화한다. 목표 H와 실제 alignment retry 협상 H 및 실제 성공 ReleaseBuffer 전체 제출 길이/원본 바이트/QPC를 분리한다. 기존 subs의 n은 유효 생성 데이터 길이이며 ReleaseBuffer(o.n) 실제 제출 길이와 끝에서 다를 수 있다. 명시적 시험 호스트 zero tail을 별도 기록하고 실제 제출 전체를 비교한다; 제품 자체 패딩/누락으로 혼동 금지. 정상 활성 관측 30초와 준비/drain 분리. P0/P1/P2 가능한 실제 경계 전수 비교, P01 exact100%, 비정상 중단0, H=S, P02~06 전수. 실제 협상 다른 값 또는 1ms 제약 등으로 요청 불충족 시 실제 HRESULT/원인/협상값 보존, 목표 PASS 아님; 안전하게 다음 조합. 256/2048f 상한 없음. 요청 주기와 API 실제 성공을 혼동하지 않는다. 실제 H=S 관계와 목표 H 도달을 각각 판정. 32개 조건 결과표, 실제 rate/H/S/format/시간/frames/오류/terminal/복구와 SHA. 비교 가능한 ASIO 기존 자료만 사용. 신규 ASIO 전수 결과 가정 금지.
+실행기 하나, 사용자 수동 조합·WAV·타이밍 요구 없음. 기존 안전·복구·인증서·native7z -v400m·해시 규범. 안전한 자체복구 후 다음 조합, 실제 위험 미복구만 중단. 한영 통합 결과와 고정 링크 제출. 다음 A06-03은 결과 검증 후 결정. 검증자는 제품 소스를 변경하지 않았다.
