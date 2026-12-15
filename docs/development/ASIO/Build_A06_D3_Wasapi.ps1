@@ -3,7 +3,7 @@
 param([Parameter(Mandatory=$true)][string]$OutputDirectory,[string]$BuildIdentityPath)
 $ErrorActionPreference = 'Stop'
 $base = '1cc792f2c234e2e0985143571127f1b17b3d6677'
-$candidate = '405986ebd8127ed93e3149b5f7a34f1abff4367c'
+$candidate = '05fd22f02a3ed4922431f785ab950bbd4ac005dc'
 $identityHash = '6E6A959E2D5278BEE23E745BD60BFF68CBD0483417D28705F99D73DB89A5721D'
 $expectedInf = '9BC51519BAAA2A8065E6435786DBD103BAFCDB1990BB5EC34479B59EC6385304'
 $testerHash = 'FF7E03962D1472B8CCDBD8F056F846550F83FD0EA71E04112FB1CEE087992041'
@@ -76,7 +76,7 @@ product/e02/audio/Acx/Samples/Common/KeywordDetector.h,2d5293b861a915441e1527707
 product/e02/audio/Acx/Samples/Common/NewDelete.cpp,583d36c5c2bd622d5ceb76940ca5334f3ff35838,583d36c5c2bd622d5ceb76940ca5334f3ff35838
 product/e02/audio/Acx/Samples/Common/NewDelete.h,fb660ff9cca6b4b416d39deee81a4693dcab865a,fb660ff9cca6b4b416d39deee81a4693dcab865a
 product/e02/audio/Acx/Samples/Common/D3Ownership.h,ABSENT,3ea0e95ee8c3cef827ac2eb151a5240a9161a368
-product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp,1e69408a54a8de1737e81fa6a2af5d819466e0c2,b23d4ee870080d0ba2d91f1c9c289a9500765507
+product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp,1e69408a54a8de1737e81fa6a2af5d819466e0c2,21a437454cc97bc8405aa6264059e49ddc1a4a39
 product/e02/audio/Acx/Samples/Common/PcmDelivery.h,97e3fc79761f29afdc2ec903f662d7a59101af93,5b81f8cafc02fbb7244aa1f33531b1072475bd03
 product/e02/audio/Acx/Samples/Common/Private.h,da89ef78526783348c37cc0d590e8ddd6cb78671,da89ef78526783348c37cc0d590e8ddd6cb78671
 product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp,24722af2360a963fc6c381d4d3b8b623994c078c,5e75359152752a38c2819e3388620c898ca8b1b1
