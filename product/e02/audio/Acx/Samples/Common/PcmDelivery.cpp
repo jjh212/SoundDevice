@@ -512,8 +512,10 @@ NTSTATUS CreateControl(WDFDRIVER driver, ControlContext** output) {
 
 // Dedicated ownership-only endpoint. Existing PCM v1 ACL/exclusive CDO unchanged.
 // All admission and revocation uses gLock, never the packet callback.
-constexpr ULONG D3Acquire = CTL_CODE(0x8001, 0x800, METHOD_BUFFERED, FILE_READ_ACCESS);
-constexpr ULONG D3Query = CTL_CODE(0x8001, 0x801, METHOD_BUFFERED, FILE_READ_ACCESS);
+// Unsigned operands avoid signed left shift and C4245 under WDK /WX.
+constexpr ULONG D3Acquire = CTL_CODE(0x8001u, 0x800u, METHOD_BUFFERED, FILE_READ_ACCESS);
+constexpr ULONG D3Query = CTL_CODE(0x8001u, 0x801u, METHOD_BUFFERED, FILE_READ_ACCESS);
+static_assert(D3Acquire == 0x80016000u && D3Query == 0x80016004u, "D3 IOCTL identity");
 // Read-only lifecycle receipt; independent of the PCM consumer and never acquires a lease.
 struct D3Snapshot { ULONG version, bytes; ULONGLONG active, last, qpc; ULONG running, online, devices, revoked; };
 static_assert(sizeof(D3Snapshot)==48, "D3 query layout");
@@ -585,7 +587,8 @@ void D3Caller(WDFDEVICE device, WDFREQUEST request) {
         p.Parameters.DeviceIoControl.OutputBufferLength == sizeof(ULONGLONG) &&
         WdfRequestGetRequestorMode(request) == UserMode && file &&
         WdfRequestGetRequestorProcessId(request) == GetD3File(file)->pid &&
-        WdfRequestGetRequestorProcessId(request) == HandleToULong(PsGetCurrentProcessId()) &&
+        // Compare the attached process (the active handle table), not the thread's creator.
+        WdfRequestGetRequestorProcessId(request) == HandleToULong(PsGetProcessId(IoGetCurrentProcess())) &&
         KeGetCurrentIrql() == PASSIVE_LEVEL) {
         ULONGLONG* handle = nullptr;
         result = WdfRequestRetrieveInputBuffer(request, sizeof(*handle), reinterpret_cast<PVOID*>(&handle), nullptr);
