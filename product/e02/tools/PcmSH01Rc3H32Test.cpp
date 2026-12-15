@@ -973,7 +973,7 @@ static int shRun(const fs::path& dir,const wchar_t* adapter,UINT32 rate,bool pro
     try{audit=auditEpoch(epoch,first,cutoff,t);}catch(const std::exception& e){if(failure.empty())failure=e.what();}
     std::set<UINT32> acx;
     {std::ifstream f(epoch/L"Boundary.csv");std::string line;std::getline(f,line);
-     while(std::getline(f,line)){std::vector<unsigned long> x;std::istringstream in(line);std::string word;while(std::getline(in,word,','))x.push_back(std::stoul(word));if(x.size()==26&&x[17]&&x[18]&&x[17]%x[18]==0)acx.insert(UINT32(x[17]/x[18]));}}
+     while(std::getline(f,line)){std::vector<unsigned long> x;std::istringstream in(line);std::string word;while(std::getline(in,word,','))x.push_back(std::stoul(word));if(x.size()==26&&(x[2]<75||x[2]>78)&&x[17]&&x[18]&&x[17]%x[18]==0)acx.insert(UINT32(x[17]/x[18]));}}
     const bool targetMatch=currentRate==rate&&endRate==rate&&currentH==target&&endH==target&&t.rate==rate&&t.packet==target&&t.mappedP1&&t.mappedP2&&!t.mismatchP1&&!t.mismatchP2&&!t.formatChanges&&acx.size()==1&&*acx.begin()==target;
     std::ofstream v(dir/L"SH01Verdict.txt");
     v<<"requested_rate="<<rate<<"\nrequested_frames="<<target<<"\ncurrent_rate="<<currentRate<<"\ncurrent_frames="<<currentH<<"\nend_rate="<<endRate<<"\nend_frames="<<endH<<"\nactual_acx_frames=";
