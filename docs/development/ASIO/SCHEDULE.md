@@ -3,6 +3,10 @@
 2026-12-15 designer confirmed. Previous schedule retained in Git history.
 **Objective: Deliver the actual H-frame PCM provided by the host in WASAPI exclusive and ASIO modes unmodified, losslessly and with normal continuity under S=H. Prioritize delivery stability, minimize capture/delivery delay and resource cost, and verify D3 first-active ownership, normal refusal of later arrivals and recovery in a new epoch after release on the same Sound Device.**
 
+
+## 2026-12-16 latest decision — performance refinement closed
+[Selected policies and closure](A04_V11_REFINEMENT_CLOSURE.md). Cumulative P01 32/32, rc.1 29, rc.2 1, rc.4 2 selected. End performance candidates/trials. Single-DLL integration and Golden designation pending. Shared-mode design discussion next; A06-03–06 pending. Preserve existing Goldens. Supersedes earlier restart instructions.
+
 ## 2026-12-15 subsequent designer decision — ASIO v1.1.0 first (latest)
 **[ASIO rate-dependent negotiation and 32-condition directive](A04_V11_RATE_ADAPTIVE_MATRIX_DIRECTIVE.md)**. Preserve A04 Adaptive Golden, Hmin proportional to 32f@48k, actual S=H, eight rates × four families each30s in one run (16min pure). This takes precedence over A06-03-first restart and matrix restriction below. Resume A06-03–06 after independent disposition. WASAPI/shared Golden unchanged.
 

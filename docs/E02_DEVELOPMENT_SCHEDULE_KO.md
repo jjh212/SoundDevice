@@ -1,6 +1,10 @@
 # Sound Device — 제품 개발 일정표
 [English](E02_DEVELOPMENT_SCHEDULE.md) | 한국어
 
+
+## 2026-12-16 최신 결정 — ASIO 성능 고도화 종결, 공유모드 설계 논의 착수
+[최종 채택 정책 및 종결 기록](development/ASIO/A04_V11_REFINEMENT_CLOSURE_KO.md). 누적 P01 32/32 성공, rc.1 29조건·rc.2 1조건·rc.4 2조건 채택. 추가 성능 시험 종료. 단일 DLL 통합/Golden v1.1.0 확정 미완료, 기존 Golden 보호. 두 공유모드 64f@48k 비례 기준 변경 및 실제 H=S 협상 정책은 설계자와 논의 후 확정. A06-03~06 대기. 아래 이전 재개 순서보다 우선.
+
 ## 2026-12-15 후속 설계자 결정 — ASIO v1.1.0 우선 착수 (최신)
 **다음 작업: [ASIO 주파수별 최소 버퍼 가변 협상 및 32조건 통합 실측](development/ASIO/A04_V11_RATE_ADAPTIVE_MATRIX_DIRECTIVE_KO.md).** A04 Adaptive Golden 보존, 8주파수×4계열 각30초 단일 실행. A06-03~06은 본 후보 독립 판정 후 재개. 기존 4종 Golden 및 성공 자료 보존. 아래 이전 재개 순서보다 본 결정 우선.
 

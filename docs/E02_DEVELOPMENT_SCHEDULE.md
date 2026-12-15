@@ -1,6 +1,10 @@
 # Sound Device — Product development schedule
 English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
+
+## 2026-12-16 latest decision — ASIO refinement closed; shared-mode design discussion next
+[Selected policies and closure](development/ASIO/A04_V11_REFINEMENT_CLOSURE.md). Cumulative P01 32/32, rc.1 29 cases, rc.2 1, rc.4 2. End further performance trials. Single-DLL integration/Golden v1.1.0 pending; preserve current Goldens. Discuss both shared modes' rate-scaled 64f@48k reference and actual H=S negotiation policy with designer before implementation. A06-03–06 pending. Supersedes older restart sequence below.
+
 ## 2026-12-15 subsequent designer decision — ASIO v1.1.0 first (latest)
 **Next work: [ASIO rate-dependent minimum negotiation and integrated 32-condition field test](development/ASIO/A04_V11_RATE_ADAPTIVE_MATRIX_DIRECTIVE.md).** Preserve A04 Adaptive Golden, eight rates × four families each30s in one run. Resume A06-03–06 after independent candidate disposition. Preserve four Golden baselines and success evidence. This decision supersedes the previous restart order below.
 

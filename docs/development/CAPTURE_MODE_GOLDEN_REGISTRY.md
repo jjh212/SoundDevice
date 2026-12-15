@@ -3,6 +3,10 @@
 2026-12-15 KST. Designer requested independent versions and current best successful Golden baseline for ASIO, WASAPI exclusive, WASAPI application shared (explicit endpoint), Windows shared (default endpoint).
 Initial management version v1.0.0 for each mode. This is a technical baseline version, distinct from product release, INF DriverVer, ABI or Capture Standard version. Golden means current best frozen development baseline in evidenced scope, not universal app/format, integrated release approval or actual installed state.
 
+
+## 2026-12-16 ASIO refinement closure (no Golden change)
+[ASIO v1.1.0 selected policies and closure](ASIO/A04_V11_REFINEMENT_CLOSURE.md). Cumulative P01 32/32; rc.1 29, rc.2 1, rc.4 2 selected. Final single-DLL integration/identity and Golden designation remain open. All four existing Goldens below unchanged. Begin shared-mode design discussion; preserve existing 68f successes.
+
 ## Current Golden
 |Mode|Version|Golden|Product identity|Evidence|
 |---|---|---|---|---|
