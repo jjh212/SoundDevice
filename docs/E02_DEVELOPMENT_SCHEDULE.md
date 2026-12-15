@@ -78,3 +78,7 @@ Inherit WASAPI T01/T02 normal-delivery PASS. Defer STEP08 T03–T08; apply [ASIO
 
 
 **2026-12-16 designer decision — SH01-rc.2:** [Direct reuse of proven exclusive R3 and eight-rate H32 measurement](development/STEP08/SH01_RC2_H32_EXCLUSIVE_REUSE_DIRECTIVE.md). Initial rc.1 24-condition measurement complete, adoption withheld. Retain H32 target, 0.5ms and S=H; eight conditions, 30s each, one execution; preserve existing Goldens. Relaxation to H48/H64 only by designer after H32 refinement review. No new algorithm or unnecessary retests. Supersedes prior SH01 target selection rule.
+
+
+## 2026-12-16 designer decision — Transit adaptive supply follow-up research
+[Research roadmap](development/TRANSIT_ADAPTIVE_RESEARCH_ROADMAP.md). H=S foundation, adaptive T/x and adaptive sample-frame configuration. Research after current H32 P01 completion, stability refinement and successful Golden freeze; compare with fixed baselines. Sound Device is an independent patent-filing review candidate. New detailed formulas, implementation and claims remain private. Current SH01-rc.3 and existing mandatory integration/distribution verification scope unchanged.
