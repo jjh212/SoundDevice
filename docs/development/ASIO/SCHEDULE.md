@@ -24,3 +24,6 @@
 | STEP09–10 | Existing distribution schedule | Final integration/distribution within separately authorized scope | Pending |
 
 Each needed field observation 30s, one condition at a time. Stage01 implementation/self-check (no separate field test), 02–06 field or valid evidence inheritance. Do not repeat completed ASIO standalone/recovery evidence. If both recovery directions remain unknown, execute separately. No separate shared standalone/other-DAC extra tests, load or exhaustive matrix; preserve other-DAC independence policy and unverified release items. Cancel prior T03–T08 current A06 execution authority. This schedule is a plan, not all-stage PASS.
+
+## 2026-12-15 latest decision — A06-02-R1
+[Matrix independent review and H32 contract change directive](A06_02_MATRIX_INDEPENDENT_REVIEW_H32_CONTRACT_DIRECTIVE.md). Inherit 24/32 successes at 1ms, eight H32 negotiation rejections. Separate 0.5ms declaration candidate (final adoption pending), H32 eight rates each30s in one execution, no full rerun of prior24 successes. A06-03 pending. Exception to previous 1ms restriction only for this candidate.
