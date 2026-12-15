@@ -630,7 +630,19 @@ function Invoke-MatrixCase($case) {
    $row['B'+$b+'DetailHns']=$sum
   }
   $row['DebtEvidence']='BOUNDARY_TRACE_ONLY_REVIEW_REQUIRED'
-  if($v.actual_pcm_rate -and $v.actual_acx_frames -match '^([1-9][0-9]*);
+  if($v.actual_pcm_rate -and $v.actual_acx_frames -match '^([1-9][0-9]*);$' -and $v.format_changes -eq '0' -and $res.ETW_lost -eq '0' -and $res.boundary_malformed -eq '0' -and $row.B52Count -eq 0){
+   $period=[decimal]([math]::Floor(10000000.0*[double]$Matches[1]/[double]$v.actual_pcm_rate))
+   $debt=[decimal]0;$peak=[decimal]0;$added=[decimal]0;$repaid=[decimal]0;$valid=$true
+   foreach($e in $events){
+    $detail=[decimal]$e.flags+[decimal]$e.eos_bytes*4294967296
+    if($e.branch -eq '53'){$delta=$detail+$period;$debt+=$delta;$added+=$delta}
+    elseif($e.branch -eq '56'){$debt+=$detail;$added+=$detail}
+    elseif($e.branch -eq '55'){$debt-=$detail;$repaid+=$detail}
+    if($debt -lt 0){$valid=$false}
+    if($debt -gt $peak){$peak=$debt}
+   }
+   if($valid){$row['TraceDebtAddedHns']=$added;$row['TraceDebtRepaidHns']=$repaid;$row['TracePeakDebtHns']=$peak;$row['TraceResidualDebtHns']=$debt;$row['DebtEvidence']='ZERO_INITIAL_TRACE_RECONSTRUCTION_NOT_INTERNAL_FINAL'}
+  }
  }
  $row=[pscustomobject]$row
  Atomic-Json (Join-Path $attempt 'Row.json') $row
