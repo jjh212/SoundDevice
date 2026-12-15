@@ -761,7 +761,7 @@ Return Value:
 
 #if defined(SDPCM_SYNTHETIC_TRACE)
     PcmSource initDiag{};
-    const auto wf=AcxDataFormatGetWaveFormatExtensible(StreamFormat);
+    const auto wf=(PWAVEFORMATEXTENSIBLE)AcxDataFormatGetWaveFormatExtensible(StreamFormat);
     if(wf && wf->Format.nSamplesPerSec==44100) {
         const auto& f=wf->Format;
         initDiag.format.sampleRate=f.nSamplesPerSec;

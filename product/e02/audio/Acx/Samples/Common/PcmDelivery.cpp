@@ -610,8 +610,8 @@ void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current,
 void PcmDiagAllocation(PcmSource* source, ULONG branch, ULONG packet, ULONG count,
                        ULONG value0, ULONG value1, NTSTATUS result)
 {
-    Lock guard;
     if (!source || source->format.sampleRate!=44100) return;
+    Lock guard;
     TraceBoundary(source,branch,packet,count,value0,value1,result);
 }
 #define TRACE_BOUNDARY(...) TraceBoundary(__VA_ARGS__)
