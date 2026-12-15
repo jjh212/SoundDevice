@@ -45,3 +45,6 @@ D1은 미결(설계자 설명 요청). 공식 Steinberg FAQ https://forums.stein
 - Native x64 in-proc DLL/COM, DSDPCM (Sound-Device), 초기 stereo PCM32LE, 실제 호스트와 SDK에 따른 버퍼 완료 소유권(P1), prefill/terminal tail, callback/position/QPC, 정상 생성·시작·정지·재시작·해제 검증. 실제 32/64/68/72f 후보를 A04에서 시험할 수 있게 설계; 강제 협상/미지원값 PASS 금지. 기존 WASAPI 및 ASIO P2 68f 기준 유지. P1 원본 보존과 독립 transport 연결 인터페이스 준비; A03에서 P1→P2 전수 검증.
 - 기존 WASAPI 성공 소스·SYS·ABI v1 불변. A02/A03 독립 경로 우선, A06 전 승인된 점유 정책 실제 집행. 기존 SYS 변경의 포괄 승인 없음. 기존 헌법, 복구·서명·증거 규범 유지. 단일 실행/설정 시간 제한 없음, 불필요한 승인 관문 추가 금지.
 - 결과는 한영 문서와 고정 SHA로 제출. A02 실제 Windows 빌드/호스트 로드/P1 소유권 및 PCM 증거, 실패·OPEN 포함. 이번 승인 자체는 제품 변경, 라이선스 체결, 실측 또는 성능 PASS가 아니다.
+
+## 설계자 변경 결정 — 2026-12-15
+[ASIO A04 — 48kHz 기준 H64/S64 비례 매핑 및 실측 구현지시서](A04_H64_S64_DIRECTIVE_KO.md)를 적용한다. ASIO만 48kHz 기준 64f, 그 외 rate 비례증감(round-half-up); 이전 ASIO S68/대표 H68 목표보다 우선한다. C03 알고리즘 및 기존 WASAPI 68f 정책 보존. 추가 후보군 탐색 종결 유지. 실측 및 A04 독립 승인 대기.
