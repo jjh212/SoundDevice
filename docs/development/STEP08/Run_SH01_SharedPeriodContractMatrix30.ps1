@@ -624,9 +624,209 @@ function Invoke-MatrixCase($case) {
   foreach($b in @(52,53,54,55,56)){
    $grp=@($events|Where-Object {[int]$_.branch -eq $b})
    $row['B'+$b+'Count']=$grp.Count
-   # Raw detail words retained in Boundary.csv; reconstruction in review, not guessed.
+   $sum=[decimal]0
+   foreach($e in $grp){$sum+=[decimal]$e.flags+[decimal]$e.eos_bytes*4294967296}
+   $row['B'+$b+'DetailHns']=$sum
   }
   $row['DebtEvidence']='BOUNDARY_TRACE_ONLY_REVIEW_REQUIRED'
+  if($v.actual_pcm_rate -and $v.actual_acx_frames -match '^([1-9][0-9]*);
+ }
+ $row=[pscustomobject]$row
+ Atomic-Json (Join-Path $attempt 'Row.json') $row
+ $manifest=Join-Path $attempt 'FileHashes.csv';New-Manifest $attempt $manifest @($manifest)
+ Atomic-Json (Join-Path $attempt 'Complete.json') @{ID=$case.ID;ContractSHA256=$contractHash;ResultSHA256=(Hash (Join-Path $attempt 'Row.json'));ManifestSHA256=(Hash $manifest)}
+ $done[$case.ID]=$row;Save-Matrix
+ Write-Host "$($case.ID): $disposition"
+ if($hold){throw 'Worker cleanup uncertain; remaining observations stopped for safe recovery'}
+ Assert-NoLiveTester
+}
+function Prepare-Candidate {
+ if(-not(Test-Path -LiteralPath $candidateOrigin)){
+  if(Test-Path -LiteralPath $journal){throw 'Active recovery requires retained candidate receipt; do not rebuild'}
+  $builder=Join-Path $work 'Build_SH01_Contract05ms.ps1'
+  Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/jjh212/SoundDevice/"+$builderRevision+"/docs/development/STEP08/Build_SH01_Contract05ms.ps1") -OutFile $builder
+  if((& $git hash-object --no-filters $builder).Trim() -cne $buildBlob -or $LASTEXITCODE -ne 0){throw 'Candidate builder blob mismatch'}
+  Checked (Join-Path $PSHOME 'powershell.exe') @('-NoProfile','-ExecutionPolicy','Bypass','-File',$builder,'-OutputDirectory',$candidateOrigin,'-Revision',$sourceSha) (Join-Path $work 'CandidateBuildConsole.log')
+  $script:driverBuildPerformed=$true;$script:driverSigningPerformed=$true
+ }
+ $r=Read-Json (Join-Path $candidateOrigin 'SigningIdentity.json')
+ $b=Read-Json (Join-Path $candidateOrigin 'BuildEvidence\BuildIdentity.json')
+ $map=Join-Path $candidateOrigin 'BuildEvidence\SourceBlobs.csv'
+ if($r.CandidateDriver -cne $sourceSha -or $b.CandidateDriver -cne $sourceSha -or $r.BaseDriver -cne $golden -or $b.TesterSourceBlob -cne $testerBlob -or $b.ContractMinimumHns -ne 5000 -or -not $r.SignedImageEquivalent -or $r.SignerThumbprint -ine $thumb -or $r.BuildIdentitySHA256 -cne (Hash (Join-Path $candidateOrigin 'BuildEvidence\BuildIdentity.json')) -or $r.SourceMapSHA256 -cne (Hash $map) -or $r.UnsignedSysSHA256 -cne $b.UnsignedSysSHA256){throw 'Candidate build/sign identity mismatch'}
+ $rows=@(Import-Csv -LiteralPath $map);$changed=@($rows|Where-Object {$_.Frozen -cne $_.Candidate})
+ if($rows.Count -ne 44 -or $changed.Count -ne 1 -or $changed[0].Path -cne 'product/e02/audio/Acx/Samples/AudioCodec/Driver/Device.cpp' -or $changed[0].Frozen -cne '3bb580dbe5bd34df10be5646dadb0342dda017b7' -or $changed[0].Candidate -cne 'f6d5cd0807c110f132a9eb73a85a292d8c25a1fa'){throw 'Candidate source map mismatch'}
+ $script:newSys=Hash (Join-Path $candidateOrigin 'AudioCodec.sys')
+ $script:newInfHash=Hash (Join-Path $candidateOrigin 'AudioCodec.inf')
+ $script:newCatHash=Hash (Join-Path $candidateOrigin 'AudioCodec.cat')
+ if($newSys -ceq $sharedGoldenSys -or $newSys -cne $r.SignedSysSHA256 -or $newInfHash -cne $r.InfSHA256 -or $newCatHash -cne $r.CatSHA256){throw 'Candidate signed package hash mismatch'}
+}
+function Build-Tester {
+ if(Test-Path -LiteralPath $testerReceipt){
+  $rec=Read-Json $testerReceipt
+  if($rec.SourceBlob -cne $testerBlob){throw 'Existing tester source differs'}
+  $script:exe=Safe-Join $experiment $rec.ExePath
+  $script:testerHash=Hash $exe
+  if($testerHash -cne $rec.ExeSHA256){throw 'Existing tester identity mismatch'}
+  return
+ }
+ $files=@(
+  @{Path='product/e02/tools/PcmSH01MatrixTest.cpp';Blob=$testerBlob;Revision=$testerRevision},
+  @{Path='product/e02/tools/PcmFinal68f180Test.cpp';Blob='6e619f0c698257fa8d2c01fe15661a55d71399da';Revision=$golden},
+  @{Path='product/e02/consumer/PcmClient.h';Blob='8e7d63e925fd5ff3182d1eac1ce1dff2a18538ed';Revision=$golden},
+  @{Path='product/e02/audio/Acx/Samples/Shared/PcmContract.h';Blob='4635c4f17110a094595bc2a0a93dab2aa759f5d4';Revision=$golden}
+ )
+ foreach($f in $files){
+  $dest=Join-Path (Join-Path $work 'Source') $f.Path
+  $null=New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force
+  Invoke-WebRequest -UseBasicParsing -Uri ("https://raw.githubusercontent.com/jjh212/SoundDevice/"+$f.Revision+"/"+$f.Path) -OutFile $dest
+  if((& $git hash-object --no-filters $dest).Trim() -cne $f.Blob -or $LASTEXITCODE -ne 0){throw 'Tester source blob mismatch'}
+ }
+ Atomic-Csv (Join-Path $work 'TesterSourceBlobs.csv') @($files|ForEach-Object {[pscustomobject]$_})
+
+ $vswhere=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+ $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath|Select-Object -First 1
+ if(-not $vs){throw 'Existing VS x64 unavailable'}
+ $devcmd=Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+ $vcVersion=(Get-Content -LiteralPath (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
+ $batch=@"
+@echo off
+call "$devcmd" -arch=x64 -host_arch=x64 -vcvars_ver=$vcVersion
+if errorlevel 1 exit /b 1
+cl.exe /nologo /utf-8 /std:c++17 /EHsc /O2 /W3 /DUNICODE /D_UNICODE "Source\product\e02\tools\PcmSH01MatrixTest.cpp" /Fe:PcmSH01MatrixTest.exe /link ole32.lib uuid.lib propsys.lib advapi32.lib avrt.lib psapi.lib cfgmgr32.lib
+exit /b %errorlevel%
+"@
+ [IO.File]::WriteAllText((Join-Path $work 'BuildMatrix.cmd'),$batch,[Text.Encoding]::Default)
+ Push-Location $work
+ try{Checked $env:ComSpec @('/d','/c','BuildMatrix.cmd') (Join-Path $work 'BuildMatrix.log')}finally{Pop-Location}
+ $script:exe=Join-Path $work 'PcmSH01MatrixTest.exe'
+ $script:testerHash=Hash $exe
+ Checked $exe @($work,'--self-test-sh01') (Join-Path $work 'TesterSelfTest.log')
+ Atomic-Json $testerReceipt @{Source=$testerRevision;SourceBlob=$testerBlob;ExePath=(Rel $experiment $exe);ExeSHA256=$testerHash;BuildLogSHA256=(Hash (Join-Path $work 'BuildMatrix.log'));VCVersion=$vcVersion}
+}
+function Archive-Evidence {
+ $seven=Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+ if(-not(Test-Path -LiteralPath $seven)){throw 'Native 7-Zip unavailable; raw evidence retained'}
+ $base=$experiment+'_'+$stamp
+ foreach($kind in @('Full','Review')){
+  $out=$base+'_'+$kind+'.7z'
+  $args7=@('a','-t7z','-mx=1','-v400m')
+  if($kind -eq 'Review'){$args7+=@('-xr!P0.bin','-xr!P2.bin','-xr!P1.etl','-xr!*.exe','-xr!*.obj','-xr!*.sys','-xr!*.cat','-xr!*.inf')}
+  $args7+=@($out,$experiment)
+  Checked $seven $args7 ($out+'.create.log')
+  $first=$out+'.001'
+  if(-not(Test-Path -LiteralPath $first)){throw 'Native split archive missing'}
+  Checked $seven @('t',$first) ($out+'.test.log')
+  $parts=@(Get-ChildItem -LiteralPath $archiveParent -File -Filter ((Split-Path -Leaf $out)+'.*')|Where-Object {$_.Name -match '\.7z\.\d{3,}$'}|Sort-Object Name)
+  $lines=@(foreach($p in $parts){"$(Hash $p.FullName)  $($p.Name)"})
+  Atomic-Text ($out+'.SHA256.txt') ($lines -join [Environment]::NewLine)
+  foreach($p in $parts){Write-Host "SEND=$($p.FullName)"}
+  Write-Host "SEND=$out.SHA256.txt"
+ }
+ $script:archiveState='COMPLETE'
+}
+try{
+ if($matrix.Count -ne 24 -or @($matrix.ID|Sort-Object -Unique).Count -ne 24){throw 'Matrix invalid'}
+ Atomic-Csv (Join-Path $work 'PlannedCases.csv') $matrix
+ Atomic-Json (Join-Path $work 'SharedGoldenReference.json') @{Source=$golden;SignedSYS=$sharedGoldenSys;DeclaredBaseRawDefaultHns=10000;Rates=$rates;HistoricalFundamental=1;HistoricalMinFrames=@(45,48,89,96,177,192,353,384);HistoricalDefaultFrames=@(441,480,882,960,1764,1920,3528,3840);Reference='experiments/STEP08/T01/20261213-190045_8c8c29eb/derived/CapabilityByRate.csv';ReusedHistoricalEvidence=$true}
+ Prepare-Candidate
+ if(Test-Path -LiteralPath $contractFile){
+  $existing=Read-Json $contractFile
+  if($existing.TesterBlob -cne $testerBlob -or $existing.DriverSYS -cne $newSys -or $existing.Authority -cne $authority -or $existing.DriverSource -cne $sourceSha -or $existing.ContractMinimumHns -ne 5000){throw 'Existing matrix contract differs'}
+  $contractHash=Hash $contractFile
+  Read-Completed;Save-Matrix
+ }
+ if($done.Count -lt 24 -or (Test-Path -LiteralPath $journal)){
+  Build-Tester
+  if(-not(Test-Path -LiteralPath $contractFile)){
+   Atomic-Json $contractFile ([ordered]@{Authority=$authority;DriverSource=$sourceSha;ContractMinimumHns=5000;DriverSYS=$newSys;DriverINF=$newInfHash;DriverCAT=$newCatHash;TesterBlob=$testerBlob;TesterSHA256=$testerHash;Mode='shared/event MATCH_FORMAT';Format='32-bit stereo proposed; actual engine/ACX representation logged';Seconds=30;LoadThreads=0;Matrix=$matrix})
+   $contractHash=Hash $contractFile
+  }elseif($existing.TesterSHA256 -cne $testerHash){throw 'Tester identity differs from matrix contract'}
+  $kits=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10'
+  $sign=Join-Path $kits 'bin\10.0.28000.0\x64\signtool.exe'
+  $devcon=Join-Path $kits 'Tools\10.0.28000.0\x64\devcon.exe'
+  foreach($p in @($sign,$devcon)){if(-not(Test-Path -LiteralPath $p -PathType Leaf)){throw 'Existing WDK tool unavailable'}}
+  $cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$thumb"
+  if((Get-Date) -lt $cert.NotBefore -or (Get-Date) -ge $cert.NotAfter -or -not(Test-Path -LiteralPath "Cert:\LocalMachine\Root\$thumb") -or -not(Test-Path -LiteralPath "Cert:\LocalMachine\TrustedPublisher\$thumb")){throw 'Existing lab signer/trust unavailable'}
+  $boot=& bcdedit.exe /enum '{current}'
+  if($LASTEXITCODE -ne 0 -or -not($boot|Select-String 'testsigning\s+Yes')){throw 'Existing test-signing not confirmed'}
+  # Existing unfinished driver updates are actual safety blockers, not per-run approval locks.
+  foreach($labRoot in @($root,'D:\SoundDeviceLab')){
+   if(Test-Path -LiteralPath $labRoot){
+    foreach($d in Get-ChildItem -LiteralPath $labRoot -Directory){
+     $other=Join-Path $d.FullName 'ActiveRecovery.json'
+     if($other -ine $journal -and (Test-Path -LiteralPath $other)){throw "Unrecovered driver-update journal: $other"}
+    }
+   }
+  }
+  $instance=OneAdapter
+  $package=Join-Path $work 'SH01Package';$rollbackCopy=Join-Path $work 'Rollback'
+  CopyExactPackage $candidateOrigin $package @($newSys,$newInfHash,$newCatHash)
+  CopyExactPackage $rollbackOrigin $rollbackCopy @($restoreSys,$restoreInf,$restoreCat)
+  $recoveryExe=Join-Path $work 'RecoveryStep04Test.exe'
+  Copy-Item -LiteralPath (Join-Path $priorRun 'RecoveryStep04Test.exe') -Destination $recoveryExe
+  if((Hash $recoveryExe) -cne $recoveryTesterHash){throw 'Recovery tester identity mismatch'}
+  foreach($pkg in @($package,$rollbackCopy)){
+   $tag=if($pkg -eq $package){'SH01'}else{'Rollback'}
+   PackageVerify $pkg $tag
+   foreach($ext in @('sys','cat')){
+    $sig=Get-AuthenticodeSignature -LiteralPath (Join-Path $pkg ('AudioCodec.'+$ext))
+    if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Thumbprint -ine $thumb -or (Get-Date) -ge $sig.SignerCertificate.NotAfter){throw "Package signer mismatch: $tag/$ext"}
+   }
+  }
+  $staged=@(Get-WindowsDriver -Online -All|Where-Object {$_.Driver -match '^oem[0-9]+\.inf$' -and $_.OriginalFileName -and (Split-Path -Leaf $_.OriginalFileName) -ieq 'AudioCodec.inf' -and (Test-Path -LiteralPath $_.OriginalFileName -PathType Leaf) -and (Hash $_.OriginalFileName) -ieq $restoreInf})
+  if($staged.Count -ne 1){throw 'Unique exact staged rollback not found'}
+  $stagedInf=[string]$staged[0].Driver;$stagedDir=Split-Path -Parent $staged[0].OriginalFileName
+  Initialize-RoleQuery;Initialize-PacketContractQuery;Assert-StagedRollback
+  $ready=$true
+  if(Test-Path -LiteralPath $journal){Recover-Active}
+  Assert-Binding $restoreSys $restoreInf $restoreCat 'InitialRollback'
+  Atomic-Json (Join-Path $work 'Environment.json') @{OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;CPU=@(Get-CimInstance Win32_Processor|Select-Object Name,NumberOfCores,NumberOfLogicalProcessors);PowerPlan=(& powercfg.exe /getactivescheme|Out-String).Trim();ExternalLoad='record only';DriverBuild=$driverBuildPerformed;DriverSigning=$driverSigningPerformed;ContractMinimumHns=5000;RunnerBlob=$ExpectedRunnerBlob}
+  [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY','NORMAL','Process')
+  if($done.Count -lt 24){
+   $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($experiment))
+   if($drive.AvailableFreeSpace -lt 12GB){throw '12 GiB evidence space required for 24 full observations and archives; no driver update'}
+   Assert-NoLiveTester
+   Assert-SharedIdle 'OriginalBeforeCapability'
+   Read-Capabilities 'OriginalInstalledCapability'
+   Install-ForTrials
+   Assert-SharedIdle 'CandidateBeforeCapability'
+   Read-Capabilities 'CandidateCapability'
+   foreach($c in $matrix){
+    if($done.ContainsKey($c.ID)){continue}
+    Invoke-MatrixCase $c
+   }
+  }
+ }
+ $phase='MEASUREMENT_FINISHED';$code=0
+}catch{$err=$_.Exception.Message;Write-Warning $err;$code=2}
+finally{
+ if($ready -and -not $recoveryInProgress -and (Test-Path -LiteralPath $journal)){
+  try{Recover-Active}catch{$code=2;$recovery='HOLD';$err=$_.Exception.Message;Write-Warning "RECOVERY_HOLD: $err"}
+ }
+ if(Test-Path -LiteralPath $journal){$code=2;$recovery='HOLD'}
+ [Environment]::SetEnvironmentVariable('SDPCM_R61_RECEIVER_PRIORITY',$oldPriority,'Process')
+ try{
+  if($contractHash -or -not(Test-Path -LiteralPath (Join-Path $experiment 'Matrix24.csv'))){Save-Matrix}
+  Atomic-Json (Join-Path $work 'RunStatus.json') @{Authority=$authority;Phase=$phase;ExitCode=$code;Finalized=$done.Count;Planned=24;DriverSYS=$newSys;DriverSource=$sourceSha;TesterSHA256=$testerHash;RunnerBlob=$ExpectedRunnerBlob;DriverBuildPerformed=$driverBuildPerformed;DriverSigningPerformed=$driverSigningPerformed;ContractMinimumHns=5000;Recovery=$recovery;ActiveRecoveryJournal=(Test-Path -LiteralPath $journal);Error=$err}
+  if(-not(Test-Path -LiteralPath $journal)){Archive-Evidence}else{Write-Warning "Raw evidence retained at $experiment; recover before archiving"}
+ }catch{$archiveState='TRANSFER_HOLD';$code=2;Write-Warning $_.Exception.Message}
+ $runLock.Dispose()
+ Write-Host "SH01_EXIT=$code FINALIZED=$($done.Count)/24 RECOVERY=$recovery ARCHIVE=$archiveState ROOT=$experiment"
+}
+exit $code
+ -and $v.format_changes -eq '0' -and $res.ETW_lost -eq '0' -and $res.boundary_malformed -eq '0' -and $row.B52Count -eq 0){
+   $period=[decimal]([math]::Floor(10000000.0*[double]$Matches[1]/[double]$v.actual_pcm_rate))
+   $debt=[decimal]0;$peak=[decimal]0;$added=[decimal]0;$repaid=[decimal]0;$valid=$true
+   foreach($e in $events){
+    $detail=[decimal]$e.flags+[decimal]$e.eos_bytes*4294967296
+    if($e.branch -eq '53'){$delta=$detail+$period;$debt+=$delta;$added+=$delta}
+    elseif($e.branch -eq '56'){$debt+=$detail;$added+=$detail}
+    elseif($e.branch -eq '55'){$debt-=$detail;$repaid+=$detail}
+    if($debt -lt 0){$valid=$false}
+    if($debt -gt $peak){$peak=$debt}
+   }
+   if($valid){$row['TraceDebtAddedHns']=$added;$row['TraceDebtRepaidHns']=$repaid;$row['TracePeakDebtHns']=$peak;$row['TraceResidualDebtHns']=$debt;$row['DebtEvidence']='ZERO_INITIAL_TRACE_RECONSTRUCTION_NOT_INTERNAL_FINAL'}
+  }
  }
  $row=[pscustomobject]$row
  Atomic-Json (Join-Path $attempt 'Row.json') $row
