@@ -80,5 +80,5 @@ WASAPI T01·T02 정상 공급 PASS 계승. STEP08 T03~T08 보류, [ASIO A01~A05 
 **2026-12-16 설계자 확정 — SH01-rc.2:** [독점 R3 성공 기술 그대로 적용 및 32f 계열 8주파수 실측](development/STEP08/SH01_RC2_H32_EXCLUSIVE_REUSE_DIRECTIVE_KO.md). rc.1 최초 24조건 실측 완료·채택 보류. 32f 목표 유지, 0.5ms 및 S=H 유지, 8조건 각30초 단일 실행, 기존 Golden 보호. 48/64f 목표 완화는 32f 고도화 결과 검토 후 설계자 판단. 신규 알고리즘·불필요한 재시험 금지. 이전 SH01의 실측 후 최저 주기 선택 규정에 우선한다.
 
 
-## 2026-12-16 설계자 결정 — Transit 적응형 공급 기술 후속 연구
-[연구 계획](development/TRANSIT_ADAPTIVE_RESEARCH_ROADMAP_KO.md). H=S 기반 적응형 T/x 및 적응형 샘플프레임 설정 기술. 현행 H32 P01 완결·안정성 고도화·성공 Golden 동결 이후 연구하고 고정형 기준과 비교한다. Sound Device 독립 특허 출원 검토 대상. 구체 신규 산출식·구현·청구항은 비공개 관리. 현재 SH01-rc.3 및 기존 필수 통합·배포 검증 범위 변경 없음.
+## 2026-12-16 설계자 결정 — Sound Device 적응형 공급 기술 후속 연구
+[연구 계획](development/TRANSIT_ADAPTIVE_RESEARCH_ROADMAP_KO.md). H=S 기반 적응형 T/x 및 적응형 샘플프레임 설정 기술. 현행 H32 P01 완결·안정성 고도화·성공 Golden 동결 이후 연구하고 고정형 기준과 비교한다. 현재 SH01-rc.3 및 기존 필수 통합·배포 검증 범위 변경 없음.

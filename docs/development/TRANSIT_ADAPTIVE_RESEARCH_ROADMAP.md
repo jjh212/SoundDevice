@@ -1,4 +1,4 @@
-# DSDPCM Transit Technology — Adaptive supply research roadmap
+# DSDPCM Sound Device — Adaptive supply research roadmap
 [한국어](TRANSIT_ADAPTIVE_RESEARCH_ROADMAP_KO.md)
 
 2026-12-16 KST · Designer decision · Research objective registration, not an implementation directive.
@@ -17,8 +17,5 @@
 5. Retain the existing mandatory integration, compatibility and distribution completion criteria.
 
 Prioritize P01 lossless continuous supply; measure and compare P02–P06, supply stability, latency and resource costs. Do not prematurely relax H32. Protect existing Goldens and successful evidence.
-
-## 3. Intellectual property and publication scope
-Register Sound Device as a candidate for independent patent filing review. This public document records only technology names, research objectives and scheduling. Unfiled new calculation formulas, detailed control policies, implementations and draft claims are to be managed separately in private, not published here. Prior-art research, existing disclosure history and filing strategy require review. Registration here does not establish patentability, patent filing/grant or research success.
 
 Current implementation directives and product sources remain unchanged. Detailed design, measurement and final adoption of new adaptive technology require subsequent authorization and independent verification.
