@@ -513,6 +513,10 @@ NTSTATUS CreateControl(WDFDRIVER driver, ControlContext** output) {
 // Dedicated ownership-only endpoint. Existing PCM v1 ACL/exclusive CDO unchanged.
 // All admission and revocation uses gLock, never the packet callback.
 constexpr ULONG D3Acquire = CTL_CODE(0x8001, 0x800, METHOD_BUFFERED, FILE_READ_ACCESS);
+constexpr ULONG D3Query = CTL_CODE(0x8001, 0x801, METHOD_BUFFERED, FILE_READ_ACCESS);
+// Read-only lifecycle receipt; independent of the PCM consumer and never acquires a lease.
+struct D3Snapshot { ULONG version, bytes; ULONGLONG active, last, qpc; ULONG running, online, devices, revoked; };
+static_assert(sizeof(D3Snapshot)==48, "D3 query layout");
 static void RevokeD3Locked() {
     if (gD3.revoke()) {
         if (gD3Revocation) KeSetEvent(gD3Revocation, IO_NO_INCREMENT, FALSE);
@@ -566,6 +570,16 @@ void D3Caller(WDFDEVICE device, WDFREQUEST request) {
     NTSTATUS result = STATUS_INVALID_DEVICE_REQUEST;
     auto file = WdfRequestGetFileObject(request);
     if (p.Type == WdfRequestTypeDeviceControl &&
+        p.Parameters.DeviceIoControl.IoControlCode == D3Query &&
+        p.Parameters.DeviceIoControl.InputBufferLength == 0 &&
+        p.Parameters.DeviceIoControl.OutputBufferLength == sizeof(D3Snapshot) &&
+        WdfRequestGetRequestorMode(request) == UserMode && file &&
+        WdfRequestGetRequestorProcessId(request) == GetD3File(file)->pid) {
+        result = WdfDeviceEnqueueRequest(device, request);
+        if (!NT_SUCCESS(result)) WdfRequestComplete(request, result);
+        return;
+    }
+    if (p.Type == WdfRequestTypeDeviceControl &&
         p.Parameters.DeviceIoControl.IoControlCode == D3Acquire &&
         p.Parameters.DeviceIoControl.InputBufferLength == sizeof(ULONGLONG) &&
         p.Parameters.DeviceIoControl.OutputBufferLength == sizeof(ULONGLONG) &&
@@ -596,6 +610,27 @@ void D3Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes
     auto r = GetD3Request(request);
     ULONGLONG* output = nullptr;
     NTSTATUS result = STATUS_INVALID_PARAMETER;
+    if (code == D3Query && inBytes == 0 && outBytes == sizeof(D3Snapshot) && file &&
+        WdfRequestGetRequestorMode(request) == UserMode &&
+        WdfRequestGetRequestorProcessId(request) == GetD3File(file)->pid) {
+        D3Snapshot* target = nullptr;
+        result = WdfRequestRetrieveOutputBuffer(request, sizeof(*target), reinterpret_cast<PVOID*>(&target), nullptr);
+        if (NT_SUCCESS(result)) {
+            D3Snapshot snapshot{};
+            {
+                Lock guard;
+                auto entry = SoleDevice();
+                if (device != gD3Control || GetD3File(file)->closed) result = STATUS_DEVICE_NOT_READY;
+                else snapshot = {1, sizeof(D3Snapshot), gD3.active, gD3.last,
+                    static_cast<ULONGLONG>(KeQueryPerformanceCounter(nullptr).QuadPart),
+                    entry?entry->running:MAXULONG, entry?static_cast<ULONG>(entry->online):0u,
+                    gDeviceCount,gD3.revoked?1u:0u};
+            }
+            if (NT_SUCCESS(result)) *target = snapshot;
+        }
+        WdfRequestCompleteWithInformation(request,result,NT_SUCCESS(result)?sizeof(D3Snapshot):0);
+        return;
+    }
     if (code == D3Acquire && inBytes == sizeof(ULONGLONG) && outBytes == sizeof(ULONGLONG) && file && r->event &&
         WdfRequestGetRequestorMode(request) == UserMode &&
         WdfRequestGetRequestorProcessId(request) == GetD3File(file)->pid) {
