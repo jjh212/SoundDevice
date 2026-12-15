@@ -795,7 +795,11 @@ CStreamEngine::ScheduleNextPass()
             UNREFERENCED_PARAMETER(extension);
 #endif
         } else if(!overdue && returned && m_H32NotifyHealthy && m_GlitchAdjust) {
-            const ULONGLONG repayment=min(min(period/8,m_GlitchAdjust),nextPacketTime-safe);
+            // SH01 rc.3: only actual H32 88200/59 may repay up to T/4.
+            // The existing healthy/nonoverdue/safety-slack gate remains unchanged.
+            const bool recovery59=m_H32Source->format.sampleRate==88200 &&
+                m_PacketSize==59ull*m_H32Source->format.blockAlign;
+            const ULONGLONG repayment=min(min(period/(recovery59?4ull:8ull),m_GlitchAdjust),nextPacketTime-safe);
             m_GlitchAdjust-=repayment;
             nextPacketTime-=repayment;
 #if defined(SDPCM_SYNTHETIC_TRACE)
@@ -1107,8 +1111,33 @@ PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketSize, PACX_RTPACKET* Packets)
 {
     PAGED_CODE();
-    if (!PacketCount || !PacketSize) return STATUS_INVALID_PARAMETER;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    const bool diag441=m_PcmSource.format.sampleRate==44100;
+    if(diag441) PcmDiagAllocation(&m_PcmSource,75,0,PacketCount,PacketSize,PacketCount,STATUS_SUCCESS);
+#endif
+    if (!PacketCount || !PacketSize) {
+#if defined(SDPCM_SYNTHETIC_TRACE)
+        if(diag441) PcmDiagAllocation(&m_PcmSource,76,0,PacketCount,PacketSize,PacketCount,STATUS_INVALID_PARAMETER);
+#endif
+        return STATUS_INVALID_PARAMETER;
+    }
     NTSTATUS status = CStreamEngine::AllocateRtPackets(PacketCount, PacketSize, Packets);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    if(diag441) {
+        PcmDiagAllocation(&m_PcmSource,76,0,PacketCount,PacketSize,PacketCount,status);
+        if(NT_SUCCESS(status)) {
+            for(ULONG i=0;i<m_PacketsCount;++i) {
+                const auto& rt=(*Packets)[i];
+                PMDL mdl=rt.RtPacketBuffer.u.MdlType.Mdl;
+                const ULONG mdlBytes=mdl?MmGetMdlByteCount(mdl):0;
+                const bool bounds=mdl && MmGetMdlVirtualAddress(mdl)==m_Packets[i] &&
+                    rt.RtPacketOffset<=mdlBytes && rt.RtPacketSize<=mdlBytes-rt.RtPacketOffset;
+                PcmDiagAllocation(&m_PcmSource,77,i,m_PacketsCount,mdlBytes,rt.RtPacketOffset,STATUS_SUCCESS);
+                PcmDiagAllocation(&m_PcmSource,78,i,m_PacketsCount,rt.RtPacketSize,bounds?1u:0u,STATUS_SUCCESS);
+            }
+        }
+    }
+#endif
     if (NT_SUCCESS(status)) {
         PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, TRUE);
         // Reconcile the actual allocated ACX MDLs and their offsets before

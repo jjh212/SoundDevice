@@ -549,7 +549,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
             SdPcmTraceBoundary(boundaryHistory[(first+i)%BoundaryHistoryCap], RTL_NUMBER_OF(words));
         boundaryCount=0;
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
-    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58 || (branch >= 59 && branch <= 74)) {
+    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58 || (branch >= 59 && branch <= 78)) {
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
     } else {
         RtlCopyMemory(boundaryHistory[boundaryNext], words, sizeof(words));
@@ -603,6 +603,16 @@ void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current,
     // 72 unadjusted nominal deadline, 73 safety floor, 74 rearm due (HNS except state).
     // detail is encoded in flags/eos_bytes low/high words.
     TraceBoundary(c->source,branch,packet,current,(ULONG)detail,(ULONG)(detail>>32),result);
+}
+ // SH01 rc.3 allocation-only observation before the source is attached.
+ // B75/76: request/return bytes,count,status; B77: MDL bytes,offset;
+ // B78: actual packet bytes and bounds observation (not a new gate).
+void PcmDiagAllocation(PcmSource* source, ULONG branch, ULONG packet, ULONG count,
+                       ULONG value0, ULONG value1, NTSTATUS result)
+{
+    Lock guard;
+    if (!source || source->format.sampleRate!=44100) return;
+    TraceBoundary(source,branch,packet,count,value0,value1,result);
 }
 #define TRACE_BOUNDARY(...) TraceBoundary(__VA_ARGS__)
 #else

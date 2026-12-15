@@ -46,6 +46,7 @@ void PcmSourceDiagUnregister();
 void PcmSourceDiagDescribe(PcmSource*, const GUID*, ULONG, ULONG, BOOLEAN);
 void PcmSourceDiagDestroy(PcmSource*);
 void PcmDiagTimer(PVOID stream, ULONG branch, ULONG packet, ULONG current, ULONGLONG detail, NTSTATUS result);
+void PcmDiagAllocation(PcmSource* source, ULONG branch, ULONG packet, ULONG count, ULONG value0, ULONG value1, NTSTATUS result);
 #endif
 // H32 scheduling observation only: 0 unavailable/startup/EOS/fault,
 // 1 current owned, next not registered; 2 both generations registered;
