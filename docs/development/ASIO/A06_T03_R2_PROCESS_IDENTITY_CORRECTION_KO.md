@@ -1,0 +1,11 @@
+# ASIO A06 — T03 R1 실제 경로 확인 실패 및 TIDALPlayer 식별 정정
+[English](A06_T03_R2_PROCESS_IDENTITY_CORRECTION.md) · [설계자 지시](A06_ONE_CONDITION_T03_DIRECTIVE_KO.md)
+
+2026-12-15 KST · 구현자 · T03만 재개.
+
+## 원자료 및 실제 판정
+ASIO_A06_T03_R1_30_20261215-171751_427419f7. 17:17:52.1221353~17:22:46.3825729 KST. Full 1142894B SHA256 6ff76a924b4cdc3139fb44e74366753122b0208625da4a1e69ba67a12910fd2c, Review 82584B SHA256 041a51b65c881ed05dd368ec54d25227af6c0191eeb2bcb8c230be94a5516ea4. 직접 해시 및 전량 추출, Full manifest 483/483 크기·해시 일치, 공통 482파일 byte 일치. Review 제외는 복구 시험 P1.etl/P2.bin; 실제 TIDAL 원음 관찰은 미실행. 외부 SHA 목록은 이번 제출에 없으므로 직접 산출값 기록. 원자료 설계자 제출/로컬 보존.
+R1 파생 실행기 SHA256 32F66546B93576D5B8E4FD6E6CDBEF691F8A139E7D832E3A048BFA052251E8A9. 기존 서명 후보 설치 성공, 유휴 online=0 정상 관측 후 TIDAL 직접 선택/Exclusive ON 안내, 실제 WASAPI RUN 및 정상 정지 확인. TIDALPlayer.exe PID 18764, 설치 경로 app-2.48.0, Sound Device endpoint 활성 세션 93회. Windows 기본 출력 Acer X34 P(roles 0,1), 통신 role 2 별개. 스크린샷에서 독점 설정 ON 및 앱 표시 24bit/44.1kHz; 실제 독점 API/협상 PCM 형식과 P01/P02~06은 미관측. D3 129 snapshots 중 online=1/running=1/active=0 92, online=0/running=0/active=0 20, online=1/running=0/active=0 17. D3 trace RUN/STOP 실제 성공, ASIO 등록/요청 없음. 관찰기 시작 전 대기, 설계자 정상 정지 후 X, T03 OPEN. 복구 SYS/INF/CAT 원본 동일, topology/default role 원복 확인, 기존 승인 3초 복구 144072/144072 exact PASS; JournalRetained=False. 본 실측 합격 아님.
+## 원인 및 최소 변경
+이전 실행기에서 ^tidal$을 사용한 세 곳(관찰기 시작 전 route gate, fresh PCM 이후 최종 gate, 앱 identity/version 기록) 모두 실제 TIDALPlayer를 배제. 원자료의 각 snapshot에 직전 route QPC 대응, Python replay 129건: 구 조건 0회, 수정 ^tidal(?:player)?$ 조건 92회 참, 나머지 37회 거짓. 정확한 endpoint, active session, physical default 및 D3 RUN/online/ASIO 비점유/fresh PCM 조건 보존. 제품 커널/공급/ASIO/서명/관찰기 바이너리 변경 없음. 실제 독점 모드 확인과 측정 P01은 별도. 설계자 조작 정확, 실패는 구현자 오류.
+채팅 전달 Run_ASIO_A06_T03_R2.ps1 7390 bytes SHA256 40c7aa69f6a88b08dd475e29c184b05767a481bb8ea0b1fd4d13f0ad063dfaa9. 기존 R1 실제 파생 SHA 검증, 정확히 3개 정규식 교체 및 prefix/context 기록 변경, AST 검사, 기존 실제 기록의 D3Snapshots/Routes/Sessions 세 파일 SHA 확인 후 파생 AST의 실제 preparation/final gate와 helper를 실행하여 양성/음성 통제 검사. Fresh PCM true는 합성 제어 입력뿐이며 실측 주장 아님. Windows PowerShell 실행 환경이 없어 이 AST 자체검수는 현장 설치 이전 자동 실행 예정이며 실패 시 설치 금지. 기존 성공 서명 패키지/사용자 모드 재사용, 신규 빌드·서명·ASIO 등록 없음. Windows 기본 출력 원하는 물리 장치(X34 P 포함); TIDAL 앱 내부 Sound Device → Exclusive Mode ON → 음악 재생, 자동 30초 완료 후 정지 및 복구/압축. 다른 조건·부하·타이밍 강제 없음.
