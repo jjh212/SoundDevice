@@ -1,0 +1,8 @@
+# ASIO A05 — A-T02 rate mismatch and playback automation procedure defect
+[한국어](A05_AT02_44100_EXECUTION_BLOCKER_KO.md)
+
+2026-12-15 KST · Implementer · [Directive](A05_30S_INDEPENDENT_REVIEW.md) · [Preparation](A05_AT02_44100_PREPARATION.md).
+
+Operator console for ASIO_A05_AT02_44100_30S_20261215-153518_d2c2bd93: configure/build/window test/fixture exit0, actual foobar2000 DarkOne 2.25.8.0 PID2452, complete=0; expected44100, actual48000. No completed 30s window, overall success=False. Archive creation and 7z own tests OK in console, sizes3505057/40481 bytes, Review reported SHA256 FA45E0B64820770392C483FE2903B2547F625E882A3CA7B4D435D40FEDAE73FB. Only console supplied this time; no direct archive verification. Actual selected media and rate mismatch cause unestablished, not a detected PCM alteration. Preserve A-T01 approval and A04 evidence.
+
+Implementer procedure defect: manual file selection/playback/stop was requested despite known generated path. foobar2000 supports file arguments, /play and /stop (https://wiki.hydrogenaudio.org/index.php?title=Foobar2000%3ACommandline_Guide). Known actual executable D:/11.Music/foobar2000-DarkOne/foobar2000.exe. Runner should own exact file selection, normal stop and verification of actual route/rate/reference identity, requesting only essential app configuration if needed, without unauthorized changes to existing playlists or unrelated playback. Automation method identified, no new runner implementation or Windows verification in this turn. Preserve authorized single trial evidence; no automatic retry, no product change. A05 media comparison OPEN, A06 held.
