@@ -6,7 +6,7 @@ $base='3f0e864c160ef55df78dc6bc2cd0c86dd001ec16'
 $candidate=$Revision
 if($candidate -cne '98540ef6b512fa67be6d9455a35388505b1fbad6'){throw 'Unexpected SH01 product revision'}
 $expectedInf='63D5D164013BA557A983195D7F71164A20E1CF43193B83309F4503336B689082'
-$testerSourceBlob='c6aa7a9b7664725c25a4b258e10e7bc0bf0147a5'
+$testerSourceBlob='b3d457edabfc574d30f6f4a017c79b7823f1d843'
 $wdk = '10.0.28000.0'
 $downloads = Join-Path $env:USERPROFILE 'Downloads'
 $lab = Join-Path $downloads 'SoundDeviceLab'
