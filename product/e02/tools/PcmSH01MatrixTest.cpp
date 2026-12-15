@@ -596,7 +596,7 @@ struct EpochTiming {
     uint32_t rate=0,bits=0,valid=0,encoding=0,channels=0,packet=0,reason=0;
     uint64_t driverTerminal=0,sourceStart=0;
     bool exact=false,idle=false,route=false,metaValid=false;
-    uint64_t mappedP1=0,mappedP2=0,mismatchP1=0,mismatchP2=0;
+    uint64_t mappedP1=0,mappedP2=0,mismatchP1=0,mismatchP2=0,formatChanges=0;
     std::vector<double> first1,last1,first2,last2;
 };
 static bool decodeSample(const sdpcm::Record& h,const uint8_t* p,unsigned ch,double& out){
@@ -745,7 +745,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
             if(std::sscanf(line.c_str(),"%llu,%llu,%u,%u,%u,%u,%u,%u",&a,&b,&game,&req,&chrome,&other,&physical,&valid)!=8){++routeInvalid;continue;}
             if(a<start||b>cutoff||b<a)continue;
             ++observedSamples;if(game)++gameSamples;if(req)++requestSamples;
-            if(!valid)++routeInvalid; // explicit synthetic endpoint, default route is evidence onlyif(chrome||other)++unrelatedSamples;
+            if(!valid)++routeInvalid;if(chrome||other)++unrelatedSamples; // default route is evidence only
          }}
         bool route=observedSamples>0&&requestSamples==observedSamples&&!gameSamples&&!routeInvalid&&!unrelatedSamples&&nonzeroObservedFrames>0;
         {std::ofstream f(dir/L"AppContribution.txt");f<<"session_samples_observed="<<observedSamples<<"\ndjmax_active_samples="<<gameSamples
@@ -767,6 +767,7 @@ static int auditEpoch(const fs::path& dir,uint64_t start,uint64_t cutoff,EpochTi
              const uint32_t scope=tick<start?0:tick<=cutoff?1:2;
              ++counts[{scope,boundary,h.sample_rate_hz,h.frame_count,h.flags}];
              if(scope==1){
+                 if(h.sample_rate_hz!=t.rate||h.container_bits!=t.bits||h.valid_bits!=t.valid||h.encoding!=t.encoding||h.channels!=t.channels)++t.formatChanges;
                  const bool ok=packetMatchesMappedPeriod(h.sample_rate_hz,h.frame_count,h.flags);
                  if(boundary==1){++t.mappedP1;if(!ok)++t.mismatchP1;}
                  else{++t.mappedP2;if(!ok)++t.mismatchP2;}
@@ -882,6 +883,8 @@ static int shRun(const fs::path& dir,const wchar_t* adapter,UINT32 rate,bool pro
     CloseHandle(pi.hThread);process.h=pi.hProcess;
     bool clean=false,started=false,window=false;DWORD workerExit=999;
     uint64_t first=0,cutoff=0,submitted=0,events=0,timeouts=0;
+    std::vector<AppResource> renderRes;bool renderResourceValid=true;
+    auto sampleResources=[&](){try{renderRes.push_back(appResource());}catch(...){renderResourceValid=false;}};
     UINT32 currentRate=0,currentH=0,endRate=0,endH=0,buffer=0;
     std::string failure;std::vector<uint8_t> p0;std::vector<uint64_t> submitTicks,submitCounts;
     ComPtr<IAudioRenderClient> render;
@@ -916,9 +919,10 @@ static int shRun(const fs::path& dir,const wchar_t* adapter,UINT32 rate,bool pro
             submitTicks.push_back(tick);submitCounts.push_back(n);submitted+=n;
         };
         fill(buffer);
+        sampleResources();
         DWORD task=0;mm.h=AvSetMmThreadCharacteristicsW(L"Pro Audio",&task);
         if(!mm.h||!AvSetMmThreadPriority(mm.h,AVRT_PRIORITY_NORMAL))win(GetLastError(),"render MMCSS");
-        auto startHr=c->Start();probeHr(o,"start",startHr);hr(startHr,"Start");started=true;
+        auto startHr=c->Start();o<<"start_return_qpc="<<nowQ()<<'\n';probeHr(o,"start",startHr);hr(startHr,"Start");started=true;
         const auto firstBy=nowQ()+uint64_t(freq)*8;
         bool currentChecked=false;
         while(true){
@@ -926,6 +930,7 @@ static int shRun(const fs::path& dir,const wchar_t* adapter,UINT32 rate,bool pro
             if(!first){first=uint64_t(get64(view.p->first));if(first){cutoff=first+uint64_t(freq)*30;}else if(nowQ()>=firstBy)throw std::runtime_error("no first P2");}
             if(first&&!currentChecked){shCurrent(d.Get(),o,"running",currentRate,currentH);currentChecked=true;}
             if(cutoff&&nowQ()>=cutoff){window=true;break;}
+            if(renderResourceValid&&!renderRes.empty()&&nowQ()-renderRes.back().q>=uint64_t(freq))sampleResources();
             auto wait=WaitForSingleObject(ev.h,100);
             if(wait==WAIT_TIMEOUT)++timeouts;else if(wait==WAIT_OBJECT_0)++events;else win(GetLastError(),"render wait");
             UINT32 padding=0;hr(c->GetCurrentPadding(&padding),"GetCurrentPadding");if(padding>buffer)throw std::runtime_error("render padding");
@@ -934,6 +939,8 @@ static int shRun(const fs::path& dir,const wchar_t* adapter,UINT32 rate,bool pro
         shCurrent(d.Get(),o,"end_running",endRate,endH);
         if(!shNoOtherSessions(d.Get(),dir/L"SessionsEndRunning.csv",true))failure="competing active session at end";
     }catch(const std::exception& e){failure=e.what();}
+    sampleResources();
+    {std::ofstream f(dir/L"RenderResources.csv");f<<"qpc,process_cpu_100ns,system_idle_100ns,system_kernel_100ns,system_user_100ns,working_set_bytes,private_bytes,peak_working_set_bytes\n";for(auto& v:renderRes)f<<v.q<<','<<v.cpu<<','<<v.idle<<','<<v.kernel<<','<<v.user<<','<<v.ws<<','<<v.priv<<','<<v.peak<<'\n';if(!f)renderResourceValid=false;}
     set32(view.p->stop,1);
     // Give the receiver its existing STOP/drain path before releasing the host.
     const auto drainBy=nowQ()+uint64_t(freq)/2;
@@ -955,16 +962,16 @@ static int shRun(const fs::path& dir,const wchar_t* adapter,UINT32 rate,bool pro
     std::set<UINT32> acx;
     {std::ifstream f(epoch/L"Boundary.csv");std::string line;std::getline(f,line);
      while(std::getline(f,line)){std::vector<unsigned long> x;std::istringstream in(line);std::string word;while(std::getline(in,word,','))x.push_back(std::stoul(word));if(x.size()==26&&x[17]&&x[18]&&x[17]%x[18]==0)acx.insert(UINT32(x[17]/x[18]));}}
-    const bool targetMatch=currentRate==rate&&endRate==rate&&currentH==target&&endH==target&&t.rate==rate&&t.packet==target&&t.mappedP1&&t.mappedP2&&!t.mismatchP1&&!t.mismatchP2&&acx.size()==1&&*acx.begin()==target;
+    const bool targetMatch=currentRate==rate&&endRate==rate&&currentH==target&&endH==target&&t.rate==rate&&t.packet==target&&t.mappedP1&&t.mappedP2&&!t.mismatchP1&&!t.mismatchP2&&!t.formatChanges&&acx.size()==1&&*acx.begin()==target;
     std::ofstream v(dir/L"SH01Verdict.txt");
     v<<"requested_rate="<<rate<<"\nrequested_frames="<<target<<"\ncurrent_rate="<<currentRate<<"\ncurrent_frames="<<currentH<<"\nend_rate="<<endRate<<"\nend_frames="<<endH<<"\nactual_acx_frames=";
     for(auto h:acx)v<<h<<';';
     v<<"\nactual_pcm_rate="<<t.rate<<"\nactual_pcm_frames="<<t.packet<<"\nactual_pcm_container="<<t.bits<<"\nactual_pcm_valid="<<t.valid<<"\nactual_pcm_encoding="<<t.encoding<<"\nactual_pcm_channels="<<t.channels
-     <<"\nP1_mapped="<<t.mappedP1<<"\nP2_mapped="<<t.mappedP2<<"\nP1_mismatch="<<t.mismatchP1<<"\nP2_mismatch="<<t.mismatchP2<<"\nobserved_frames="<<t.frames<<"\nstart_qpc="<<first<<"\ncutoff_qpc="<<cutoff<<"\nwindow_complete="<<window
+     <<"\nformat_changes="<<t.formatChanges<<"\nrender_resource_counters_valid="<<renderResourceValid<<"\nP1_mapped="<<t.mappedP1<<"\nP2_mapped="<<t.mappedP2<<"\nP1_mismatch="<<t.mismatchP1<<"\nP2_mismatch="<<t.mismatchP2<<"\nobserved_frames="<<t.frames<<"\nstart_qpc="<<first<<"\ncutoff_qpc="<<cutoff<<"\nwindow_complete="<<window
      <<"\nworker_exit="<<workerExit<<"\naudit_exit="<<audit<<"\nP1_P2_exact="<<t.exact<<"\nrequester_route_sampled="<<t.route<<"\nP0_submitted_frames="<<submitted<<"\nrender_events="<<events<<"\nrender_timeouts="<<timeouts
-     <<"\nT01=NOT_MEASURED_NO_MATCHED_P0_BOUNDARY\nT02=NOT_MEASURED_NO_MATCHED_P0_BOUNDARY\nTARGET_MATCH="<<targetMatch<<"\nP01="<<(t.exact&&window&&!workerExit&&failure.empty()?"REALTIME_REVIEW_REQUIRED":"FAIL_OR_UNPROVEN")
+     <<"\nT01=NOT_MEASURED_NO_MATCHED_P0_BOUNDARY\nT02=NOT_MEASURED_NO_MATCHED_P0_BOUNDARY\nTARGET_MATCH="<<targetMatch<<"\nP01="<<(t.exact&&window&&!workerExit&&audit==0&&t.route&&targetMatch&&failure.empty()?"REALTIME_REVIEW_REQUIRED":"FAIL_OR_UNPROVEN")
      <<"\nerror="<<failure<<'\n';
-    return t.exact&&window&&!workerExit&&targetMatch&&failure.empty()?0:1;
+    return t.exact&&window&&!workerExit&&audit==0&&t.route&&targetMatch&&failure.empty()?0:1;
 }
 int wmain(int argc,wchar_t** argv){
     if(argc==4&&std::wstring(argv[2])==L"--identify-only")return FrozenSyntheticMain(argc,argv);
@@ -977,6 +984,10 @@ int wmain(int argc,wchar_t** argv){
             Handle map;map.h=OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,argv[4]);if(!map.h)throw std::runtime_error("worker mapping");
             View view;view.p=static_cast<Shared*>(MapViewOfFile(map.h,FILE_MAP_ALL_ACCESS,0,0,sizeof(Shared)));if(!view.p)throw std::runtime_error("worker view");
             rc=captureWorker(argv[1],argv[3],*view.p,std::stoull(argv[5]));
+        }else if(argc==4&&mode==L"--sh-idle"){
+            fs::create_directories(argv[1]);auto d=selectEndpoint(argv[3],argv[1]);
+            bool idle=shNoOtherSessions(d.Get(),fs::path(argv[1])/L"Sessions.csv",false);
+            std::ofstream f(fs::path(argv[1])/L"Idle.txt");f<<"endpoint_id="<<probeUtf8(endpointId(d.Get()).c_str())<<"\nactive_sessions_absent="<<idle<<'\n';if(!f)throw std::runtime_error("idle evidence write");rc=idle?0:1;
         }else if(argc==6&&(mode==L"--sh-capability"||mode==L"--sh-matrix")){
             shFamily=UINT32(std::stoul(argv[5]));if(shFamily!=32&&shFamily!=48&&shFamily!=64)throw std::runtime_error("family");
             rc=shRun(argv[1],argv[3],UINT32(std::stoul(argv[4])),mode==L"--sh-capability");
