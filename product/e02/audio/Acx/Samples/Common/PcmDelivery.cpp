@@ -549,7 +549,7 @@ void TraceBoundary(PcmSource* s, ULONG branch, ULONG packet, ULONG current,
             SdPcmTraceBoundary(boundaryHistory[(first+i)%BoundaryHistoryCap], RTL_NUMBER_OF(words));
         boundaryCount=0;
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
-    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58 || (branch >= 59 && branch <= 78)) {
+    } else if (seq <= 24 || branch == 32 || branch == 53 || branch == 54 || branch == 55 || branch == 56 || branch == 57 || branch == 58 || (branch >= 59 && branch <= 88)) {
         SdPcmTraceBoundary(words, RTL_NUMBER_OF(words));
     } else {
         RtlCopyMemory(boundaryHistory[boundaryNext], words, sizeof(words));

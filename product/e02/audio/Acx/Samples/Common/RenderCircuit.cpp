@@ -759,6 +759,34 @@ Return Value:
     UNREFERENCED_PARAMETER(SignalProcessingMode);
     UNREFERENCED_PARAMETER(VarArguments);
 
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmSource initDiag{};
+    const auto wf=AcxDataFormatGetWaveFormatExtensible(StreamFormat);
+    if(wf && wf->Format.nSamplesPerSec==44100) {
+        const auto& f=wf->Format;
+        initDiag.format.sampleRate=f.nSamplesPerSec;
+        initDiag.format.blockAlign=f.nBlockAlign;
+        const bool ext=f.wFormatTag==WAVE_FORMAT_EXTENSIBLE && f.cbSize>=22;
+        const ULONG valid=ext?wf->Samples.wValidBitsPerSample:f.wBitsPerSample;
+        constexpr GUID floatType={DEFINE_WAVEFORMATEX_GUID(0x0003)};
+        const ULONG encoding=ext?(IsEqualGUID(wf->SubFormat,KSDATAFORMAT_SUBTYPE_PCM)?1u:
+            IsEqualGUID(wf->SubFormat,floatType)?3u:0u):f.wFormatTag;
+        PcmDiagAllocation(&initDiag,79,f.nSamplesPerSec,f.nChannels,f.wBitsPerSample,valid,STATUS_SUCCESS);
+        PcmDiagAllocation(&initDiag,80,f.wFormatTag,encoding,f.nBlockAlign,f.nAvgBytesPerSec,STATUS_SUCCESS);
+        ULONG words[4]={};
+        if(ext) { RtlCopyMemory(words,&wf->SubFormat,sizeof(words));
+            PcmDiagAllocation(&initDiag,81,words[0],words[1],words[2],words[3],STATUS_SUCCESS); }
+        if(SignalProcessingMode) { RtlCopyMemory(words,SignalProcessingMode,sizeof(words));
+            PcmDiagAllocation(&initDiag,82,words[0],words[1],words[2],words[3],STATUS_SUCCESS); }
+        PcmDiagAllocation(&initDiag,83,0,0,ext?wf->dwChannelMask:0,0,STATUS_SUCCESS);
+    }
+    auto initStatus=[&](ULONG stage,NTSTATUS value) {
+        PcmDiagAllocation(&initDiag,83,stage,0,0,0,value);
+        return value;
+    };
+#else
+    auto initStatus=[](ULONG,NTSTATUS value){return value;};
+#endif
     ASSERT(IsEqualGUID(*SignalProcessingMode, AUDIO_SIGNALPROCESSINGMODE_RAW));
 
     ASSERT(Circuit != nullptr);
@@ -784,7 +812,7 @@ Return Value:
     streamCallbacks.EvtAcxStreamPause = EvtStreamPause;
     streamCallbacks.EvtAcxStreamAssignDrmContentId = EvtStreamAssignDrmContentId;
 
-    RETURN_NTSTATUS_IF_FAILED(AcxStreamInitAssignAcxStreamCallbacks(StreamInit, &streamCallbacks));
+    RETURN_NTSTATUS_IF_FAILED(initStatus(1,AcxStreamInitAssignAcxStreamCallbacks(StreamInit, &streamCallbacks)));
 
     //
     // Init RT streaming callbacks.
@@ -797,7 +825,7 @@ Return Value:
     rtCallbacks.EvtAcxStreamGetCurrentPacket = EvtStreamGetCurrentPacket;
     rtCallbacks.EvtAcxStreamGetPresentationPosition = EvtStreamGetPresentationPosition;
 
-    RETURN_NTSTATUS_IF_FAILED(AcxStreamInitAssignAcxRtStreamCallbacks(StreamInit, &rtCallbacks));
+    RETURN_NTSTATUS_IF_FAILED(initStatus(2,AcxStreamInitAssignAcxRtStreamCallbacks(StreamInit, &rtCallbacks)));
 
     //
     // Buffer notifications are supported.
@@ -810,14 +838,14 @@ Return Value:
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, STREAMENGINE_CONTEXT);
     attributes.EvtCleanupCallback = SdRenderStreamCleanup;
     attributes.EvtDestroyCallback = EvtStreamDestroy;
-    RETURN_NTSTATUS_IF_FAILED(AcxRtStreamCreate(Device, Circuit, &attributes, &StreamInit, &stream));
+    RETURN_NTSTATUS_IF_FAILED(initStatus(3,AcxRtStreamCreate(Device, Circuit, &attributes, &StreamInit, &stream)));
 
     //
     // Create the virtual streaming engine which will control
     // streaming logic for the render circuit.
     //
     renderStreamEngine = new (POOL_FLAG_NON_PAGED, DeviceDriverTag) CRenderStreamEngine(Device, stream, StreamFormat, FALSE, NULL);
-    RETURN_NTSTATUS_IF_TRUE(renderStreamEngine == nullptr, STATUS_INSUFFICIENT_RESOURCES);
+    RETURN_NTSTATUS_IF_FAILED(initStatus(4,renderStreamEngine?STATUS_SUCCESS:STATUS_INSUFFICIENT_RESOURCES));
 #if defined(SDPCM_SYNTHETIC_TRACE)
     renderStreamEngine->DescribeDelivery(SignalProcessingMode, static_cast<ULONG>(pinType),
                                          static_cast<ULONG>(codecPinType), FALSE);
@@ -834,7 +862,7 @@ Return Value:
     //
     status = STATUS_SUCCESS;
 
-    return status;
+    return initStatus(5,status);
 }
 
 PAGED_CODE_SEG

@@ -1134,6 +1134,7 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
                     rt.RtPacketOffset<=mdlBytes && rt.RtPacketSize<=mdlBytes-rt.RtPacketOffset;
                 PcmDiagAllocation(&m_PcmSource,77,i,m_PacketsCount,mdlBytes,rt.RtPacketOffset,STATUS_SUCCESS);
                 PcmDiagAllocation(&m_PcmSource,78,i,m_PacketsCount,rt.RtPacketSize,bounds?1u:0u,STATUS_SUCCESS);
+                PcmDiagAllocation(&m_PcmSource,88,i,m_PacketsCount,(ULONG)rt.RtPacketBuffer.Type,mdl?MmGetMdlByteOffset(mdl):0,STATUS_SUCCESS);
             }
         }
     }
@@ -1199,12 +1200,18 @@ PAGED_CODE_SEG
 VOID CRenderStreamEngine::FreeRtPackets(PACX_RTPACKET Packets, ULONG PacketCount)
 {
     PAGED_CODE();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmDiagAllocation(&m_PcmSource,86,0,PacketCount,0,0,STATUS_SUCCESS);
+#endif
     PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, TRUE);
     PcmConfigureSource(&m_PcmSource, 0, 0, 0, 0);
     m_R52LowFrameCandidate = false;
     m_R52WakeLeadAllowed = false;
     m_H32Source = nullptr;
     CStreamEngine::FreeRtPackets(Packets, PacketCount);
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmDiagAllocation(&m_PcmSource,86,1,PacketCount,0,0,STATUS_SUCCESS);
+#endif
 }
 
 _Use_decl_annotations_
@@ -1213,9 +1220,28 @@ NTSTATUS CRenderStreamEngine::PrepareHardware()
 {
     PAGED_CODE();
     // No normal product PCM recording/file initialization.
-    return CStreamEngine::PrepareHardware();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmDiagAllocation(&m_PcmSource,84,0,0,0,0,STATUS_SUCCESS);
+#endif
+    NTSTATUS status=CStreamEngine::PrepareHardware();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmDiagAllocation(&m_PcmSource,84,1,0,0,0,status);
+#endif
+    return status;
 }
 
+#if defined(SDPCM_SYNTHETIC_TRACE)
+_Use_decl_annotations_
+PAGED_CODE_SEG
+NTSTATUS CRenderStreamEngine::GetHWLatency(ULONG* FifoSize, ULONG* Delay)
+{
+    PAGED_CODE();
+    PcmDiagAllocation(&m_PcmSource,85,0,0,0,0,STATUS_SUCCESS);
+    NTSTATUS status=CStreamEngine::GetHWLatency(FifoSize,Delay);
+    PcmDiagAllocation(&m_PcmSource,85,1,0,NT_SUCCESS(status)?*FifoSize:0,NT_SUCCESS(status)?*Delay:0,status);
+    return status;
+}
+#endif
 _Use_decl_annotations_
 PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::Run()
@@ -1246,7 +1272,13 @@ PAGED_CODE_SEG
 NTSTATUS CRenderStreamEngine::ReleaseHardware()
 {
     PAGED_CODE();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmDiagAllocation(&m_PcmSource,87,0,0,0,0,STATUS_SUCCESS);
+#endif
     NTSTATUS status = CStreamEngine::ReleaseHardware();
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    PcmDiagAllocation(&m_PcmSource,87,1,0,0,0,status);
+#endif
     PcmStopSource(&m_PcmSource, sdpcm::ReasonSourceRelease, TRUE);
     return status;
 }

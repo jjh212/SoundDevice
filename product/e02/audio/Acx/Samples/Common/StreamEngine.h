@@ -353,6 +353,9 @@ public:
     void DetachDelivery();
 #if defined(SDPCM_SYNTHETIC_TRACE)
     void DescribeDelivery(const GUID* mode, ULONG pinType, ULONG codecPinType, BOOLEAN offload);
+    __drv_maxIRQL(PASSIVE_LEVEL)
+    PAGED_CODE_SEG
+    NTSTATUS GetHWLatency(_Out_ ULONG* FifoSize, _Out_ ULONG* Delay) override;
 #endif
 
 protected:
