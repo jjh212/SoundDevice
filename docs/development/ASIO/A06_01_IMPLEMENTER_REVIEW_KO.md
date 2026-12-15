@@ -1,0 +1,23 @@
+# A06-01 — WASAPI 독점 S=H 제품 경계 자체검수 및 독립 검증 요청
+[English](A06_01_IMPLEMENTER_REVIEW.md) · [지시](A06_01_KO.md) · [다음 단계](A06_02_KO.md)
+
+2026-12-15 KST · 구현자 제출. **제품 변경 없음; ACX 완료 패킷 보존 소스 확인, 실제 WASAPI 독점 H=S OPEN.** 독립 검증 및 현장 합격이 아니다.
+
+## 1. 기준 및 실제 변경
+- 지시/검수 트리: `2ab7e94203875a7b88a1a69742779156b604a808`, 브랜치 codex/asio-development. 기존 WASAPI 성공 `3f0e864c160ef55df78dc6bc2cd0c86dd001ec16`, D3 후보 `05fd22f02a3ed4922431f785ab950bbd4ac005dc`.
+- GitHub 재귀 트리의 product/ blob 경로·SHA 전수 비교: 양쪽 각각 72개, 차이 0, 양쪽 truncated=false. 공개 제품 변경 0, 이번 커밋은 한영 보고서만. 기존 공유/ASIO/D3/1ms 선언/ABI 및 R5.2/R3 경로에 새 변경 없음. 기존 signed SYS SHA256 95483C66298BEDA06B45C2FA3AD903390149F11E0A4E3B2E5E46D05599D9D6F8, ASIO adaptive DLL 9df26707c31f923f94ea6ae88ded001cda502c298bb5847745e9a5cf36585ff6, D3 NativeDriver.cpp f372402d13255d9ff535ee67f41fed61373d3ee03913e0ee338fa7eea769bb04는 지시서 기준 신원 인수; 비공개 파일 및 바이너리 직접 재해시/수정 없음.
+
+## 2. 소스 경계와 판단
+- [RenderCircuit.cpp](../../../product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp) blob `5e75359152752a38c2819e3388620c898ca8b1b1`, 718–824: CreateStream에서 SignalProcessingMode/VarArguments를 사용하지 않고 RAW assertion. 공개 콜백에 WASAPI ShareMode 인자가 없다. RAW/앱/버퍼 크기로 독점 분기하지 않는다.
+- StreamEngine.cpp blob `bd72b9ebe0878fad370aeb93d49c878043ea219e`: 170–173 실제 PacketSize 저장; 941–993 할당·오프셋·포맷 검사 후 실제 packetBytes 전달. 984의 52f 비례값은 R5.2 타이밍 후보 판단에만 사용되고 S를 강제하지 않는다. 1065–1112 SetRenderPacket→PcmSubmit, ProcessPacket→PcmPublish, 실제 ring/offset 사용. Run/Pause/Release에서 D3 및 기존 lifecycle 유지.
+- PcmDelivery.h blob `5b81f8cafc02fbb7244aa1f33531b1072475bd03`; PcmDelivery.cpp blob `21a437454cc97bc8405aa6264059e49ddc1a4a39`: 913–929 실제 packetBytes 저장; 1009–1089 제출 세대·길이·EOS 확인(정상 full packet 또는 eosBytes); 1091–1258 완료 패킷 유효성 및 세션 확인 후 frame_count=bytes/blockAlign, payload_bytes=bytes, 실제 포맷 및 연속 sequence/first_frame, 원본 RtlCopyMemory. EOS 유효 tail 길이 유지; 강제 68f/2048f, 분할·병합·패딩 경로 없음. 보호/credit/오류 처리 기존대로. 기존 ABI v1의 307200-byte payload capacity와 2-packet SourceValid 조건(715–719)은 그대로이며 무제한 H 또는 timer-driven 단일 패킷 지원을 주장하지 않는다. 32조합 PCM32 stereo 최대 목표 2048f=16384B로 용량 이내; 협상 성공 보장 아님.
+- 소스상 입증: S=실제 유효 ACX 완료 패킷 프레임 수. **H=실제 WASAPI 호스트 완료 블록과 ACX 완료 패킷의 동일성은 별도 관측 필요.** 현재 독점 경계에서 S를 잘못 변경하는 코드는 발견하지 못했으므로 추정에 따른 제품 변경 불필요. 공유 S68 독립 재구성 완결 및 일반 앱의 H/모드 식별은 이번 승인 범위 밖 또는 OPEN이며 새로 PASS 처리하지 않는다.
+- 공식 공개 DDI/API 문서 확인(2026-12-15): [ACX CreateStream](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/acxcircuit/nc-acxcircuit-evt_acx_circuit_create_stream), [ACX streaming](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/acx-streaming), [IAudioClient Initialize](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudioclient-initialize), [GetBufferSize](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudioclient-getbuffersize), [ReleaseBuffer](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer). CreateStream은 처리 모드를 제공하며 WASAPI ShareMode를 명시적으로 제공하지 않는다. ACX 문서는 ReleaseBuffer→SetRenderPacket→완료 통지 및 EOS byte offset을 설명한다. 독점/event 호스트의 실제 할당 크기와 full-block 요청·성공 반환은 호스트에서 확인할 수 있다. 임의 타 앱의 독점 모드 조회 또는 일반 timer-driven H 동일성을 이 문서들로 보증하지 않는다.
+
+## 3. T03 기존 자료 귀속
+[T03 제출](A06_T03_R2A_FIELD_REVIEW_REQUEST_KO.md) 및 [독립 검증](A06_T03_R2A_INDEPENDENT_REVIEW_HS_AUDIT_KO.md) 인수: 44100/24bit stereo, P2 2048f, exact 1708032/1708032, P2 전환 440.106ms, P1 전환 440.122ms. source5 STOP→source6 RUN 49.9457ms, RUN→첫 P1 372.016ms, ARM→P2 34.8444ms. 새 source packet0 unsubmitted, 1–3 submitted, 7 최초 P1/P2. 기존 PcmA06Natural30Test.cpp blob f9c4a11821d3afcf3512a2f4555cd5d2855b7eef 1017–1084는 기존 worker 종료 및 새 ARM 조건/재연결을 확인하며 PcmPublish는 활성 소비 세션이 없으면 P1을 기록하지 않는다. 전환 전 미관측 구간과 별개 source lifecycle 확인; 전체 공백을 제품 손실 또는 관찰기 지연으로 단독 귀속할 증거 없음. 실제 앱 exclusive/H, 앱 재개설 의도, 미취득 구간 PCM 및 전체 연속성 OPEN/HOLD. 2048f 자체 불합격 아님. 새 raw 재분석/재시험 없음, 기존 수치 보존.
+
+## 4. 다음 검증을 위한 최소 대안 및 상태
+기존 독립 시험 호스트 PcmStep04Test.cpp blob 39020080957d44d3c49fd900e399be376ce4ba6b, 147–156, 1016에 IsFormatSupported/Initialize(EXCLUSIVE, EVENTCALLBACK)/GetBufferSize/ReleaseBuffer 경로 존재. A06-02에서 이를 재사용·일반화할 수 있다: 8rate×4frame round-half-up 목표, 실제 HRESULT/협상 포맷/크기, 성공한 host GetBuffer/ReleaseBuffer 프레임·시퀀스·QPC와 ACX/P1/P2 대조, 시작·종료 및 epoch 분리. 실제 H=S이나 목표와 다르면 목표 조합 PASS 아님. 미지원/상이 협상 그대로 기록. 기존 TIDAL OPEN은 소급 해소되지 않는다. 이 제안은 A06-02 준비 방향이지 실행/착수 승인 아님.
+- 자체검수: 고정 소스·공개 API 문서·기존 기록 정적 확인 완료. 제품 diff 0. Windows 신규 빌드/서명/설치/실측 없음; 기존 서명·성공 자료 인수만. 새 단위/런타임 시험 수행 없음. 별도 실행 명령 요구 없음.
+- 요청: 독립 검증자가 무변경 근거와 공개 API 경계 한계를 확인하고 A06-02 착수 여부를 결정. 공유/ASIO 재개발 및 T03 추가 재시험 없음. A06-02 이전 착수 없음.
