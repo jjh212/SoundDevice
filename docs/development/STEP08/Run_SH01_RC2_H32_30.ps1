@@ -310,7 +310,7 @@ public static class A0602PacketContract {
   var result=new List<Row>();
   Guid[] cls={new Guid("6994ad04-93ef-11d0-a3cc-00a0c9223196"),new Guid("65e8773e-8f56-11d0-a3b9-00a0c9223196")};
   string[] names={"AUDIO","RENDER"};
-  var key=new Key{fmtid=new Guid("9404f781-7191-409b-8b0b-80bf0c22629a"),pid=2};
+  var key=new Key{fmtid=new Guid("9404f781-7191-409b-8b0b-80bf6ec229ae"),pid=2};
   for(int k=0;k<cls.Length;k++){
    string[] links=null;
    for(int attempt=0;attempt<3;attempt++){
