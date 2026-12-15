@@ -1,0 +1,25 @@
+# ASIO A04 — R5.2/R3 adaptive supply independent review and integrated A05 execution directive
+[한국어](A04_SH_ADAPTIVE30_INDEPENDENT_REVIEW_KO.md)
+
+2026-12-15 KST · Independent verifier · [Submission](A04_SH_ADAPTIVE30_RESULT.md) 82ae9c3264082fd7357948de05d23b8fb6509a7d · [Approved directive](A04_SH_ADAPTIVE_REFINEMENT_DIRECTIVE.md) · [C03 baseline](A04_SH30_RESULT.md).
+
+## 1. Decision
+Recognize P01 4/4 PASS within submitted evidence. Real-time 32f supply recovered; 64/128/256f normal supply preserved. Adopt the adaptive candidate as A05 baseline, preserve C03 direct success. No additional A04 refinement or retests. Full independent raw-evidence inspection and actual app/general host completion proof remain OPEN; this is not release approval.
+
+## 2. Independent verification scope
+GitHub comparison from directive SHA 9696a73b to 82ae9c3264082fd7357948de05d23b8fb6509a7d: 2 commits, ahead2/behind0, only four bilingual preparation/result documents added; no public product/WASAPI source changes. Restricted NativeDriver/R3/AdaptiveWake source and diff identity limited to reports. Located Full and Review 7z.001 (13423000/1862528B) and runner (84819B) in Library /DSDPCM; all raw-file materialization failed for lack of authorized raw-byte path. No independent archive rehash, extraction, PCM redecoding or private-source diff inspection performed. Implementer's 78/78 manifest, 17/17 source hashes and complete PCM comparison rely on submitted report. Do not require re-execution or recompression for access limitations.
+User console in Library '붙여넣은 텍스트(1)(20261215-055755).txt' lines 162/196/230/264: actual H, rate, exact frames, steady Hz, stop/consumer0 and normal terminal PASS match submission. Lines 170/204/238/272 final debt0 and 181/215/249/283 compensated arms45017/22496/6754/0 match directly. Distinguish console realtime=REVIEW_REQUIRED from verifier timeline assessment. Actual frames1440736/1440128/1440640/1440512 sum5762016; records45023/22502/11255/5627 sum84407. Actual120.0323377s (reported), P1 rates47999.923076/48000.000800/47999.613066/47999.772481 Hz support normal 30s supply. No long-term or all-app/format guarantee.
+
+## 3. Adoption rationale
+| H=S | C03→adaptive P01 | P2 >2T | P2 jitter P99 ms | T02 P99/max ms | CPU % (20 logical) |
+|---:|---|---|---|---|---|
+|32|FAIL→PASS|498→131|.693311→.519813|.068012/.4779→.063279/.3787|.119756→.348787|
+|64|PASS→PASS|1→0|.698565→.468869|.102197/.6693→.0454/.4195|.169236→.393207|
+|128|PASS→PASS|0→0|.494029→.567683|.069647/.1433→.0807/.4767|.020827→.083305|
+|256|PASS→PASS|0→0|.697321→.709661|.08925/.4386→.10395/.3878|.054680→.013018|
+
+H32 supply96.8371%→99.99984%, peak/end debt950.0624/948.9614→2.1902/0ms, overdue3817→322, extensions15385→3357, P2 >2T -73.7%, jitter P99 -25.0%. P2 steady <T/2 regressed64→397 and >2T remains. H64 P2 jitter P99 -32.9%, T02 P99 -55.6%, debt0, CPU2.32x. H128 P2 jitter P99 +14.9%, T02 P99 +15.9%, max .1433→.4767ms, CPU4x. H256 P2 jitter P99 +1.77%, T02 P99 +16.47%, lead inactive. Preserve later 64 comparison separately. P02–06 regressions are not additional gates. Prioritize normal 32 supply, improved 64, preserved normal 128/256; not superiority on all metrics. Single observations without fully controlled background. Record CPU, short gaps and tail wait cost during planned normal real-use observations; no additional load or separate refinement.
+Registered implementation rationale indicates unchanged R3Schedule.h SHA a0331ba5e8843bc0cf3d63076a55ccaf718c61dbb9c3afb5857a74c8cb4fa50b, EWMA1/8, cap=min(T/2,500us), activation T/8/deactivation T/16, early reservation separated from actual safe deadline, bounded tail wait. H32/64/128 lead applied99.991/99.978/60.014%, H256 0%. Consistent with real-time recovery without altering R3 guards/recovery; not proof of causality or optimized constants.
+
+## 4. Continue — A05
+Frozen candidate DLL field SHA256 9df26707c31f923f94ea6ae88ded001cda502c298bb5847745e9a5cf36585ff6, preserve C03 direct 23fdb11f468f937f2de5b7925feb964be2b3ead22d9ca35c8bb9ea9171a34073. Execute remaining actual host/app conditions from [A05](A05.md) and [prior integrated directive](A04_CLOSE_A05_SINGLE_RUN_DIRECTIVE.md) with adaptive candidate. Keep existing A05 180s each completion condition (A04 30s change does not extend to A05). Verify actual negotiated H automatically applied as S=H, normal completion ownership, P01 and P02–06, actual app route/format/terminal/recovery. Mark P0 unverified if original unavailable. Reuse valid A04 evidence; no separate 32/64/128/256 retest, artificial load, extra candidate or intermediate approval. One runner/command, one necessary registration, adequate setup time, no forced playback timing, sequential execution when safe, cleanup then native 7z -v400m full/review and hashes, bilingual integrated result, deliver only title/pinned link. A06/T03–T08 after A05 review. Existing cross-API/general host/reset/rights/release and independent raw-evidence inspection OPEN. No product source modifications by verifier.
