@@ -1,0 +1,87 @@
+{
+  "RunId": "Adaptive-Exclusive_20261216-183811_37d766f9",
+  "RunnerCommit": "f308882b30832504f3a146b07e1920efa06ec586",
+  "CandidateSource": "1882a64cc357c39b05aa04cc6e0fd31883b06577",
+  "ApprovalCommit": "6d772858e34d533d7518578928e3cd15d3cb3f5d",
+  "RequestedCondition": {
+    "Mode": "WASAPI Exclusive",
+    "Rate": 48000,
+    "Frames": 32,
+    "Seconds": 30
+  },
+  "ExitCode": 1,
+  "RemoteEvidence": "https://github.com/jjh212/SoundDevice-Evidence/tree/84cd6346dfbfca578de6bee755a02148a4412595/step08/adaptive-stage4/results/Adaptive-Exclusive_20261216-183811_37d766f9/307f71d13ee2c7fc",
+  "Runtime": {
+    "H_S": "NOT_MEASURED",
+    "P01": "NOT_MEASURED",
+    "SupplyStability": "NOT_MEASURED",
+    "SchedulingDebt": "NOT_MEASURED",
+    "Resources": "NOT_MEASURED"
+  },
+  "Readback": {
+    "D3": {
+      "Stage": "POST_INSTALL_PRE_ACTIVATION",
+      "StartedUtc": "2026-12-16T09:39:32.9301489Z",
+      "StartQpc": 177938224381,
+      "QpcFrequency": 10000000,
+      "EndQpc": 177938251687,
+      "CompletedUtc": "2026-12-16T09:39:32.9365907Z",
+      "ReadStatus": "SNAPSHOT",
+      "Snapshot": {
+        "DriverQpc": 177938244713,
+        "Devices": 1,
+        "Online": 0,
+        "Running": 0,
+        "Active": 0,
+        "LastGeneration": 0,
+        "Revoked": 0
+      }
+    },
+    "D3SHA256": "C61ED1387808726CEEACF3C1A0CBD87208AB50D23CDB888C1F0F92DAE21E4567",
+    "RawVerified": 57,
+    "RemoteFiles": 4,
+    "Archive": {
+      "Name": "Full.7z.001",
+      "Bytes": 1271941,
+      "SHA256": "16AC20829E6EE643760F94F5BF65DF26CE91B296650E50180DBADAC29D814B40"
+    },
+    "ReceiptSHA256": "307F71D13EE2C7FC6C483BEDD09691047D9E4B9BC8F54B1AAEE7605E95A35C14",
+    "Status": {
+      "Error": "D3 sole online device unavailable",
+      "Case": "Adaptive-Exclusive",
+      "ActiveRecoveryJournal": false,
+      "Disposition": "NOT_STARTED"
+    },
+    "ActivationEnabled": false,
+    "TrialExists": false,
+    "Candidate": {
+      "SYS": "940A831737F115BACD75DE247A794E4B97DA8AF5106D8CEDB3B7BA406D781582",
+      "INF": "D34C127654E04F0F8A1C08490A67325EE7D6DF5F88B18149778D7CDF7B35AAEF",
+      "CAT": "2BDCA8E536408C4D988A05BACA00C693A8B30395E29CE649481B401CF4C2AF69"
+    },
+    "Restored": {
+      "SYS": "423B0D835D128C24CB6F4B5A08F9CF18A5C3127B4D7AE00322534CF0E1EFC0CB",
+      "INF": "F712D708FC787F1A700E6387062CA0969D9D04A2502ACC6526469F4824B53DED",
+      "CAT": "159C9ECE32FBE3F27CF9D92C675F98F134710DCEFA8DB84B9B8F71A48EC6E428"
+    },
+    "SameBinding": true,
+    "SameFormat": true,
+    "SameRoles": true,
+    "Recovery": {
+      "CoreRecovery": "EXACT_PCM",
+      "ActualAppRoutes": "PENDING",
+      "ExclusivePriority": "PENDING"
+    },
+    "RecoveryResultsSHA256": "C394E5558A6AC2DC6CE9A081BB2F0E9D6E8650DBD2562AEC85A4D52709496C96",
+    "RecoveryExact": [
+      "matched_frames=144072",
+      "modified_frames=0",
+      "missing_frames=0",
+      "extra_frames=0",
+      "sequence_errors=0",
+      "terminal_state=5",
+      "terminal_reason=3",
+      "P1_P2_AND_SYNTHETIC_SIGNAL=PASS"
+    ]
+  }
+}
