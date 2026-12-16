@@ -16,6 +16,15 @@
 
 모드별 누적 성공은 각 근거의 시험 범위에 적용한다. 동일 최종 패키지의 통합 판정은 그 패키지의 증거에 근거한다. E02 R계열·SUB·HQ·U01 자료는 기존 증거로 계승한다. 적응형 공급 연구는 공유 성공 기준 동결 이후의 연구 일정에 두며 제품 시험 배포의 선행 조건으로 추가하지 않는다. [적응형 연구 계획](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/TRANSIT_ADAPTIVE_RESEARCH_ROADMAP_KO.md)
 
+## 적응형 공급 개발 순서
+
+1. 네 모드의 32f 기준 시험 통과 근거를 확인하고 기존 합격을 계승한다.
+2. 기존 고도화 변수와 모드별 채택값을 Git에 정리한다.
+3. 확정한 변수표를 바탕으로 적응형 T/x 및 변수 자동 조절 로직을 개발한다.
+4. 새 적응형 로직을 모드별 기존 성공 기준과 비교 시험한다.
+
+일정, 실험, 구현, 시험 및 검증 기록은 원격 Git에서 관리한다. [변수 기준표](https://github.com/jjh212/SoundDevice/blob/b14b5b61d559e9c1099f50a7e0718ecfb14903a0/docs/development/STEP08/ADAPTIVE_SUPPLY_VARIABLE_BASELINE_KO.md)
+
 ---
 
 2026-12-10 KST, 목적함수 개정 반영. [확정 목적함수](../README_KO.md) → [전체 구현지시서](IMPLEMENTATION_DIRECTIVE_KO.md) → 본 일정표 → 일정별 구현지시서. 기존 10 STEP을 유지하며 설계자 추가 지시로 최대 작업 예산을 18시간에서 12시간으로 축소한다. 완료 조건은 유지한다. [기존 일정 원본](https://github.com/jjh212/SoundDevice/blob/a43591c6f8e9b29d1228fc215ac8ef0a6980bd88/docs/E02_DEVELOPMENT_SCHEDULE_KO.md)과 [연구 종료](../research/R003_E02_64_CLOSURE_KO.md)는 역사 기록으로 보존한다. 후보 탐색 연구가 아닌 제품 개발 일정이다.
