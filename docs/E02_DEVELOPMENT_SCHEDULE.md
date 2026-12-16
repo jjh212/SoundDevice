@@ -18,6 +18,8 @@ Cumulative mode results apply within the scope of their evidence. Judge final pa
 
 ## Adaptive supply development order
 
+**Designer decision — 2026-12-16 KST.** For ASIO, WASAPI exclusive, app-selected shared and Windows default-output shared, the latency target is satisfied by the **32-frame minimum at 48 kHz and proportional mapping by sample rate**. Use `S=H` for the actual negotiated `H`. Once the baseline is met, **prioritize supply stability**. Frame counts below the 32-frame reference are outside refinement scope. Stability requires lossless, ordered, continuous supply and clean termination, with improvement focused on delivery intervals and debt recovery. Record total latency separately at boundaries supported by evidence. [Designer-approved objective](../README.md#objectives-and-priorities)
+
 1. Confirm the four modes' 32-frame-reference pass evidence and carry forward existing approvals.
 2. Record the variables and adopted mode-specific values in Git.
 3. Develop adaptive T/x and automatic variable control from that inventory.
@@ -30,7 +32,7 @@ Keep the schedule, experiments, implementation, tests and review evidence in rem
 2026-12-10 KST, amended purpose reflected. [Approved purpose](../README.md) → [Overall implementation directive](IMPLEMENTATION_DIRECTIVE.md) → this schedule → per-step directives. Retain the existing 10 steps and reduce the maximum work budget from 18 to 12 hours by additional designer instruction. Retain completion criteria. Preserve the [original schedule](https://github.com/jjh212/SoundDevice/blob/a43591c6f8e9b29d1228fc215ac8ef0a6980bd88/docs/E02_DEVELOPMENT_SCHEDULE.md) and [research closure](../research/R003_E02_64_CLOSURE.md) as history. This is product development, not candidate exploration research.
 
 ## 1. Overall objective
-Complete an independent Windows PCM supply driver that acquires PCM played on Windows as quickly and accurately as possible at driver level and supplies it to DSDPCM Sound Engine and DSDPCM Sound Processor with lossless delivery and the lowest achievable latency. Accuracy and stability are mandatory; minimize acquisition/delivery latency and compute/memory cost. Final completion is independent verification of an actual test-signed installable/runnable distribution and GitHub test release.
+Complete an independent Windows PCM supply driver that acquires PCM played on Windows as quickly and accurately as possible at driver level and supplies it to DSDPCM Sound Engine and DSDPCM Sound Processor with lossless, reliable delivery. Once the approved supply baseline is met, prioritize supply stability and reduce compute and memory costs while preserving it. Final completion is independent verification of an actual test-signed installable/runnable distribution and GitHub test release.
 
 ## 2. Per-step objectives and schedule
 | STEP | Objective | Completion criteria | Work budget | Cumulative budget | Status |
@@ -38,7 +40,7 @@ Complete an independent Windows PCM supply driver that acquires PCM played on Wi
 | 01 | Freeze existing successful E02 72-frame implementation and secure the actual product development basis. | Confirm successful source/patch identity and intake suitability; track residual original preservation separately | 0.5h | 0.5h | Source intake PASS / progression approved; preservation OPEN |
 | 02 | Apply existing E02 direct driver-level PCM acquisition to the product and complete working acquisition. | Confirm actual P1 boundary, accuracy, continuity, format and valid evidence of preserved performance; only address missing connections; no mandatory shared mode | 0.5h | 1h | Preserve start-approval history; apply amended directive |
 | 03 | Establish a public consumer contract for accurate, fast delivery of acquired PCM to independent programs. | Use relevant prior art; define format, frames, buffer lifetime, synchronization, timing, error/termination and implementation approach | 0.75h | 1.75h | Pending |
-| 04 | Complete lossless, lowest-latency delivery of acquired PCM from P1 to independent consumer P2. | Actual receiver reads PCM, full P1→P2 sequence 100% exact, zero alteration/loss/duplication/reordering, normal stream control | 2.5h | 4.25h | Pending |
+| 04 | Complete lossless, stable delivery of acquired PCM from P1 to independent consumer P2 at the approved supply baseline. | Actual receiver reads PCM, full P1→P2 sequence 100% exact, zero alteration/loss/duplication/reordering, normal stream control | 2.5h | 4.25h | Pending |
 | 05 | Establish PCM accuracy, actual latency, supply characteristics and resource cost of integrated acquisition/delivery. | 100% accuracy at defined boundaries; measured T01/T12/T02 and distributions where evidence exists, supply jitter and compute/memory recorded; preserve valid performance | 1.5h | 5.75h | Pending |
 | 06 | Complete acquisition and lossless delivery compatibility for PCM formats needed in actual use. | Verify accuracy and continuity per actual supported format; disclose unsupported formats; no unnecessary format hardcoding or conversion | 1.5h | 7.25h | Pending |
 | 07 | Secure stable lossless supply under sustained playback, load and stream transitions. | Zero unexplained normal-supply discontinuities and pops caused by digital supply defects; jitter/resources recorded; verify start/stop/resume/error/release | 1h | 8.25h | Pending |

@@ -4,7 +4,9 @@ English | [한국어](IMPLEMENTATION_DIRECTIVE_KO.md)
 2026-12-10 KST. Governed by the [designer-approved purpose](../README.md) and [development constitution](../AGENTS.md). Product branch: `codex/e02-product-development`.
 
 ## 1. Objective
-**Acquire PCM played on Windows as quickly and accurately as possible at the driver level, and supply it to DSDPCM Sound Engine and DSDPCM Sound Processor with lossless delivery and the lowest achievable latency.**
+**Acquire PCM played on Windows promptly and accurately at the driver level and supply it losslessly and reliably to DSDPCM Sound Engine and DSDPCM Sound Processor.**
+
+**Designer decision — 2026-12-16 KST.** For ASIO, WASAPI exclusive, app-selected shared and Windows default-output shared, the latency target is satisfied by the **32-frame minimum at 48 kHz and proportional mapping by sample rate**. Use `S=H` for the actual negotiated `H`. Once the baseline is met, **prioritize supply stability**. Frame counts below the 32-frame reference are outside refinement scope. Stability requires lossless, ordered, continuous supply and clean termination, with improvement focused on delivery intervals and debt recovery. Record total latency separately at boundaries supported by evidence.
 Complete an independent Windows PCM supply driver that maximizes time and system resources available to downstream real-time processing. The two products are principal consumers, not exclusive dependencies.
 
 ## 2. Product implementation scope
@@ -39,7 +41,7 @@ Define format, frame range/sequence, buffer ownership/lifetime, synchronization,
 Verify actual delivery with an independent receiver without proprietary DSDPCM dependencies. Provide a contract applicable to Sound Engine and Sound Processor common PCM input; modifying those products' source is outside this project.
 
 ## 6. Performance and verification contract
-**Accuracy and stability are mandatory constraints; minimize acquisition/delivery latency and compute/memory cost subject to them.**
+**Accuracy and stability are mandatory constraints. Once the approved supply baseline is met, prioritize supply stability and reduce compute and memory costs while preserving it.**
 
 | Item | Acceptance criterion |
 |---|---|

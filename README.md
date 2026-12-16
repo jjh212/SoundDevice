@@ -4,24 +4,26 @@ English | [한국어](README_KO.md)
 
 ## Program purpose — designer-approved (2026-12-10 KST)
 
-**Acquire PCM played on Windows as quickly and accurately as possible at the driver level, and supply it to DSDPCM Sound Engine and DSDPCM Sound Processor with lossless delivery and the lowest achievable latency.**
+**Acquire PCM played on Windows promptly and accurately at the driver level and supply it losslessly and reliably to DSDPCM Sound Engine and DSDPCM Sound Processor.**
 
 Sound Device is not a sound processing application. It is an independent Windows PCM supply driver that maximizes the time and system resources available for downstream real-time sound processing. It is developed as an open-source product that can be used and built independently of proprietary DSDPCM products.
 
 ### Objectives and priorities
 
+**Designer decision — 2026-12-16 KST.** For ASIO, WASAPI exclusive, app-selected shared and Windows default-output shared, the latency target is satisfied by the **32-frame minimum at 48 kHz and proportional mapping by sample rate**. Use `S=H` for the actual negotiated `H`. Once the baseline is met, **prioritize supply stability**. Frame counts below the 32-frame reference are outside refinement scope. Stability requires lossless, ordered, continuous supply and clean termination, with improvement focused on delivery intervals and debt recovery. Record total latency separately at boundaries supported by evidence.
+
 | Aspect | Requirement |
 |---|---|
 | Acquisition coverage | Acquire PCM from browsers, games (including rhythm games and FPS), streaming and music playback |
 | Acquisition accuracy | 100% bit-perfect at the defined acquisition boundary |
-| Acquisition speed | Minimize driver-level PCM acquisition latency |
+| Acquisition speed | Verify driver-level PCM acquisition latency at the approved supply baseline |
 | Delivery accuracy | Zero sample alteration, loss, duplication or reordering through delivery to the consumer |
-| Delivery speed | Minimize latency of delivering acquired PCM to the consumer |
+| Delivery speed | Verify delivery latency to the consumer at the approved supply baseline |
 | Stability | Sustained lossless supply, zero unexplained discontinuities or pops caused by digital supply defects, and minimal supply jitter |
 | Independence | A public common PCM interface independent of any particular consumer |
 | Resource efficiency | Minimize compute and memory use while preserving accuracy and stability |
 
-Accuracy and stability are mandatory constraints. Minimize acquisition and delivery latency and resource cost subject to these constraints. Preserve sample values, channel order, sample rate and valid precision. Establish identity with signals before acquisition using actual evidence at the relevant boundary; do not claim bit-perfect identity to unverified original application samples.
+Accuracy and stability are mandatory constraints. Reduce resource cost while preserving supply stability. Preserve sample values, channel order, sample rate and valid precision. Establish identity with signals before acquisition using actual evidence at the relevant boundary; do not claim bit-perfect identity to unverified original application samples.
 
 ### Product responsibility boundary
 
