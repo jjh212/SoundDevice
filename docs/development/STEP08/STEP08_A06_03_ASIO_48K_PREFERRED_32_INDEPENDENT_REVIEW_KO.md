@@ -6,6 +6,14 @@
 
 **32f 연결 PASS, 30초 캡처 PASS, 공급 안정성 REVIEW_REQUIRED.** 2T(1.3333 ms) 초과는 P1 203건, P2 237건이다. 두 경계 동시 198건, P1만 5건, P2만 39건이다. 최대 간격은 각각 2.0310, 2.0635 ms이며 창 끝의 명목 대비 경과 시간 차이는 +0.9453, +0.9646 ms다. 연속성 위반은 0건이었다. 이 결과로 공급 불안정이 확정되지 않았고 더 큰 H 재협상은 요청하지 않았다. A04에서 승인한 회복 근거와 이번 초과 구간을 비교해 안정성 판정을 마무리한다. 원자료 여덟 개를 승인된 비공개 Git에 게시하고 새 Git 가져오기로 원본 blob을 모두 대조했다. [비공개 원자료](https://github.com/jjh212/SoundDevice-Evidence/tree/5e7738b433bf1f888b21dea36592eabea839c347/step08/a06-03/preferred32/results/20261216-223318_b150f507)
 
+## 시간축 회복과 PCM 추가 판정
+
+32f 공급 안정성은 **REVIEW_REQUIRED**를 유지한다. P1/P2의 2T 초과 203/237건 중 201/236건이 초과 직전 위상으로 복귀했고 나머지는 캡처 종료 직전이라 이후가 미관측이다. 관측 위상 편차는 최대 약 +38.96 ms에서 마지막 +0.945/+0.965 ms로 감소했다. A04의 내부 종료 부채 0과 같은 근거는 이번 현장 자료에 없다. 더 큰 H 재협상은 개시하지 않는다. [시간축 분석](https://github.com/jjh212/SoundDevice/blob/f339402788e8504cd4877f8fc50ac5e51ed8e154/docs/development/STEP08/STEP08_A06_03_ASIO_48K_PREFERRED_32_RECOVERY_REVIEW_REQUEST_KO.md)
+
+원본 WAV SHA-256 `EF00C741E5F70F6C59422CADDD885BECEB588D8892B6C1CF359BBAE5A2789CAA`를 확인했다. 시간 오프셋을 정렬한 뒤 부호 있는 원본 16-bit 스테레오 PCM을 32-bit 스케일(`sample << 16`)로 대조했다. P2 WAV의 1,440,000프레임 양 채널이 128f와 32f 모두 원본과 전량 일치했다. 캡처 지점에서의 디지털 PCM 보존을 입증하며 물리 출력과 청감은 측정 범위 밖이다. 128f에서 같은 2T 상대 기준 초과는 P1/P2 양쪽 0건, 최대 간격은 3.5738/3.5974 ms였다. 32f의 최대 절대 간격은 이보다 작았지만 상대 2T 초과는 더 많았다.
+
+128f는 기준 DLL `getBufferSize()`의 권장값이었다. 당시 호스트 자체의 안정성 추산은 관측되지 않았다. 후보는 새 연결에서 권장값 32f를 보고했고 호스트가 32f를 선택했다. 두 후보 소스의 스케줄러는 동일하다. 48 kHz의 32f와 128f는 기존 `AdaptiveWake`를 사용하는 기본 분기이며 발생 횟수와 적용량은 캡처하지 않았다. STEP 08 3단계의 별도 적응형 공급 후보는 이번 빌드에 포함되지 않았다. 두 세션 결과만으로 타이밍 차이를 특정 알고리즘에 귀속할 수 없다. [실측 DLL 빌드](https://github.com/jjh212/SoundDevice-Evidence/blob/9750747baf9c866dee7a196616f30f9f59de7eb4/step08/a06-03/preferred32/input/Manifest.json) · [두 소스 비교](https://github.com/jjh212/SoundDevice-Evidence/compare/a05192a37960883f0504f0b3661bce3aa234b553...69986038c10e650b687e7f1f7deb63a7a7fddb2e)
+
 ## 수정본 현장 관측 승인
 
 실행기 `7580feda8fd70be7cd72b21c87e63838822fcc30`과 고정 문서의 준비·캡처 명령을 검토했다. 정본 네 blob과 후보·수신기·판독기 원격 입력 확인을 무설치 분기로 재실행했다. 실행 전후 기존 DLL 및 복구 저널 SHA-256 일치를 확인했다. Windows PowerShell에서 정본 합성 시험 8건을 통과했다. 5초 공백은 `CONNECTED_32F / COMPLETE_WINDOW / UNSTABLE`로 판정됐고, 2T 직후 회복은 `REVIEW_REQUIRED`로 판정됐다.
