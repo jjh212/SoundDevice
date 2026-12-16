@@ -23,10 +23,11 @@ public static class SdD3Query {
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern SafeFileHandle CreateFile(string n,uint access,uint share,IntPtr sa,uint disposition,uint flags,IntPtr tpl);
  [DllImport("kernel32.dll",SetLastError=true)] static extern bool DeviceIoControl(SafeFileHandle h,uint code,IntPtr input,uint inBytes,[Out] byte[] output,uint outBytes,out uint returned,IntPtr overlapped);
  public sealed class State { public ulong Active,Generation,Qpc; public uint Running,Online,Devices,Revoked; }
+ static Exception AtOperation(Exception error,string operation) { error.Data["D3Operation"]=operation; return error; }
  public static State Read(){using(var h=CreateFile(@"\\.\DSDPCM-SoundDevice-D3-v1",0x80000000,3,IntPtr.Zero,3,128,IntPtr.Zero)){
-  if(h.IsInvalid)throw new Win32Exception(Marshal.GetLastWin32Error());byte[] b=new byte[48];uint n;
-  if(!DeviceIoControl(h,0x80016004,IntPtr.Zero,0,b,48,out n,IntPtr.Zero))throw new Win32Exception(Marshal.GetLastWin32Error());
-  if(n!=48||BitConverter.ToUInt32(b,0)!=1||BitConverter.ToUInt32(b,4)!=48)throw new InvalidOperationException("D3 snapshot layout");
+  if(h.IsInvalid)throw AtOperation(new Win32Exception(Marshal.GetLastWin32Error()),"OPEN_CONTROL");byte[] b=new byte[48];uint n;
+  if(!DeviceIoControl(h,0x80016004,IntPtr.Zero,0,b,48,out n,IntPtr.Zero))throw AtOperation(new Win32Exception(Marshal.GetLastWin32Error()),"DEVICE_IO_CONTROL");
+  if(n!=48||BitConverter.ToUInt32(b,0)!=1||BitConverter.ToUInt32(b,4)!=48)throw AtOperation(new InvalidOperationException("D3 snapshot layout"),"RESPONSE_LAYOUT");
   return new State{Active=BitConverter.ToUInt64(b,8),Generation=BitConverter.ToUInt64(b,16),Qpc=BitConverter.ToUInt64(b,24),Running=BitConverter.ToUInt32(b,32),Online=BitConverter.ToUInt32(b,36),Devices=BitConverter.ToUInt32(b,40),Revoked=BitConverter.ToUInt32(b,44)};
  }}
 }
@@ -67,7 +68,36 @@ function Binding([string]$id){
 function Same-Binding($a,$b){return $a.Instance -ieq $b.Instance -and $a.SYS -ieq $b.SYS -and $a.INF -ieq $b.INF -and $a.CAT -ieq $b.CAT}
 function Wait-Binding($want,[string]$label){$last='';for($i=0;$i -lt 20;$i++){try{$got=Binding $want.Instance;if(Same-Binding $got $want){$got|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $ev "$label.json") -Encoding UTF8;return $got}}catch{$last=$_.Exception.Message};Start-Sleep -Seconds 1};throw "Binding not confirmed: $label $last"}
 function Verify-Package([string]$dir,$want,[string]$label){foreach($k in @('SYS','INF','CAT')){Check-Hash (Join-Path $dir ('AudioCodec.'+$k.ToLowerInvariant())) $want.$k};foreach($ext in @('sys','cat')){$p=Join-Path $dir ('AudioCodec.'+$ext);$s=Get-AuthenticodeSignature -LiteralPath $p;if($s.Status -ne 'Valid' -or $s.SignerCertificate.Thumbprint -ine $signer){throw "Signer mismatch: $label $ext"};$null=Run $signtool @('verify','/pa','/v',$p) (Join-Path $ev "$label-$ext.verify.log")};foreach($ext in @('sys','inf')){$null=Run $signtool @('verify','/pa','/v','/c',(Join-Path $dir 'AudioCodec.cat'),(Join-Path $dir ('AudioCodec.'+$ext))) (Join-Path $ev "$label-$ext.catalog.log")}}
-function Query-D3{ $s=[SdD3Query]::Read();if($s.Devices -ne 1 -or $s.Online -ne 1){throw 'D3 sole online device unavailable'};return $s }
+function Read-D3Snapshot { [SdD3Query]::Read() }
+function Query-D3([string]$EvidencePath) {
+ if($EvidencePath){
+  $observation=[ordered]@{Stage='POST_INSTALL_PRE_ACTIVATION';StartedUtc=[DateTime]::UtcNow.ToString('o');
+   StartQpc=(Qpc);QpcFrequency=[Diagnostics.Stopwatch]::Frequency}
+ }
+ try{$s=Read-D3Snapshot}catch{
+  if($EvidencePath){
+   $caught=$_.Exception
+   while($caught.InnerException -and -not $caught.Data.Contains('D3Operation')){$caught=$caught.InnerException}
+   $observation['EndQpc']=Qpc
+   $observation['CompletedUtc']=[DateTime]::UtcNow.ToString('o')
+   $observation['ReadStatus']='CALL_ERROR'
+   $observation['Error']=[ordered]@{Operation=$caught.Data['D3Operation'];Type=$caught.GetType().FullName;
+    NativeCode=if($caught -is [ComponentModel.Win32Exception]){$caught.NativeErrorCode}else{$null};Message=$caught.Message}
+   Atomic $EvidencePath ($observation|ConvertTo-Json -Depth 4)
+  }
+  throw
+ }
+ if($EvidencePath){
+  $observation['EndQpc']=Qpc
+  $observation['CompletedUtc']=[DateTime]::UtcNow.ToString('o')
+  $observation['ReadStatus']='SNAPSHOT'
+  $observation['Snapshot']=[ordered]@{DriverQpc=$s.Qpc;Devices=$s.Devices;Online=$s.Online;Running=$s.Running;
+   Active=$s.Active;LastGeneration=$s.Generation;Revoked=$s.Revoked}
+  Atomic $EvidencePath ($observation|ConvertTo-Json -Depth 4)
+ }
+ if($s.Devices -ne 1 -or $s.Online -ne 1){throw 'D3 sole online device unavailable'}
+ return $s
+}
 function Probe([string]$label){
  $out=Join-Path $ev $label;$null=Run $wasObserver @($out,'--identify-only',$instance) (Join-Path $ev "$label.log")
  $rows=@(Get-Content -LiteralPath (Join-Path $out 'EndpointIdentity.txt') -Encoding UTF8|Where-Object{$a=$_ -split '\|',6;$a.Count -eq 6 -and $a[4] -ceq '1' -and $a[2] -ieq $instance -and $a[3] -ceq '0'})
@@ -777,7 +807,7 @@ try{
    if($adaptiveShared){
     if((Read-Settings 'SharedCandidateBeforePlayback' $endpoint).ActiveTarget.Count -or (Owner-Present)){throw 'Shared candidate endpoint is active'}
    }else{
-    $state=Query-D3
+    $state=Query-D3 -EvidencePath (Join-Path $ev 'PostInstallD3.json')
     if($state.Active -or $state.Running -or $state.Revoked){throw 'Candidate not idle before ASIO registration'}
    }
    if($Case -notin 'Shared-App','Shared-Windows','Adaptive-Exclusive'){Register-Candidate}
