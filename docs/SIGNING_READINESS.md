@@ -44,6 +44,15 @@ Never manufacture history, activity, users, results or eligibility. Disclose the
 
 The public repository is part of sponsorship preparation. Before applying, verify SoundDevice's license coverage, public CI and artifact traceability, and public releases. Identify the signing target and its boundaries with proprietary companion products. The immediate eligibility question is Korean issuance of SSL.com's personal EV and Microsoft's acceptance for Hardware Program enrollment. Track OSSign reopening and WHCP scope.
 
+### Provider inquiry status (2026-12-16 KST)
+
+| Provider | Current status |
+|---|---|
+| SSL.com | Submitted an EV issuance eligibility question through the official validation chat. An automated reply arrived and written confirmation from a validation specialist was requested. Specialist response pending. [Official support](https://www.ssl.com/submit-a-ticket/) |
+| Microsoft | Located the Hardware Program enrollment support topic in Partner Center. Sign-in is required before the case details can be submitted. Case not yet submitted. [Hardware Program support](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
+
+Record the date, applicable conditions, and publishable summary once a specialist replies.
+
 ## Candidate registry
 The following are research leads only, not confirmed eligibility or commitments.
 
