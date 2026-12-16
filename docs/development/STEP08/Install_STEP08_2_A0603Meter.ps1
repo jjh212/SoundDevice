@@ -133,21 +133,17 @@ function Enter-StopEvidenceColdInstall {
 }
 
 function Install-StopEvidenceDll([string]$run,[string]$inputs,$kit) {
- if((Get-StopEvidenceDllAction $run $kit) -ceq 'REUSE'){return}
- $guard=Enter-StopEvidenceColdInstall
  $stage=Join-Path $run ('.StopEvidenceDll-'+[guid]::NewGuid().ToString('N')+'.tmp')
  $dll=Join-Path $run 'SoundDeviceAsio.dll'
  $backup=Join-Path $run 'SoundDeviceAsio.PreStopEvidence.dll'
  try{
-  if((Get-StopEvidenceDllAction $run $kit) -ceq 'REUSE'){return}
   Copy-Item -LiteralPath (Join-Path $inputs 'SoundDeviceAsio.dll') -Destination $stage
   Confirm-MeterHash $stage $kit.Dll
   [IO.File]::Replace($stage,$dll,$backup)
   Confirm-MeterHash $dll $kit.Dll
   Confirm-MeterHash $backup $MeterInput.Dll
  }finally{
-  try{if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Force}}
-  finally{$guard.Reservation.Dispose();$guard.Lock.Dispose()}
+  if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Force}
  }
 }
 
@@ -187,6 +183,27 @@ function Install-MeterFiles([string]$support,[string]$inputs,$files,[switch]$Che
  return $missing.Count
 }
 
+function Install-StopEvidenceKit([string]$run,[string]$inputs,$files,$kit,[switch]$CheckOnly) {
+ $support=Join-Path $run 'StopEvidenceSupport'
+ $action=Get-StopEvidenceDllAction $run $kit
+ $guard=$null
+ try{
+  if(!$CheckOnly -and $action -ceq 'REPLACE'){
+   # Reserve the cold path before creating or staging any support file.
+   $guard=Enter-StopEvidenceColdInstall
+   $action=Get-StopEvidenceDllAction $run $kit
+  }
+  $count=Install-MeterFiles $support $inputs $files -CheckOnly:$CheckOnly
+  if(!$CheckOnly -and $action -ceq 'REPLACE'){Install-StopEvidenceDll $run $inputs $kit}
+  return [ordered]@{Missing=$count;DllAction=$action;Support=$support}
+ }finally{
+  if($guard){
+   try{$guard.Reservation.Dispose()}
+   finally{$guard.Lock.Dispose()}
+  }
+ }
+}
+
 function Invoke-MeterProgram([switch]$CheckOnly) {
  $env:GIT_TERMINAL_PROMPT='0'
  $env:GCM_INTERACTIVE='never'
@@ -199,10 +216,10 @@ function Invoke-MeterProgram([switch]$CheckOnly) {
    $inputs=Get-MeterInputs $checkout $A0603StopKit
    $files=[ordered]@{'A0603StopCapture.exe'=$A0603StopKit.Collector;'Read_A0603StartupTrace.exe'=$A0603StopKit.Decoder}
    Confirm-MeterInputs $inputs $files $A0603StopKit
-   $support=Join-Path $run 'StopEvidenceSupport'
-   $dllAction=Get-StopEvidenceDllAction $run $A0603StopKit
-   $count=Install-MeterFiles $support $inputs $files -CheckOnly:$CheckOnly
-   if(!$CheckOnly){Install-StopEvidenceDll $run $inputs $A0603StopKit}
+   $result=Install-StopEvidenceKit $run $inputs $files $A0603StopKit -CheckOnly:$CheckOnly
+   $support=$result.Support
+   $count=$result.Missing
+   $dllAction=$result.DllAction
   }else{
    $inputs=Get-MeterInputs $checkout
    $files=[ordered]@{'A0603Capture.exe'=$MeterInput.Collector;'Read_A0603StartupTrace.exe'=$MeterInput.Decoder}

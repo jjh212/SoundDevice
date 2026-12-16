@@ -19,9 +19,34 @@ $env:GCM_INTERACTIVE='never'
 $root=Join-Path $env:TEMP ('SDA0603StopKitTest-'+[guid]::NewGuid().ToString('N'))
 $null=New-Item -ItemType Directory -Path $root
 function Enter-StopEvidenceColdInstall {
- if($busy){throw 'CLOSE_FOOBAR_AND_ASIO_HOST_BEFORE_INSTALL'}
+ if($blocked){throw $blocked}
  $lock=[IO.File]::Open((Join-Path $root 'Fixture.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
- return [ordered]@{Lock=$lock;Reservation=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset)}
+ $script:guard=[ordered]@{Lock=$lock;Reservation=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset)}
+ return $script:guard
+}
+
+function Get-FixtureLayout([string]$run) {
+ foreach($item in Get-ChildItem -LiteralPath $run -Recurse -Force){
+  if($item.PSIsContainer){"Directory $($item.FullName)"}
+  else{"File $($item.FullName) $((Get-FileHash -LiteralPath $item.FullName).Hash)"}
+ }
+}
+
+function Confirm-FixtureGuard {
+ if(!$script:guard -or $script:guard.Lock.SafeFileHandle.IsClosed -or $script:guard.Reservation.SafeWaitHandle.IsClosed){
+  throw 'Cold-install guard is not held during installation'
+ }
+}
+
+$copyFiles=(Get-Item Function:\Install-MeterFiles).ScriptBlock
+$replaceDll=(Get-Item Function:\Install-StopEvidenceDll).ScriptBlock
+function Install-MeterFiles([string]$support,[string]$inputs,$files,[switch]$CheckOnly) {
+ if($observeCold){Confirm-FixtureGuard}
+ & $copyFiles $support $inputs $files -CheckOnly:$CheckOnly
+}
+function Install-StopEvidenceDll([string]$run,[string]$inputs,$kit) {
+ Confirm-FixtureGuard
+ & $replaceDll $run $inputs $kit
 }
 
 try{
@@ -35,23 +60,38 @@ try{
  $backup=Join-Path $run 'SoundDeviceAsio.PreStopEvidence.dll'
  $support=Join-Path $run 'StopEvidenceSupport'
  Copy-Item -LiteralPath (Join-Path $old 'SoundDeviceAsio.dll') -Destination $destination
- $busy=$true
- try{Install-StopEvidenceDll $run $candidate $A0603StopKit;throw 'Busy fixture accepted'}
- catch{if($_.Exception.Message -cne 'CLOSE_FOOBAR_AND_ASIO_HOST_BEFORE_INSTALL'){throw}}
- Confirm-MeterHash $destination $MeterInput.Dll
- if(Test-Path -LiteralPath $backup){throw 'Busy fixture created backup'}
- $busy=$false
- $count=Install-MeterFiles $support $candidate $files -CheckOnly
- if($count -ne 2 -or (Test-Path -LiteralPath $support)){throw 'Check-only modified fixture'}
- $count=Install-MeterFiles $support $candidate $files
- if($count -ne 2){throw 'Tool install did not stage both files'}
- Install-StopEvidenceDll $run $candidate $A0603StopKit
+ foreach($existingSupport in $false,$true){
+  if($existingSupport){
+   $null=New-Item -ItemType Directory -Path $support
+   [IO.File]::WriteAllText((Join-Path $support 'ExistingReceipt.json'),'fixture')
+  }
+  foreach($blocked in 'CLOSE_FOOBAR_AND_ASIO_HOST_BEFORE_INSTALL','FIXTURE_INSTALL_LOCK_BUSY'){
+   $before=@(Get-FixtureLayout $run)
+   try{$null=Install-StopEvidenceKit $run $candidate $files $A0603StopKit;throw 'Cold install unexpectedly accepted'}
+   catch{if($_.Exception.Message -cne $blocked){throw}}
+   $after=@(Get-FixtureLayout $run)
+   if(Compare-Object $before $after){throw "Guard failure changed fixture files: $blocked"}
+  }
+ }
+ $blocked=$null
+ $before=@(Get-FixtureLayout $run)
+ $check=Install-StopEvidenceKit $run $candidate $files $A0603StopKit -CheckOnly
+ if($check.Missing -ne 2 -or (Compare-Object $before @(Get-FixtureLayout $run))){throw 'Check-only modified fixture'}
+ $observeCold=$true
+ $installed=Install-StopEvidenceKit $run $candidate $files $A0603StopKit
+ $observeCold=$false
+ if($installed.Missing -ne 2 -or $installed.DllAction -cne 'REPLACE'){throw 'Tool install did not stage both files'}
+ if(!$script:guard.Lock.SafeFileHandle.IsClosed -or !$script:guard.Reservation.SafeWaitHandle.IsClosed){
+  throw 'Cold-install guard remained open after installation'
+ }
  Confirm-MeterHash $destination $A0603StopKit.Dll
  Confirm-MeterHash $backup $MeterInput.Dll
  $state=Get-StopEvidenceDllAction $run $A0603StopKit
  if($state -cne 'REUSE'){throw 'Second invocation would replace the installed DLL'}
- Install-StopEvidenceDll $run $candidate $A0603StopKit
- [pscustomobject]@{CheckOnly='PASS_NO_WRITES';Busy='REJECTED_BASELINE_PRESERVED';Binaries='TWO_STAGED';
+ $retry=Install-StopEvidenceKit $run $candidate $files $A0603StopKit
+ if($retry.Missing -ne 0 -or $retry.DllAction -cne 'REUSE'){throw 'Retry did not reuse installed kit'}
+ [pscustomobject]@{CheckOnly='PASS_NO_WRITES';BusyAndLockFailure='NO_PATH_CHANGES_WITH_OR_WITHOUT_SUPPORT';
+  Guard='HELD_DURING_SUPPORT_COPY_AND_DLL_REPLACEMENT_THEN_RELEASED';Binaries='TWO_STAGED';
   ColdReplacement='COMMITTED_WITH_PRIOR_DLL_BACKUP';Retry='REUSE';FieldInstallation='NOT_RUN'}
 }finally{
  $resolved=[IO.Path]::GetFullPath($root)
