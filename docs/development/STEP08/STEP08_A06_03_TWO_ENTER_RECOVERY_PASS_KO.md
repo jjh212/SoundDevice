@@ -4,8 +4,8 @@
 
 설계자 보고는 DSDPCM ASIO 출력으로 바꾸면 푸바 Play 단계에서 같은 WAV 재생이 시작되지 않는다는 것이다. 이전 실행은 두 번째 Enter와 첫 PCM 전에 종료됐다. 고정 ASIO 소스에서 사용자 예약은 `init()` 때 만들어지고, 실제 커널 lease는 `start()`에서 요청된다. R3는 오프라인 acquire에 `STATUS_DEVICE_NOT_READY`를 반환한다. 예약만 남았다는 증거로 실제 `start()` 호출이나 실패 코드를 확정할 수 없다. [구현자 경계 검토](https://github.com/jjh212/SoundDevice/blob/dcc9857eb78746baaf9e801265a1f6b249e1be63/docs/development/STEP08/STEP08_A06_03_OFFLINE_RESERVATION_RECOVERY_AND_START_REVIEW_KO.md)
 
-후속 검토는 같은 30초 시험 반복보다 실패 지점 식별이 먼저다. 하나의 시간축에서 앱 출력 적용·Play 상태 또는 오류, ASIO 초기화 및 샘플레이트·버퍼의 요청과 결과, `start()`·D3 acquire 반환과 당시 Online/Generation, 첫 48 kHz P2를 대응한다. 다른 앱이나 세션을 섞지 않고 예약만 있는 상태와 실제 커널 점유를 구분한다. 기존 실측 진입·원복 관문을 유지한다. 이번 판정으로 추가 현장 실행을 승인하지 않는다.
+후속 작업은 푸바에서 지정 ASIO 출력으로 WAV 한 번을 재생할 수 있게 만드는 데 집중한다. 기존 소스와 이미 수집한 로그를 먼저 사용해 재생을 막는 동작의 최소 수정안을 제출한다. 예약-only 조건을 재생 대기에서 어떻게 처리할지는 검토할 수 있으나, 그 조건만으로 푸바의 Play 실패 원인을 확정하지 않는다. 별도 SDK 컴포넌트·WPR·새 계측기 구축은 이번 바로 다음 작업에서 제외한다. 수정본의 기존 승인 기준은 같은 재생에서 실제 48 kHz 공급 30초 확인과 원복·게시다. 새 현장 실행은 최소 수정의 독립 검토 뒤에 판정한다.
 
 ## English summary
 
-The original binding, output roles, and format were recovered. All 144,072 recovery PCM frames matched, and the active journal cleared. Candidate playback remains unmeasured. Establish where foobar2000 playback stops, separating application action, ASIO negotiation, kernel lease acquisition, and the first PCM frame before another 30-second field trial.
+The original binding, output roles, and format were recovered. All 144,072 recovery PCM frames matched, and the active journal cleared. Candidate playback remains unmeasured. Use existing evidence to address the direct playback blocker. A new instrumentation or control framework is outside this immediate task. The acceptance check remains one actual 30-second playback with successful restoration and publication.
