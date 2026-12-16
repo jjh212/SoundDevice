@@ -69,6 +69,14 @@ Maintain a publicly buildable independent project and documented public PCM inte
 - **Verifier:** After receiving and verifying the implementer's request, upload the full verification result and resulting correction/implementation directive to GitHub. Except for the initial directive, do not issue follow-up directives before receiving the verification request. Provide the implementer with the title and pinned commit link.
 - **Complete record:** GitHub must contain the entire experiment and refinement history: objective, hypotheses, conditions, methods, source/artifact identity, every run result (success/failure/interruption), verification, decision, adoption/hold/rejection, follow-up directives and corrections. Apply section 6 bilingual same-commit and section 7 raw-evidence preservation/privacy/security rules. For nonpublic or large raw evidence, record secure preservation location, hash, retrieval method and restrictions in GitHub. Never portray missing or unmeasured work as success. Reuse existing records; do not introduce duplicate documents or ceremonial checks.
 
+## 7-2. Automatic chat handoff upon task completion
+
+Designer approved · 2026-12-16 KST. Automatic sending is triggered by **completion** of the assigned task. Work in progress, interim checks, and waits for materials or tests do not trigger a completion handoff. Report progress through the existing process.
+
+- **Implementer → verifier.** Once the assigned implementation or correction and the checks required of the implementer are complete, publish the verification request in a pinned GitHub commit and automatically send it to the designated verifier chat immediately. Independent verification follows this handoff.
+- **Verifier → implementer.** Once the requested verification scope is complete and its disposition and next authorized correction or implementation task are settled, publish the verdict and directive in a pinned GitHub commit and automatically send the directive to the designated implementer chat immediately. Verification remains in progress while evidence needed for the disposition is pending. If the completed disposition yields no follow-up task, record the verification closeout.
+- Send the task title, the actual request or directive, the target source SHA and pinned Git link. This section records the designer's permission to send completion handoffs between the two designated role chats. When chat permissions permit sending, do not reconfirm each handoff. Check the delivery result and avoid duplicate sends. If the chat or sending permission blocks delivery, report the pinned Git link and the delivery failure.
+
 ## 8. Candidate screening and actual testing
 Use the following sequence to narrow research and testing, reusing existing published research, implementation and verification evidence rather than repeating established work.
 
