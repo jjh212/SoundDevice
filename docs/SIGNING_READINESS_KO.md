@@ -66,6 +66,19 @@
 
 **Azure Artifact Signing(구 Trusted Signing)** Basic은 월 **$9.99**인 사용자 모드 서명 서비스다. Microsoft는 커널 모드 서명에 Partner Center를 안내하며, Artifact Signing의 Public Trust 개인 신원 검증은 미국·캐나다만 지원한다. 이 상품은 Sound Device의 EV·WHCP 경로 비용 비교에서 제외한다. [Azure 상품 가격](https://azure.microsoft.com/en-us/products/artifact-signing/) · [커널 서명 범위](https://learn.microsoft.com/en-us/azure/artifact-signing/faq#how-is-artifact-signing-different-from-the-signing-that-partners-do-with-partner-center) · [개인 지원 지역](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart#prerequisites)
 
+### eSigner 무료 30일과 WHCP 제출 후 유지 여부 (2026-12-16 KST)
+
+**무료 기간 안에 첫 제출까지 진행할 수는 있으나 보장되지 않는다.** 전제는 한국 개인 EV 발급 및 Hardware Program 가입 자격 확인, 가입 서류와 HLK 시험 결과의 사전 준비다. EV 키로 가입용 `SignableFile.bin`을 서명·등록하고, 계정 및 추가 설문 승인을 거쳐, 서명한 `.hlkx`로 WHCP를 제출한다. 일반 Partner Center 신원 확인의 3~5영업일은 Hardware Program의 추가 설문 및 최종 승인을 모두 포함한 보장 기간이 아니다. Microsoft의 하드웨어 제출 처리 안내는 제출 후 5영업일 이내다. HLK 시험·보완·재제출 일정은 따로 잡는다. [가입 절차](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/register-for-the-hardware-program) · [가입용 서명](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/get-a-code-signing-certificate) · [일반 검증 기간](https://learn.microsoft.com/en-us/partner-center/enroll/verification-responses) · [HLK 패키지](https://learn.microsoft.com/en-us/windows-hardware/test/hlk/user/digitally-sign-an-hlkx-package) · [제출 처리](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/hardware-submission-create)
+
+| 시점 | 공개 문서로 확인한 내용과 적용 판단 |
+|---|---|
+| 무료 기간 시작과 종료 | SSL.com은 eSigner 최초 30일 무료와 이후 구독 청구를 명시한다. 이 주문의 기산점이 구매, 발급, eSigner 등록, 첫 서명 중 언제인지, 그리고 첫 청구일과 취소 시한은 확인 대기다. [무료 기간](https://www.ssl.com/guide/esigner-pricing/) · [이후 청구 안내](https://www.ssl.com/products/software-integrity/signing-service/) |
+| WHCP 최초 제출 | Microsoft는 Partner Center에 연결된 EV가 **제출 시점에 유효**해야 한다고 명시한다. 업로드 후에는 접수, 검증, 필요한 경우 수동 심사, Microsoft 서명, 완료 단계를 거친다. [유효성 요건](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-reqs) · [처리 상태](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/hardware-submissions-view) |
+| 심사 중 구독 종료 | Microsoft 공개 문서에서 eSigner 구독 유지 의무나, 제출 당시 유효한 EV가 심사 중 폐기됐을 때의 처리 결과는 확인되지 않았다. SSL.com은 eSigner에서만 발급한 인증서를 두고 eSigner의 Revoke 동작을 하면 **EV 인증서도 폐기**된다고 경고한다. 신규 서명 기능 일시 중단과 인증서 폐기는 별개다. [SSL.com 취소 안내](https://www.ssl.com/how-to/how-to-cancel-esigner-subscription/) · [정지·폐기 정책](https://www.ssl.com/guide/esigner-subscription-and-credential-termination-policy/) |
+| 완료 후 및 재제출 | 비용 계획상 Microsoft의 서면 확인 전에는 `Completed` 확인 및 Microsoft 서명본 다운로드까지 유효한 EV와 서명 권한을 유지한다. 이는 재서명·재제출 대비 권고다. 구독료가 발생하는 경우 최저 EV 플랜 1개월 기준 **$100**을 별도로 반영한다. 새 제출 때는 다시 유효한 등록 EV 및 제출 서명에 필요한 키 접근을 확보한다. [EV 제출 요건](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-reqs) · [제출 상태](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/hardware-submissions-view) · [EV 구독료](https://www.ssl.com/guide/esigner-pricing/) |
+
+기존 Microsoft 문의에는 접수 뒤 키 접근만 종료되는 경우와 EV가 실제 폐기되는 경우의 검증·서명·완료 및 재제출 영향을 구분해 추가 문의했다. 기존 SSL.com 문의에는 무료 기간 기산점·최초 청구일과 EV를 폐기하지 않고 과금을 끌 수 있는지 추가 문의했다. 두 기관 담당자의 서면 답변은 대기 중이다.
+
 ## 지원 후보 관리대장
 조사 후보이며 자격이나 지원 약속이 확인된 것은 아니다.
 
