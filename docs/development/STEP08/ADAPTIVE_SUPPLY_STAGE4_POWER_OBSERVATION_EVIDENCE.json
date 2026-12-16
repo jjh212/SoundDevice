@@ -1,0 +1,192 @@
+{
+  "RunnerCommit": "a8f192951f031a86a88b9fc6847799af0c29d00c",
+  "Stage4RunnerBlob": "860d4c868c44ffa9e3f14739030199d2b89622f9",
+  "A06RunnerBlob": "42eed5ec1c08461ae412f56df72aa1131e9748ae",
+  "ObservationHelperBlob": "2497bcb342db7736cbbfab2050583200774d6c71",
+  "FixtureBlob": "4835a3d36e2cb03117ab55089c84eff720dee0ae",
+  "CandidateSource": "1882a64cc357c39b05aa04cc6e0fd31883b06577",
+  "OfflinePower": {
+    "Fixtures": [
+      {
+        "Name": "Good",
+        "Trace": "CAPTURED",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "PASS",
+        "FullVerified": 6
+      },
+      {
+        "Name": "GateRejected",
+        "Trace": "CAPTURED",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "REJECTED_OR_QUERY_ERROR",
+        "FullVerified": 6
+      },
+      {
+        "Name": "IdentityFailure",
+        "Trace": "CAPTURED",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "NOT_REACHED",
+        "FullVerified": 5
+      },
+      {
+        "Name": "Timeout",
+        "Trace": "CAPTURED",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "NOT_REACHED",
+        "FullVerified": 5
+      },
+      {
+        "Name": "EventLoss",
+        "Trace": "EVENT_LOSS",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "PASS",
+        "FullVerified": 6
+      },
+      {
+        "Name": "CollectorLoss",
+        "Trace": "EVENT_LOSS",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "PASS",
+        "FullVerified": 6
+      },
+      {
+        "Name": "StatsUnknown",
+        "Trace": "LOSS_UNVERIFIED",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "PASS",
+        "FullVerified": 6
+      },
+      {
+        "Name": "NoEtl",
+        "Trace": "ETL_MISSING",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "PASS",
+        "FullVerified": 5
+      },
+      {
+        "Name": "StopFailure",
+        "Trace": "STOP_FAILED",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": false,
+        "Gate": "PASS",
+        "FullVerified": 5
+      },
+      {
+        "Name": "RollbackHold",
+        "Trace": "CAPTURED",
+        "Installation": true,
+        "RollbackAttempted": true,
+        "ActiveRecoveryJournal": true,
+        "Gate": "PASS",
+        "FullVerified": 5
+      },
+      {
+        "Name": "DefaultConflict",
+        "Trace": "CONFLICT",
+        "Installation": false,
+        "RollbackAttempted": false,
+        "ActiveRecoveryJournal": false,
+        "Gate": "NOT_REACHED",
+        "FullVerified": 2
+      },
+      {
+        "Name": "NamedConflict",
+        "Trace": "CONFLICT",
+        "Installation": false,
+        "RollbackAttempted": false,
+        "ActiveRecoveryJournal": false,
+        "Gate": "NOT_REACHED",
+        "FullVerified": 2
+      },
+      {
+        "Name": "UnknownStatus",
+        "Trace": "PREFLIGHT_UNVERIFIED",
+        "Installation": false,
+        "RollbackAttempted": false,
+        "ActiveRecoveryJournal": false,
+        "Gate": "NOT_REACHED",
+        "FullVerified": 2
+      },
+      {
+        "Name": "StartFailure",
+        "Trace": "START_FAILED",
+        "Installation": false,
+        "RollbackAttempted": false,
+        "ActiveRecoveryJournal": false,
+        "Gate": "NOT_REACHED",
+        "FullVerified": 2
+      },
+      {
+        "Name": "PartialStart",
+        "Trace": "CAPTURED",
+        "Installation": false,
+        "RollbackAttempted": false,
+        "ActiveRecoveryJournal": false,
+        "Gate": "NOT_REACHED",
+        "FullVerified": 4
+      },
+      {
+        "Name": "StartMarkerFailure",
+        "Trace": "CAPTURED",
+        "Installation": false,
+        "RollbackAttempted": false,
+        "ActiveRecoveryJournal": false,
+        "Gate": "NOT_REACHED",
+        "FullVerified": 4
+      }
+    ],
+    "LiveWpr": "NOT_RUN",
+    "DriverInstallation": "NOT_RUN",
+    "CandidatePlayback": "NOT_RUN"
+  },
+  "OfflineD3Checks": {
+    "HealthyGate": "PASS",
+    "DeviceCount": "REJECTED_WITH_SNAPSHOT",
+    "Offline": "REJECTED_WITH_SNAPSHOT",
+    "Active": "REJECTED_WITH_SNAPSHOT",
+    "Running": "REJECTED_WITH_SNAPSHOT",
+    "Revoked": "REJECTED_WITH_SNAPSHOT",
+    "OPEN_CONTROL": "RECORDED_AND_RETHROWN",
+    "DEVICE_IO_CONTROL": "RECORDED_AND_RETHROWN",
+    "RESPONSE_LAYOUT": "RECORDED_AND_RETHROWN",
+    "ActivatedRecovery": "HOLD_WITH_JOURNAL",
+    "InactiveRecovery": "MOCK_EXACT_PCM_AND_JOURNAL_CLEARED",
+    "FullLosslessArchive": "PASS"
+  },
+  "Integration": {
+    "BilingualOfflineCommand": "PASS",
+    "NativeWprStatusOnly": "PASS",
+    "NativeLogmanQueryOnly": "PASS",
+    "XperfExistingRecoveryEtl": "PASS",
+    "LocalGitRoundTrip": "PASS",
+    "RehashedFiles": [
+      "Power.etl",
+      "PowerTimeline.csv",
+      "PostInstallD3.json",
+      "PowerObservation.json",
+      "RecoveryReceipt.json",
+      "RunStatus.json"
+    ]
+  },
+  "VerifiedInputFiles": 21,
+  "VerifiedReadOnlyDispatches": 8,
+  "ObservationLimitSeconds": 180,
+  "Field": "NOT_RUN"
+}
