@@ -1,0 +1,120 @@
+{
+  "PrivateRef": "3bdb70a702447c823f1b29623b37187e580bfa4d",
+  "RefFiles": 17,
+  "ReferenceManifestSHA256": "F209AA7584AD2BBF1D3FE9CF6C68F0D19D1E55E66092F40266BAE130DB779D52",
+  "SameAdapter": true,
+  "IdenticalKmdfFiles": [
+    {
+      "Path": "product/e02/audio/Acx/Samples/AudioCodec/Driver/Device.cpp",
+      "Blob": "91a163c4d37f371c59577fb5e1cc4146e258f5e6"
+    },
+    {
+      "Path": "product/e02/audio/Acx/Samples/Common/PcmDelivery.cpp",
+      "Blob": "67f67cb4dbde323d6c5c1be4756b08684fa4d185"
+    }
+  ],
+  "LegacyAcceptanceExpression": "$last.Active -eq 0 -and $last.Running -eq 0 -and $last.Devices -eq 1 -and $last.Revoked -eq 0",
+  "RetryRejectionExpression": "$s.Devices -ne 1 -or $s.Online -ne 1",
+  "OfflineReplay": [
+    {
+      "Name": "R3 BeforeMatrix",
+      "LegacyIdleAccepts": true,
+      "RetryOnlineRejects": false
+    },
+    {
+      "Name": "R3 after 44.1 kHz",
+      "LegacyIdleAccepts": true,
+      "RetryOnlineRejects": true
+    },
+    {
+      "Name": "R3 after 48 kHz",
+      "LegacyIdleAccepts": true,
+      "RetryOnlineRejects": true
+    },
+    {
+      "Name": "Stage 4 retry",
+      "LegacyIdleAccepts": true,
+      "RetryOnlineRejects": true
+    }
+  ],
+  "R3BeforeMatrix": {
+    "Active": 0,
+    "Last": 0,
+    "QPC": 295329247427,
+    "Running": 0,
+    "Online": 1,
+    "Devices": 1,
+    "Revoked": 0
+  },
+  "R3After44100": {
+    "Active": 0,
+    "Last": 0,
+    "QPC": 295699607085,
+    "Running": 0,
+    "Online": 0,
+    "Devices": 1,
+    "Revoked": 0
+  },
+  "R3After48000": {
+    "Active": 0,
+    "Last": 0,
+    "QPC": 296070413370,
+    "Running": 0,
+    "Online": 0,
+    "Devices": 1,
+    "Revoked": 0
+  },
+  "RetrySnapshot": {
+    "DriverQpc": 177938244713,
+    "Devices": 1,
+    "Online": 0,
+    "Running": 0,
+    "Active": 0,
+    "LastGeneration": 0,
+    "Revoked": 0
+  },
+  "PnP": [
+    {
+      "Record": 5010,
+      "Event": "410",
+      "UTC": "2026-12-15T10:34:50.0978022Z"
+    },
+    {
+      "Record": 5012,
+      "Event": "400",
+      "UTC": "2026-12-15T10:34:51.1349390Z"
+    },
+    {
+      "Record": 5113,
+      "Event": "410",
+      "UTC": "2026-12-16T09:39:07.6673283Z"
+    },
+    {
+      "Record": 5115,
+      "Event": "400",
+      "UTC": "2026-12-16T09:39:08.7193026Z"
+    }
+  ],
+  "R3SignedSYS": "43E15980D3559CA3B58624D397910CF75CA093E81E1A5AB1387DDEA4CC113E10",
+  "RetrySignedSYS": "940A831737F115BACD75DE247A794E4B97DA8AF5106D8CEDB3B7BA406D781582",
+  "FieldChanged": false,
+  "RetryFull": "https://github.com/jjh212/SoundDevice-Evidence/tree/84cd6346dfbfca578de6bee755a02148a4412595/step08/adaptive-stage4/results/Adaptive-Exclusive_20261216-183811_37d766f9/307f71d13ee2c7fc",
+  "R3TimingUTC": {
+    "SetupApiEnd": "2026-12-15T10:34:50.128Z",
+    "UsageMarker": "2026-12-15T10:35:18.0397428Z",
+    "FirstCaseStart": "2026-12-15T10:35:18.0700415Z",
+    "Case48Start": "2026-12-15T10:35:55.0906251Z"
+  },
+  "RetryTimingUTC": {
+    "SetupApiEnd": "2026-12-16T09:39:07.700Z",
+    "D3CallStarted": "2026-12-16T09:39:32.9301489Z",
+    "D3CallCompleted": "2026-12-16T09:39:32.9365907Z"
+  },
+  "R3Tape": {
+    "Frequency": 10000000,
+    "WindowStartQpc48000": 295700195861,
+    "MsSinceAfter44100": 58.8776
+  },
+  "WprProfileInspection": "Power profile metadata only",
+  "LiveD0CallbackEvidence": "UNAVAILABLE"
+}
