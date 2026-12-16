@@ -2,7 +2,7 @@
 
 ## 판정
 
-- 실행 `20261216-163802_4952f34d`는 종료 코드 0, 완료 1/1이다. 공유 이벤트, 실제 48 kHz float32 stereo, H=S=32f의 단일 30초 구간을 확인했다. 이 조건의 P01은 **PASS**다. 공유 H32 전체 승격은 별도 판정 대상으로 남는다.
+- 실행 `20261216-163802_4952f34d`는 종료 코드 0, 완료 1/1이다. 공유 이벤트, 실제 48 kHz float32 stereo, H=S=32f의 단일 30초 구간을 확인했다. 이 조건의 P01은 **PASS**다. ASIO, WASAPI 독점, 앱 공유, Windows 공유 모두 48 kHz 최소 32f, 주파수별 비례 증감, S=H를 적용한다. 완료된 시험과 승인 결과를 계승한다.
 - 전달 경계 진단은 완료했다. P2에서만 2T를 초과한 348건 중 334건은 WDF 완료 호출 직전부터 사용자 IOCP 반환까지 구간의 시간 변화만으로 문턱 초과를 설명할 수 있다. 이 구간은 WDF 내부 처리와 사용자 스레드 반환을 함께 포함한다. 관측은 특정 구성 요소의 결함이나 개선 효과를 확정하기에 부족하다. 이번 진단에서 공급 정책 변경이나 동일 조건 재시험을 요구할 근거는 없다.
 - 자동 복구는 **기본 기능 범위 PASS**다. 기존 설치 파일, 기본 장치 역할, 장치 포맷 및 복구 PCM을 확인했다. 복구 후 실제 앱 라우팅과 독점 우선순위는 미검증이며 STEP 08 잔여 검증 범위에 남는다.
 
@@ -26,4 +26,4 @@
 
 ## English disposition
 
-The single 48 kHz float32 stereo, H=S=32, 30-second field run passed P01. Direct comparison of the P1 ETL and P2 spool found 45,009 exact records and 1,440,288 exact frames with a clean terminal. Of 348 gaps longer than 2T only at P2, changes between the pre-WDF-call and post-IOCP-return timestamps alone account for 334 threshold crossings. The interval covers several components, so the run supports concluding diagnosis without a supply policy change. Core rollback passed, including byte-exact 144,072 frames, restored driver identity, default roles and format. Actual app route, exclusive priority, shared H32 promotion, and T01/T02 remain unverified. The original run tree was verified directly. The two transfer volumes were unavailable for an independent archive test.
+The single 48 kHz float32 stereo, H=S=32, 30-second field run passed P01. Direct comparison of the P1 ETL and P2 spool found 45,009 exact records and 1,440,288 exact frames with a clean terminal. Of 348 gaps longer than 2T only at P2, changes between the pre-WDF-call and post-IOCP-return timestamps alone account for 334 threshold crossings. The interval covers several components, so the run supports concluding diagnosis without a supply policy change. Core rollback passed, including byte-exact 144,072 frames, restored driver identity, default roles and format. Actual app routing after rollback, exclusive priority and T01/T02 were outside the verified results of this run. The original run tree was verified directly. The two transfer volumes were unavailable for an independent archive test.
