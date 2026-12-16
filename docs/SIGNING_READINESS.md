@@ -2,7 +2,7 @@
 
 English | [한국어](SIGNING_READINESS_KO.md)
 
-Status: planning; no provider approval, application, certificate, Microsoft submission or signed release.
+Status: pre-application inquiries submitted. Provider approval, certificate issuance, driver submission, and signed release remain pending.
 
 ## Non-negotiable criteria
 The individual maintainer must not be required to register a business. Compare total initial and recurring costs only among routes meeting that criterion. Signing assistance is a means, not a justification to relax PCM fidelity or latency quality.
@@ -49,7 +49,7 @@ The public repository is part of sponsorship preparation. Before applying, verif
 | Provider | Current status |
 |---|---|
 | SSL.com | Submitted an EV issuance eligibility question through the official validation chat. An automated reply arrived and written confirmation from a validation specialist was requested. Specialist response pending. [Official support](https://www.ssl.com/submit-a-ticket/) |
-| Microsoft | The signed-in Partner Center account was blocked from opening the Hardware Program enrollment case because it lacks access to the Enrollment workspace. The separate Windows Developer Support Microsoft account (MSA) form prompts for sign-in. No case has been submitted. [Windows Developer Support](https://developer.microsoft.com/en-us/windows/support) · [Hardware Program support](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
+| Microsoft | On 2026-12-16 KST, submitted through the Windows Developer Support Microsoft account (MSA) route under Hardware → Enrollment → Enroll as a Developer for Hardware. Requested written confirmation of new Hardware Program enrollment, certificate association and verification, and eligibility to submit for WHCP production signing with a personal EV certificate. Case receipt confirmed. Specialist reply pending. [Windows Developer Support](https://developer.microsoft.com/en-us/windows/support) · [Hardware Program support](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
 
 Record the date, applicable conditions, and publishable summary once a specialist replies.
 
