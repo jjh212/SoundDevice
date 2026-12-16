@@ -1,10 +1,10 @@
-# SH02: common H29 FIFO and debt-only H32 lead; build both modes; sign trace only.
+# SH02-R2: common H29 FIFO and selective 384 kHz debt-only H32 lead; build both modes; sign trace only.
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$OutputDirectory,[Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision)
 $ErrorActionPreference='Stop'
 $base='0ba791e890bb8932166fc3f109b17d88a3dcabab'
 $candidate=$Revision
-if($candidate -cne '07b8a3128e0ce5f5ae4cf8d93751779ede11f31b'){throw 'Unexpected SH01 product revision'}
+if($candidate -cne 'ce4635901ed3ca9a9a0f64b36d9e86b8909491a3'){throw 'Unexpected SH02-R2 product revision'}
 $expectedInf='46B29E48239EDD58E189C3F82013521688729C062061137FA71394BC465B313D'
 $testerSourceBlob='cdffc1c9c3610293012941ca2003b8a17c03c41c'
 $wdk = '10.0.28000.0'
@@ -70,7 +70,7 @@ product/e02/audio/Acx/Samples/Common/SaveData.cpp,b874d6fc2c4c432deb4015d15f2d79
 product/e02/audio/Acx/Samples/Common/SaveData.h,8ef0b8429793b57961741ee1fb5ad30d2b60e512,8ef0b8429793b57961741ee1fb5ad30d2b60e512
 product/e02/audio/Acx/Samples/Common/SimPeakMeter.cpp,0dfbd4e5c5e1cf55924d2844364550f17f7932cc,0dfbd4e5c5e1cf55924d2844364550f17f7932cc
 product/e02/audio/Acx/Samples/Common/SimPeakMeter.h,7203f299c9d725561cc4040d18f6674aa127811b,7203f299c9d725561cc4040d18f6674aa127811b
-product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,3db2d1fd4c6a95cd6e04fa241489d07b9287b59c,be3bdabe4204c143848335da1ce1d1b3a692094a
+product/e02/audio/Acx/Samples/Common/StreamEngine.cpp,3db2d1fd4c6a95cd6e04fa241489d07b9287b59c,c2db899fbf843640530cd75e7196348a91adfcf8
 product/e02/audio/Acx/Samples/Common/StreamEngine.h,78665a39fdf6ab3dbdd0ff31cbc546861a8bdd6e,e159808ba7428b909a3656dd29af4918d7e09add
 product/e02/audio/Acx/Samples/Common/ToneGenerator.cpp,fc30e3b282d3ff36bdeccf47ab255beef4fe1974,fc30e3b282d3ff36bdeccf47ab255beef4fe1974
 product/e02/audio/Acx/Samples/Common/ToneGenerator.h,9de138f8371b18537b8adfbc0342d20ce50dc02c,9de138f8371b18537b8adfbc0342d20ce50dc02c
