@@ -12,6 +12,9 @@ English | [한국어](IMPLEMENTATION_DIRECTIVE_KO.md)
 - **Shared — app-selected and Windows default-output shared.** At connection, evaluate a stable request period with an adaptive test. Request that period from the Windows audio engine where negotiation permits. Deliver the actual host-supplied `H` as `S=H`.
 
 The purpose of adaptive supply is stable PCM delivery across PCs with different CPU performance and timer, scheduling, and completion delays. Use observed delivery to adjust `T/x` and wake lead within validated safety bounds. Apply the same lossless, continuous-delivery and clean-termination criteria.
+
+Record connection-time period selection separately from adaptive decisions and actual adjustments during delivery. Target 100 ms from the connection request to settling `H` and `S`. [Approved timing definitions](../README.md#minimum-sample-period-and-adaptive-application-timing)
+
 Complete an independent Windows PCM supply driver that maximizes time and system resources available to downstream real-time processing. The two products are principal consumers, not exclusive dependencies.
 
 ## 2. Product implementation scope

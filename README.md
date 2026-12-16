@@ -17,6 +17,18 @@ Sound Device is not a sound processing application. It is an independent Windows
 
 The purpose of adaptive supply is stable PCM delivery across PCs with different CPU performance and timer, scheduling, and completion delays. Use observed delivery to adjust `T/x` and wake lead within validated safety bounds. Apply the same lossless, continuous-delivery and clean-termination criteria.
 
+### Minimum sample period and adaptive application timing
+
+**Designer decision — 2026-12-16 KST.** Record the timing of the two decisions separately.
+
+| Item | Application point and timing boundary |
+|---|---|
+| Minimum sample-period selection | Measure from the connection request through initial negotiation, any needed renegotiation and confirmation of actual delivery until `H` and `S` are settled for that connection. **The target is within 100 ms of the connection request.** Exclusive mode prioritizes renegotiation with the application. Shared mode selects a requested period through a connection-time adaptive test and confirms the host-supplied `H`. Reevaluate for changed host, format or period conditions. |
+| Adaptive decision and actual adjustment | Start PCM supply with the validated fixed policy. Separately record the first PCM, the decision based on eligible observations, and the first actual change to `T/x` or wake lead. Use the fixed policy when observations are ineligible. For stable delivery, record **decision complete, adjustment unnecessary** and leave actual application time unset. Continue to use the connection's `H` and `S`. The 100 ms connection target does not impose a deadline on this decision or adjustment. |
+
+Measure the connection target and validate delivery stability in actual tests. Record candidate observation counts and their period equivalents as test settings. Use actual measurements for product application time.
+
+
 | Aspect | Requirement |
 |---|---|
 | Acquisition coverage | Acquire PCM from browsers, games (including rhythm games and FPS), streaming and music playback |
