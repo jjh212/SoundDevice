@@ -321,16 +321,26 @@ function Invoke-FieldCase([string]$FieldCase) {
         $options.OrdinaryA0603Tree=$ordinaryTree
     }
     if ($FieldCase.EndsWith('-Fixed')) { $options.AdaptiveFixedControl=$true }
+    if (($OrdinaryA0603 -and $FieldCase -ceq 'A06-03') -or
+        (-not $CheckFieldInputs -and $FieldCase -in 'Shared-App','Shared-Windows','A06-03')) {
+        $fixture = Join-Path $out 'Stage4-48k-stereo.wav'
+        New-PlaybackFixture $fixture
+        Write-Host "PLAYBACK_FIXTURE=$fixture SHA256=$((Get-FileHash -LiteralPath $fixture).Hash)"
+        if ($OrdinaryA0603) {
+            $prepared = Join-Path $env:USERPROFILE 'Downloads\Stage4-48k-stereo.wav'
+            if (-not (Test-Path -LiteralPath $prepared -PathType Leaf) -or
+                (Get-FileHash -LiteralPath $prepared).Hash -cne (Get-FileHash -LiteralPath $fixture).Hash) {
+                throw 'Prepared Downloads WAV is missing or differs from the fixed 60-second fixture'
+            }
+            $fixture = $prepared
+            Write-Host "APP_PLAYBACK_FIXTURE=$fixture SHA256=$((Get-FileHash -LiteralPath $fixture).Hash)"
+        }
+        $options.AdaptiveFixture=$fixture
+    }
     if ($CheckFieldInputs) {
         $options.AdaptiveCheckOnly=$true
         & $fieldPath @options
         return
-    }
-    if ($FieldCase -in 'Shared-App','Shared-Windows','A06-03') {
-        $fixture = Join-Path $out 'Stage4-48k-stereo.wav'
-        New-PlaybackFixture $fixture
-        Write-Host "PLAYBACK_FIXTURE=$fixture SHA256=$((Get-FileHash -LiteralPath $fixture).Hash)"
-        $options.AdaptiveFixture=$fixture
     }
     $pointer = Join-Path $out 'FieldReceiptPointer.json'
     $options.AdaptiveReceiptPointer=$pointer

@@ -272,6 +272,37 @@ foreach($check in 'RecoveryRejectsProcess','RecoveryRejectsReservation','Recover
  Assert ($script:order.Count -eq 0) 'The endpoint must not be opened on a rejected registration or process'
  $checks[$check]='PASS_MOCK'
 }
+$script:registrationPath=$dll
+$script:j=[pscustomobject]@{Original=$old;KernelVariant='Ordinary';ActivationEnabled=$true;
+ Rollback=$root;ExerciseCase=$Case;CandidateEndpoint=@{Id='fixture-candidate'};
+ A0603Recovery=@{Candidate=@{Instance=$instance;SYS='NEW';INF='NEWINF';CAT='NEWCAT'};RegisteredDll=$dll};
+ Before=@{Endpoint=@{Id='original'};Defaults=@();Format='fixture'}}
+'fixture'|Set-Content -LiteralPath $journal
+function Probe($label){if($label -eq 'RecoveryCandidateEndpoint'){return @{Id='fixture-candidate'}};return @{Id='original'}}
+function Remove-OwnRegistration {
+ Remove-Item -LiteralPath "$cls\InprocServer32",$cls,$asio
+ $script:restoreActions+='REMOVE_REGISTRATION'
+}
+function Run($exe,$argsList,$log) {
+ switch($exe){
+  'FIXTURE_DEVCON' {$script:restoreActions+='ROLLBACK_UPDATE'}
+  'FIXTURE_PCM' {'P1_P2_AND_SYNTHETIC_SIGNAL=PASS'|Set-Content -LiteralPath (Join-Path $argsList[0] 'Results.txt');$script:restoreActions+='PCM'}
+  default {throw "Unexpected recovery fixture executable $exe"}
+ }
+ return 0
+}
+$script:restoreActions=@()
+$script:fakeState.Online=0
+try{Restore-Field;throw 'Expected new ordinary recovery hold'}
+catch{Assert ($_.Exception.Message -ceq 'D3 sole online device unavailable') 'New ordinary recovery bypassed offline D3'}
+Assert ((Test-Path -LiteralPath $journal) -and 'REMOVE_REGISTRATION' -cnotin $script:restoreActions -and
+ 'ROLLBACK_UPDATE' -cnotin $script:restoreActions) 'Rejected recovery changed registration or binding'
+$checks.NewOrdinaryCancelRecoveryOffline='HOLD_WITH_JOURNAL'
+$script:fakeState.Online=1
+Restore-Field
+Assert (-not(Test-Path -LiteralPath $journal) -and 'ROLLBACK_UPDATE' -cin $script:restoreActions -and
+ 'PCM' -cin $script:restoreActions -and 'FinalBinding' -cin $script:restoreActions) 'New ordinary recovery did not verify rollback'
+$checks.NewOrdinaryCancelRecoveryOnline='MOCK_EXACT_PCM_AND_JOURNAL_CLEARED'
 $report=[ordered]@{Checks=$checks;D3SnapshotSHA256=$d3Hash;EndpointPeriodSHA256=$periodHash;RunnerSHA256=$runnerHash;Field='NOT_RUN'}
 $report|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $root 'OfflineResult.json') -Encoding UTF8
 $report|ConvertTo-Json -Depth 4

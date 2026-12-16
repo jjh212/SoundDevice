@@ -84,7 +84,7 @@ function Assert-CandidateInstallReady([string]$Label,$Original,$Before,$Endpoint
 function Wait-Binding($want,[string]$label,[switch]$ObserveD0){$last='';for($i=0;$i -lt 20;$i++){if($ObserveD0){Assert-D0Budget};try{$got=Binding $want.Instance;if(Same-Binding $got $want){$got|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $ev "$label.json") -Encoding UTF8;return $got}}catch{$last=$_.Exception.Message};Start-Sleep -Seconds 1};throw "Binding not confirmed: $label $last"}
 function Verify-Package([string]$dir,$want,[string]$label){foreach($k in @('SYS','INF','CAT')){Check-Hash (Join-Path $dir ('AudioCodec.'+$k.ToLowerInvariant())) $want.$k};foreach($ext in @('sys','cat')){$p=Join-Path $dir ('AudioCodec.'+$ext);$s=Get-AuthenticodeSignature -LiteralPath $p;if($s.Status -ne 'Valid' -or $s.SignerCertificate.Thumbprint -ine $signer){throw "Signer mismatch: $label $ext"};$null=Run $signtool @('verify','/pa','/v',$p) (Join-Path $ev "$label-$ext.verify.log")};foreach($ext in @('sys','inf')){$null=Run $signtool @('verify','/pa','/v','/c',(Join-Path $dir 'AudioCodec.cat'),(Join-Path $dir ('AudioCodec.'+$ext))) (Join-Path $ev "$label-$ext.catalog.log")}}
 function Read-D3Snapshot { [SdD3Query]::Read() }
-function Query-D3([string]$EvidencePath,[string]$Stage='POST_INSTALL_PRE_ACTIVATION') {
+function Query-D3([string]$EvidencePath,[string]$Stage='POST_INSTALL_PRE_ACTIVATION',[switch]$OrdinaryAppWait) {
  if($EvidencePath){
   $observation=[ordered]@{Stage=$Stage;StartedUtc=[DateTime]::UtcNow.ToString('o');
    StartQpc=(Qpc);QpcFrequency=[Diagnostics.Stopwatch]::Frequency}
@@ -110,7 +110,9 @@ function Query-D3([string]$EvidencePath,[string]$Stage='POST_INSTALL_PRE_ACTIVAT
    Active=$s.Active;LastGeneration=$s.Generation;Revoked=$s.Revoked}
   Atomic $EvidencePath ($observation|ConvertTo-Json -Depth 4)
  }
- if($s.Devices -ne 1 -or $s.Online -ne 1){throw 'D3 sole online device unavailable'}
+ if($s.Devices -ne 1 -or ($s.Online -ne 1 -and (-not $OrdinaryAppWait -or $s.Online -ne 0))){
+  throw 'D3 sole online device unavailable'
+ }
  return $s
 }
 function Read-A0603DevicePeriod([string]$EndpointId) {
@@ -134,17 +136,21 @@ function Save-A0603EndpointPeriod([string]$EndpointId,[string]$EvidencePath,[str
  Atomic $EvidencePath ($observation|ConvertTo-Json -Depth 4)
  return ($observation.Status -ceq 'READ')
 }
-function Assert-A0603RecoveryIdle($endpoint) {
- if(Get-Process -Name foobar2000,AppObserver,PcmA06Natural30Test,D3Watch,PcmA06ExclusiveMatrixTest -ErrorAction SilentlyContinue){
+function Assert-A0603RecoveryIdle($endpoint,[switch]$NewRun) {
+ $processes=@('AppObserver','PcmA06Natural30Test','D3Watch','PcmA06ExclusiveMatrixTest')
+ if(-not $NewRun){$processes+='foobar2000'}
+ if(Get-Process -Name $processes -ErrorAction SilentlyContinue){
   throw 'Recovery hold: close foobar2000 and previous observers normally'
  }
- if((Owner-Present) -or -not $script:madeAsio -or -not $script:madeCls -or
-    -not(Test-Path -LiteralPath $asio) -or -not(Test-Path -LiteralPath "$cls\InprocServer32")){
+ $registered=(Test-Path -LiteralPath $asio) -or (Test-Path -LiteralPath $cls)
+ if((Owner-Present) -or (($registered -or -not $NewRun) -and
+    (-not $script:madeAsio -or -not $script:madeCls -or
+     -not(Test-Path -LiteralPath $asio) -or -not(Test-Path -LiteralPath "$cls\InprocServer32")))){
   throw 'Recovery hold: ASIO reservation or registration is unverified'
  }
- if((Get-ItemProperty -LiteralPath $asio).CLSID -ine $clsid -or
+ if($registered -and ((Get-ItemProperty -LiteralPath $asio).CLSID -ine $clsid -or
     (Get-Item -LiteralPath "$cls\InprocServer32").GetValue('') -ine $dll -or
-    (Hash $dll) -cne '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'){
+    (Hash $dll) -cne '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD')){
   throw 'Recovery hold: original staged ASIO registration identity changed'
  }
  $periodRead=Save-A0603EndpointPeriod $endpoint.Id (Join-Path $ev 'RecoveryEndpointPeriod.json') 'RECOVERY_BEFORE_D3'
@@ -180,11 +186,36 @@ function Fresh($kv,[long]$now){if(-not $kv.ContainsKey('last_pcm_qpc') -or -not 
 function Ask([string]$message){Write-Host $message -ForegroundColor Cyan;"$(Qpc) $message"|Add-Content -LiteralPath (Join-Path $ev 'OperatorGuidance.txt') -Encoding UTF8}
 function Stage-Event([string]$stage,[string]$event,[string]$detail=''){[pscustomobject]@{qpc=(Qpc);stage=$stage;event=$event;detail=$detail}|Export-Csv -LiteralPath (Join-Path $ev 'StageEvents.csv') -Append -NoTypeInformation -Encoding UTF8;Write-Host "$stage : $event $detail"}
 function Check-Abort([bool]$AllowSkip){$key=Check-Key;if($key -eq 'X'){throw [OperationCanceledException]::new('전체 시험 중단 요청')};if($key -eq 'Q' -and $AllowSkip){throw [InvalidOperationException]::new('STAGE_OPEN_OPERATOR_SKIP')}}
-function Sample([string]$folder,[string]$wdir,[string]$adir){
- $r=Routes $folder;$s=if(-not $adaptiveShared){Query-D3};$now=Qpc;$w=@{};$a=@{};if($wdir){$w=KV (Join-Path $wdir 'LiveReady.txt')};if($adir){$a=KV (Join-Path $adir 'LiveReady.txt')}
+function Read-A0603ConsoleKey {
+ if([Console]::KeyAvailable){return [Console]::ReadKey($true).Key}
+}
+function Assert-A0603InteractiveConsole {
+ if([Console]::IsInputRedirected){throw 'Ordinary A06-03 requires an interactive console'}
+}
+function Start-A0603Confirmation([string]$step,[string]$guide) {
+ Assert-A0603InteractiveConsole
+ while($null -ne (Read-A0603ConsoleKey)){}
+ Ask "[$step] $guide 관리자 PowerShell 콘솔로 돌아와 이 안내에 대한 Enter를 한 번 누르십시오. Q=건너뛰기, X=중단."
+ Stage-Event $step 'WAIT_ENTER'
+}
+function Test-A0603Confirmation([string]$step) {
+ $key=Read-A0603ConsoleKey
+ if($key -in 'Q','X'){throw [OperationCanceledException]::new("Ordinary A06-03 canceled at $step")}
+ if($key -ne 'Enter'){return $false}
+ Stage-Event $step 'ENTER_RECEIVED'
+ return $true
+}
+function Sample([string]$folder,[string]$wdir,[string]$adir,[switch]$OrdinaryAppWait){
+ $s=$null
+ if($OrdinaryAppWait){
+  $s=Query-D3 -EvidencePath (Join-Path $folder ("AppWaitD3-$(Qpc).json")) -Stage 'ORDINARY_ASIO_APP_WAIT' -OrdinaryAppWait
+ }
+ $r=Routes $folder
+ if(-not($adaptiveShared -or $OrdinaryAppWait)){$s=Query-D3}
+ $now=Qpc;$w=@{};$a=@{};if($wdir){$w=KV (Join-Path $wdir 'LiveReady.txt')};if($adir){$a=KV (Join-Path $adir 'LiveReady.txt')}
  if($s){
   [pscustomobject]@{qpc=$s.Qpc;frequency=$freq;active=$s.Active;generation=$s.Generation;running=$s.Running;online=$s.Online;devices=$s.Devices;revoked=$s.Revoked;wasapi_last=$w.last_pcm_qpc;wasapi_session=$w.session;asio_last=$a.last_pcm_qpc;asio_session=$a.session;asio_epoch=$a.epoch;asio_pid=$a.producer_pid}|Export-Csv -LiteralPath (Join-Path $folder 'D3Snapshots.csv') -Append -NoTypeInformation -Encoding UTF8
-  if($s.Active -gt 0 -and $s.Running -gt 0){'D3 simultaneous active state observed'|Add-Content -LiteralPath (Join-Path $folder 'OwnershipViolation.txt');throw 'D3 ownership invariant violation; stop both apps normally; no next trial'}
+  if(-not $OrdinaryAppWait -and $s.Active -gt 0 -and $s.Running -gt 0){'D3 simultaneous active state observed'|Add-Content -LiteralPath (Join-Path $folder 'OwnershipViolation.txt');throw 'D3 ownership invariant violation; stop both apps normally; no next trial'}
  }
  return [pscustomobject]@{Route=$r;D3=$s;W=$w;A=$a;Now=$now;WFresh=(Fresh $w $now);AFresh=(Fresh $a $now)}
 }
@@ -193,13 +224,95 @@ function Asio-Verified($s,[string]$adir){
  $session=[int]$s.A.session
  if($session -le 0){return $false}
  $peer=KV (Join-Path $adir "Session_$session\Peer.txt")
- if($ordinaryA0603 -and [IO.Path]::GetFileName($peer.producer_path) -ine 'foobar2000.exe'){return $false}
+ if($ordinaryA0603){
+  if($s.A.rate -cne '48000' -or -not $s.A.epoch -or $s.D3.Online -ne 1 -or -not $s.Route.Valid -or
+     $peer.producer_path -ine $ordinaryPlayer -or $s.A.producer_pid -notmatch '^[1-9]\d*$'){return $false}
+  $process=Get-Process -Id ([int]$s.A.producer_pid) -ErrorAction SilentlyContinue
+  if(-not $process -or $process.Path -ine $ordinaryPlayer){return $false}
+ }
  return $peer.expected_module_seen -eq '1' -and [int]$peer.producer_pid -eq [int]$s.A.producer_pid -and $peer.loaded_dll -ieq $dll
+}
+function Get-A0603AppWaitDecision($sample,[string]$adir,[string]$endpointId,[long]$waitStart,[uint64]$generation) {
+ $d=$sample.D3
+ if(-not $sample.Route.Valid -or @($sample.Route.Endpoints|Where-Object Id -IEQ $endpointId).Count -ne 1){
+  return 'REJECT_ROUTE'
+ }
+ $targetActive=@($sample.Route.Sessions|Where-Object {$_.Endpoint -ieq $endpointId -and $_.State -eq 1}).Count -gt 0
+ $reserved=Owner-Present
+ $fresh=$sample.AFresh -and [long]$sample.A.last_pcm_qpc -ge $waitStart
+ if($d.Revoked -or $d.Running -or $targetActive){return 'REJECT_OWNERSHIP'}
+ if(($generation -and $d.Active -ne $generation) -or ($d.Active -and $d.Generation -ne $d.Active)){
+  return 'REJECT_GENERATION'
+ }
+ if($d.Online -eq 0){
+  if($d.Active -or $reserved -or $fresh){return 'REJECT_OFFLINE_CONFLICT'}
+  return 'WAIT_IDLE_OFFLINE'
+ }
+ if($fresh){
+  if(-not $d.Active -or -not $reserved){return 'REJECT_PCM_WITHOUT_OWNER'}
+  if(-not(Asio-Verified $sample $adir)){return 'REJECT_APP_FORMAT_OR_PCM_IDENTITY'}
+  return 'READY'
+ }
+ if($d.Active -or $reserved){return 'WAIT_ASIO_START'}
+ return 'WAIT_IDLE_ONLINE'
 }
 function Wait-Sample([string]$stage,[string]$folder,[string]$wdir,[string]$adir,[scriptblock]$predicate){
  $last=0;while($true){Check-Abort $true;foreach($o in @($script:wProcess,$script:aProcess,$script:d3Process)){if($null -ne $o -and $o.HasExited){throw "Observation helper exited: PID=$($o.Id) exit=$($o.ExitCode)"}};$s=Sample $folder $wdir $adir;if(& $predicate $s){Stage-Event $stage 'READY' "QPC=$($s.Now)";return $s};if((Qpc)-$last -ge 5*$freq){Write-Host "$stage 실제 경로/점유 확인 대기. 준비 시간 제한 없음. Q=미지원/관측불가, X=전체 중단.";$last=Qpc};Start-Sleep -Seconds 1}
 }
 function Gate([string]$dir,$s){Atomic (Join-Path $dir 'GateQpc.txt') ([string]$s.Now);$s|ConvertTo-Json -Depth 7|Set-Content -LiteralPath (Join-Path $dir 'GateEvidence.json') -Encoding UTF8}
+function Wait-A0603App([string]$folder,[string]$adir,[string]$endpointId,[string]$step,[string]$guide,[switch]$Setup) {
+ Start-A0603Confirmation $step $guide
+ $waitStart=Qpc
+ $generation=0
+ $last=''
+ while($true){
+  $confirmed=Test-A0603Confirmation $step
+  if($script:aProcess.HasExited){throw 'ASIO observer exited before admission'}
+  $s=Sample $folder '' $adir -OrdinaryAppWait
+  $decision=Get-A0603AppWaitDecision $s $adir $endpointId $waitStart $generation
+  [pscustomobject]@{Step=$step;Confirmed=$confirmed;Utc=[DateTime]::UtcNow.ToString('o');Qpc=$s.Now;DriverQpc=$s.D3.Qpc;Decision=$decision;
+   PcmQpc=$s.A.last_pcm_qpc;Session=$s.A.session;Epoch=$s.A.epoch;Pid=$s.A.producer_pid;Rate=$s.A.rate}|
+   Export-Csv -LiteralPath (Join-Path $folder 'AppWaitDecisions.csv') -Append -NoTypeInformation -Encoding UTF8
+  if($decision.StartsWith('REJECT_')){throw "Ordinary A06-03 app wait: $decision"}
+  if($Setup -and $decision -eq 'READY'){throw 'Ordinary A06-03 playback started during stopped setup'}
+  if($Setup -and $confirmed -and $decision -in 'WAIT_IDLE_ONLINE','WAIT_IDLE_OFFLINE'){return}
+  if(-not $Setup -and $confirmed -and $decision -eq 'READY'){
+   $script:a0603TestPlayback=$s
+   Stage-Event $Case 'READY' "QPC=$($s.Now)"
+   return $s
+  }
+  if($confirmed){throw "Ordinary A06-03 technical check failed after Enter at $step ($decision)"}
+  if($s.D3.Active){$generation=$s.D3.Active}
+  if($decision -cne $last){Write-Host "[$step] $decision. Q=skip, X=abort.";$last=$decision}
+  Start-Sleep -Seconds 1
+ }
+}
+function Invoke-A0603PlayerStop {
+ Start-Process -FilePath $ordinaryPlayer -ArgumentList '/stop' -WindowStyle Hidden
+}
+function Stop-A0603TestPlayback {
+ if(-not(Owner-Present)){return}
+ $test=$script:a0603TestPlayback
+ if(-not $test -or -not $script:adir){throw 'Recovery hold: active ASIO playback is not attributable to this test'}
+ $players=@(Get-Process -Name foobar2000 -ErrorAction SilentlyContinue)
+ if($players.Count -ne 1 -or $players[0].Id -ne [int]$test.A.producer_pid -or
+    $players[0].Path -ine $ordinaryPlayer -or $players[0].SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId){
+  throw 'Recovery hold: cannot target the one confirmed test player'
+ }
+ $s=Sample (Join-Path $ev 'BeforeAutomaticStop') '' $script:adir
+ if(-not(Asio-Verified $s $script:adir) -or $s.D3.Active -ne $test.D3.Active -or
+    $s.A.session -cne $test.A.session -or $s.A.epoch -cne $test.A.epoch -or $s.A.producer_pid -cne $test.A.producer_pid){
+  throw 'Recovery hold: current playback no longer matches the test session'
+ }
+ Invoke-A0603PlayerStop
+ Stage-Event $Case 'TEST_PLAYER_STOP_REQUESTED' "PID=$($players[0].Id); session=$($s.A.session); generation=$($s.D3.Active)"
+ $deadline=(Qpc)+5*$freq
+ while(Owner-Present){
+  if((Qpc) -ge $deadline){throw 'Recovery hold: test ASIO reservation did not release after Stop'}
+  Start-Sleep -Milliseconds 100
+ }
+ Stage-Event $Case 'TEST_PLAYER_RESERVATION_RELEASED'
+}
 function Start-Observers([string]$folder,[bool]$w,[bool]$a){
  $script:wProcess=$null;$script:aProcess=$null;$script:wdir='';$script:adir=''
  if($w){$script:wdir=Join-Path $folder 'WASAPI';$script:wProcess=Launch $wasObserver ((Quote $script:wdir)+' --observe-natural30-gated '+(Quote $instance)) $folder 'WASAPI';while(-not(Test-Path -LiteralPath (Join-Path $script:wdir 'LiveReady.txt'))){Check-Abort $true;if($script:wProcess.HasExited){throw 'WASAPI observer failed before readiness'};Start-Sleep -Milliseconds 250}}
@@ -483,6 +596,7 @@ function Observe-Window([string]$folder,[bool]$asioOwner,$baseline){
   $baseline=$observed
  }
  Record-FrameEvidence $asioOwner $baseline
+ if($ordinaryA0603 -and (Test-Path -LiteralPath (Join-Path $ownerDir 'GateQpc.txt'))){throw 'Ordinary A06-03 gate was already opened'}
  Gate $ownerDir $baseline
  $done=Join-Path $ownerDir 'WindowDone.txt'
  while(-not(Test-Path -LiteralPath $done)){
@@ -506,6 +620,7 @@ function Observe-Window([string]$folder,[bool]$asioOwner,$baseline){
   Start-Sleep -Milliseconds 500
  }
  if((Get-Content -LiteralPath $done -Raw) -notmatch '(?m)^(wall_clock_complete=1|complete=1)'){throw 'Observer did not report a completed window'}
+ if($ordinaryA0603 -and (Qpc)-$baseline.Now -lt 30*$freq){throw 'Ordinary A06-03 observer ended before the 30-second window'}
  if($shared){
   Stage-Event $Case 'SHARED_ENGINE_QUERY_BEGIN'
   $null=Run $sharedProbe @((Join-Path $ev 'SharedEngineAfter'),'--sh-capability',$instance,[string]$baseline.W.rate,'32') (Join-Path $ev 'SharedEngineAfter.log') -AllowFailure
@@ -550,7 +665,14 @@ function Capture-Trial {
   return
  }
  $asioGuide='foobar2000: select ASIO+DSD : DSDPCM (Sound-Device) and start supported unprotected playback.'
- if($ordinaryA0603){$asioGuide="foobar2000: select ASIO+DSD : DSDPCM (Sound-Device), request 32 frames at 48 kHz if exposed, and loop this PCM fixture: $AdaptiveFixture"}
+ if($ordinaryA0603){
+  Wait-A0603App $folder $script:adir $endpoint.Id 'OUTPUT_WAV_READY' ("1/2. 재생을 정지한 상태로 지정 앱 $ordinaryPlayer 의 Preferences → Playback → Output에서 ASIO+DSD : DSDPCM (Sound-Device)를 선택하고 적용하십시오. 출력 선택을 마치면 콘솔 Enter를 누르십시오.") -Setup
+  $first=Wait-A0603App $folder $script:adir $endpoint.Id 'PLAYBACK_READY' '2/2. 푸바 재생목록에서 Downloads의 준비한 60초 WAV를 맨 처음부터 한 번만 재생한 뒤 콘솔 Enter를 누르십시오. 앱 오류가 표시되면 Enter 대신 Q 또는 X로 이번 실행을 중단하십시오. 관측·시험 재생 정지·안전 확인·원복·게시는 실행기가 처리합니다.'
+  $script:a0603WindowStarted=$true
+  Observe-Window $folder $true $first
+  $script:a0603WindowComplete=$true
+  return
+ }
  $wasGuide='TIDAL: select Sound Device directly, enable Exclusive Mode and request supported unprotected playback.'
  if($asioFirst){Ask $asioGuide}else{Ask $wasGuide}
  $first=Wait-Sample $Case $folder $script:wdir $script:adir $(if($asioFirst){$aReady}else{$wReady})
@@ -605,6 +727,7 @@ function Restore-Field {
  Verify-Package $script:j.Rollback $original 'RecoveryPackage'
  $current=$null
  try{$current=Binding $instance}catch{Write-Warning $_.Exception.Message}
+ $ordinaryRecovery=$ordinaryA0603 -and $script:j.ActivationEnabled -and $script:j.A0603Recovery
  if($OrdinaryA0603RecoveryPeriod){
   $candidate=[pscustomobject]@{Instance='ROOT\MEDIA\0002';SYS='8A98390095820415D6158C33691E04C8459417F9AB3CE2C344B3787D98BC0706';
    INF='BA4AFE7A344234001CCE210E7447C4B398213E3178D4F84CF83869C98F9C1AFA';
@@ -615,7 +738,10 @@ function Restore-Field {
  }
  if($null -eq $current -or -not(Same-Binding $original $current)){
   $state=$null
-  if($OrdinaryA0603RecoveryPeriod){
+  if($OrdinaryA0603RecoveryPeriod -or $ordinaryRecovery){
+   if($ordinaryRecovery -and (-not $current -or -not(Same-Binding $script:j.A0603Recovery.Candidate $current))){
+    throw 'Recovery hold: current binding differs from this journal candidate'
+   }
    $endpoint=Probe 'RecoveryCandidateEndpoint'
    if($endpoint.Id -ine $script:j.CandidateEndpoint.Id){throw 'Recovery hold: journal candidate endpoint changed'}
   }elseif($script:j.KernelVariant -ceq 'AdaptiveShared'){
@@ -635,9 +761,9 @@ function Restore-Field {
   Stop-Observers $Case
   $r=Routes (Join-Path $ev 'BeforeRollbackRoutes')
   $possible=@($script:j.Before.Endpoint.Id,$script:j.CandidateEndpoint.Id)
-  if(-not $state -and -not $OrdinaryA0603RecoveryPeriod){$possible+=(Probe 'PartialInstallEndpoint').Id}
+  if(-not $state -and -not($OrdinaryA0603RecoveryPeriod -or $ordinaryRecovery)){$possible+=(Probe 'PartialInstallEndpoint').Id}
   if(-not $r.Valid -or @($r.Sessions|Where-Object {$_.State -eq 1 -and $_.Endpoint -in $possible}).Count){throw 'Recovery hold: Sound Device sessions active or unverified'}
-  if($OrdinaryA0603RecoveryPeriod){Assert-A0603RecoveryIdle $endpoint}
+  if($OrdinaryA0603RecoveryPeriod -or $ordinaryRecovery){Assert-A0603RecoveryIdle $endpoint -NewRun:$ordinaryRecovery}
   Remove-OwnRegistration
   $null=Run $devcon @('update',(Join-Path $script:j.Rollback 'AudioCodec.inf'),$hw) (Join-Path $ev 'RollbackUpdate.log')
   $null=Wait-Binding $original 'RestoredBinding'
@@ -665,7 +791,9 @@ function Restore-Field {
   $null=Run $wasObserver @((Join-Path $ev 'RecoveryControl'),'--confirm-isolated-control',$instance) (Join-Path $ev 'RecoveryControl.log')
  }
  $null=Wait-Binding $original 'FinalBinding'
- Ask 'Restore app output or exclusive settings changed for this test. Actual routes and priority are audited separately.'
+ if(-not $ordinaryRecovery){
+  Ask 'Restore app output or exclusive settings changed for this test. Actual routes and priority are audited separately.'
+ }
  @{Original=$original;Restored=$restored;Format=$settings.Format;Defaults=$settings.Defaults;ExerciseCase=$script:j.ExerciseCase;
    KernelVariant=$script:j.KernelVariant;
    CoreRecovery=$recovery;ActualAppRoutes='PENDING';ExclusivePriority='PENDING'}|
@@ -733,6 +861,7 @@ $rollbackHashes=@{SYS='423B0D835D128C24CB6F4B5A08F9CF18A5C3127B4D7AE00322534CF0E
 $protectedShared=@{SYS='5DC6A71D9835FF886391C4A820DF06D9E656107305D06E9E3CB887E29F03CFEC';INF='63D5D164013BA557A983195D7F71164A20E1CF43193B83309F4503336B689082';CAT='BA991E8720677EEE2F7E714C2833385D4338F736A44FD073324CA7833AD3F61F'}
 $signer='0E68E3B06A37FF62454387597B7BB463242015CB'
 $hw='ROOT\AudioCodec';$clsid='{81482BB3-3A83-46DF-92E9-39D0526A6FA1}';$name='DSDPCM (Sound-Device)'
+$ordinaryPlayer='D:\11.Music\foobar2000-DarkOne\foobar2000.exe'
 $cls="HKLM:\SOFTWARE\Classes\CLSID\$clsid";$asio="HKLM:\SOFTWARE\ASIO\$name"
 $freq=[Diagnostics.Stopwatch]::Frequency
 $adaptive=[bool]$AdaptiveStage4Tree
@@ -812,6 +941,9 @@ $script:j=$null;$script:madeAsio=$false;$script:madeCls=$false;$script:madeParen
 $script:wProcess=$null;$script:aProcess=$null;$script:d3Process=$null;$traceDir=''
 $run=$null;$ev=$null;$failure=$null;$finish='NOT_STARTED'
 $script:d0Trace=$null
+$script:a0603WindowStarted=$false
+$script:a0603WindowComplete=$false
+$script:a0603TestPlayback=$null
 try{
  $instance=Adapter
  if($Case -ceq 'Recover'){
@@ -828,6 +960,15 @@ try{
   $ev=Join-Path $run 'Evidence'
   $script:j=$recovery
   $script:madeAsio=[bool]$recovery.madeAsio;$script:madeCls=[bool]$recovery.madeCls;$script:madeParent=[bool]$recovery.madeParent
+  if($ordinaryA0603 -and $recovery.A0603Recovery){
+   if($recovery.ExerciseCase -cne 'A06-03' -or $recovery.KernelVariant -cne 'Ordinary' -or
+      $recovery.A0603Recovery.Candidate.Instance -ine $instance -or
+      [IO.Path]::GetFileName($recovery.A0603Recovery.RegisteredDll) -ine 'SoundDeviceAsio.dll'){
+    throw 'Recovery journal has an unexpected ordinary A06-03 identity'
+   }
+   $dll=[string]$recovery.A0603Recovery.RegisteredDll
+   if($script:madeCls -or $script:madeAsio){Check-Hash $dll '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'}
+  }
   if(Get-Process -Name AppObserver,PcmA06Natural30Test,D3Watch,PcmA06ExclusiveMatrixTest -ErrorAction SilentlyContinue){throw 'Recovery hold: close the previous run observers through their stop files before retrying'}
   Restore-Field
   $finish='RECOVERED'
@@ -843,6 +984,10 @@ try{
   $run=Join-Path $runs ($Case+'_'+$stamp)
   $ev=Join-Path $run 'Evidence'
   $null=New-Item -ItemType Directory -Path $ev
+  if($ordinaryA0603){
+   if(-not(Test-Path -LiteralPath $ordinaryPlayer -PathType Leaf)){throw 'The designated foobar2000-DarkOne executable is unavailable'}
+   Assert-A0603InteractiveConsole
+  }
   $original=Binding $instance
   $endpoint=Probe 'OriginalEndpoint'
   $before=Read-Settings 'OriginalSettings' $endpoint
@@ -914,7 +1059,7 @@ try{
     Write-D0Phase 'InstallRecheckPassed' $endpoint.Id
     Assert-D0Budget
    }
-   $script:j=[pscustomobject]@{Run=$run;Original=$original;Before=$before;Rollback=$rollback;CandidateEndpoint=$endpoint;ExerciseCase=$Case;
+   $script:j=[pscustomobject]@{Run=$run;Original=$original;Before=$before;Rollback=$rollback;CandidateEndpoint=$endpoint;ExerciseCase=$Case;A0603Recovery=$null;
     KernelVariant=$variant;ActivationEnabled=$false;
     madeAsio=$false;madeCls=$false;madeParent=$false}
    Save-Journal
@@ -934,6 +1079,7 @@ try{
     Assert-D0Budget
    }
    $script:j.CandidateEndpoint=$endpoint
+   if($ordinaryA0603){$script:j.A0603Recovery=[pscustomobject]@{Candidate=$want;RegisteredDll=$dll}}
    Save-Journal
    if($adaptiveShared){
     if((Read-Settings 'SharedCandidateBeforePlayback' $endpoint).ActiveTarget.Count -or (Owner-Present)){throw 'Shared candidate endpoint is active'}
@@ -969,8 +1115,12 @@ try{
  }
 }catch{
  $failure=$_.Exception.Message
+ if($script:a0603WindowStarted -and -not $script:a0603WindowComplete){$finish='WINDOW_INCOMPLETE'}
  Write-Warning $failure
 }finally{
+ if($ordinaryA0603 -and $Case -ceq 'A06-03' -and $script:j -and $script:j.ActivationEnabled){
+  try{Stop-A0603TestPlayback}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
+ }
  if($script:d0Trace){
   try{Stop-D0Observation}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
  }
