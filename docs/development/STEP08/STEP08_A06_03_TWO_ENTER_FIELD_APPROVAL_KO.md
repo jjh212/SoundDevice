@@ -1,6 +1,6 @@
 # 일반 A06-03 두 번 Enter 현장 독립 승인
 
-**무설치 독립 검증 PASS. 일반 A06-03 현장 1회 승인.** 실행기 리비전 `a025c1c2d094597eb05a34bcd2daf4dfd2522e2c`에 한정한다. 제출 한영 블록과 원격 파일 네 개의 Git blob, 08.1 입력 핀, 현장 Downloads WAV의 SHA-256과 활성 복구 저널 부재를 확인했다. 제출된 A06-03·Recover 무설치 결과를 대조했다. 고정 Git 바이트로 Windows 무설치 검증기 두 개를 별도로 실행해 앱 대기 14건 및 D3·원복 28건을 확인했다. 시험 관리자 드라이버 설치, 실제 재생·Stop·원복·현장 게시의 결과는 이 검토에서 얻지 않았다. [구현 제출 기록](https://github.com/jjh212/SoundDevice/blob/f29cf658a7086913fe7d2fd2daef325acee8e324/docs/development/STEP08/STEP08_A06_03_APP_WAIT_IMPLEMENTATION_EVIDENCE.json) · [이전 HOLD의 수정 diff](https://github.com/jjh212/SoundDevice/commit/a025c1c2d094597eb05a34bcd2daf4dfd2522e2c)
+**무설치 독립 검증 PASS. 일반 A06-03 현장 1회 승인.** 실행기 리비전 `a025c1c2d094597eb05a34bcd2daf4dfd2522e2c`에 한정한다. 제출 한영 블록과 원격 파일 네 개의 Git blob, 08.1 입력 핀, 현장 Downloads WAV의 SHA-256과 활성 복구 저널 부재를 확인했다. 제출된 A06-03·Recover 무설치 결과를 대조했다. 고정 Git 바이트로 Windows 무설치 검증기 두 개를 별도로 실행해 앱 대기 14건 및 D3·원복 29건을 확인했다. 시험 관리자 드라이버 설치, 실제 재생·Stop·원복·현장 게시의 결과는 이 검토에서 얻지 않았다. [구현 제출 기록](https://github.com/jjh212/SoundDevice/blob/f29cf658a7086913fe7d2fd2daef325acee8e324/docs/development/STEP08/STEP08_A06_03_APP_WAIT_IMPLEMENTATION_EVIDENCE.json) · [이전 HOLD의 수정 diff](https://github.com/jjh212/SoundDevice/commit/a025c1c2d094597eb05a34bcd2daf4dfd2522e2c)
 
 1. `1/2` 안내가 나오면 지정 푸바에서 `ASIO+DSD : DSDPCM (Sound-Device)`를 선택하고 콘솔 Enter를 한 번 누른다. 이 단계에서는 재생하지 않는다.
 2. `2/2` 안내가 나오면 Downloads에 이미 준비한 60초 WAV를 처음부터 **한 번 재생한 다음** 콘솔 Enter를 누른다. 실행기는 같은 Enter를 최대 10초 유지한다. Enter 이전 PCM은 관측 창에 포함하지 않는다. 이후 정해진 세션과 실제 48 kHz 공급을 확인하면 30초 창을 한 번 연다.
