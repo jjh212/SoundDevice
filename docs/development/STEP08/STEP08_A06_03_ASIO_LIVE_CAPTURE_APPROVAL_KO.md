@@ -55,6 +55,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -RunRoot $run
 
 실행 `A06-03_20261216-212517_dc0bd594`에서 준비 명령은 `CAPTURE_SUPPORT=READY`를 반환했다. 설계자 화면에서 지정 ASIO+DSD 출력, 48 kHz WAV 재생 진행과 피크미터를 확인했다. 2번은 `CAPTURE=FAIL FRAMES=0 FILE=NONE REASON=CAPTURE_CAPABLE_ASIO_MODULE_NOT_LOADED`로 종료했다. 실행기에서 이 분기는 지정 푸바 PID의 모듈 이름과 경로를 검사한 직후이며 수신기를 시작하기 전이다. 교체 영수증과 HKLM 64비트 ASIO 등록의 InprocServer32 경로를 확인했다. 실패 시 실제 모듈 목록은 기록되지 않았고 사후 확인 시 푸바 프로세스는 없었다. DLL이 당시 어디에 로드됐는지는 미확정이다. 1번 재생 확인을 유지하며 2번은 HOLD다.
 
+## 수정 명령 독립 승인
+
+고정 리비전 `0412ef15bd4dfe4a93e8afa004df280ce3355248`의 인라인 명령과 실행기 blob을 대조했다. Windows PowerShell에서 프로세스 확인 및 소유자 선택 13건을 다시 실행해 통과했다. 설치 DLL, 수신기, 활성 복구 저널, 지정 푸바와 ASIO 호스트의 SHA-256을 확인했다. 기존 설치에서 재생 중인 WAV에 연결하는 2번 캡처 한 번을 승인한다. 지정 푸바 또는 고정 전용 호스트 하나와 동일 수신기 PID 확인을 요구한다. 현장 재생 세션의 실제 로드 주체와 PCM은 승인 시점에 미측정이다. [고정 명령](https://github.com/jjh212/SoundDevice/blob/0412ef15bd4dfe4a93e8afa004df280ce3355248/docs/development/STEP08/STEP08_A06_03_ASIO_LIVE_CAPTURE_COMMAND.md)
+
 ## English summary
 
 One playback-install-bound capture DLL update and one separate live PCM capture are approved. The user starts WAV playback before the capture command. The live capture command was blocked before the receiver started. Capture remains on hold.
