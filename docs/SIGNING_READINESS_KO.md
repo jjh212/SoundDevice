@@ -49,7 +49,7 @@
 | 기관 | 현재 상태 |
 |---|---|
 | SSL.com | 공식 검증 지원 채팅으로 EV 발급 자격 문의를 접수했다. 자동 안내가 왔으며 검증 담당자의 서면 확인을 요청했다. 담당자 답변 대기. [공식 지원](https://www.ssl.com/submit-a-ticket/) |
-| Microsoft | Partner Center에서 Hardware Program 가입 문의 항목을 확인했다. 문의 상세 제출 전 로그인 필요. 접수 전. [Hardware Program 지원](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
+| Microsoft | 로그인한 Partner Center에서 Hardware Program 가입 문의를 열었으나 Enrollment 작업 영역 접근 권한이 없어 접수가 차단됐다. Windows Developer Support의 Microsoft 계정(MSA) 문의 양식을 별도로 확인했다. 해당 양식도 로그인 단계이며 티켓은 미접수다. [Windows Developer Support](https://developer.microsoft.com/en-us/windows/support) · [Hardware Program 지원](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
 
 담당자의 답변이 도착하면 수신일, 적용 조건 및 공개 가능한 요지를 기록한다.
 
