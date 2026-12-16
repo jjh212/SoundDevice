@@ -2,7 +2,7 @@
 
 [English](SIGNING_READINESS.md) | 한국어
 
-상태: 계획 단계. 지원 승인, 신청, 인증서, Microsoft 제출, 서명된 릴리스 없음.
+상태: 신청 전 자격 문의 접수. 기관 승인, 인증서 발급, Microsoft 드라이버 제출 및 서명된 릴리스는 대기 상태.
 
 ## 절대조건
 개인 유지보수자의 사업자등록을 요구하지 않아야 한다. 충족 경로만 초기 및 지속 비용 총액 비교 대상이다. 서명 지원은 수단이며 PCM 정확성 또는 지연 품질을 타협할 이유가 아니다.
@@ -49,7 +49,7 @@
 | 기관 | 현재 상태 |
 |---|---|
 | SSL.com | 공식 검증 지원 채팅으로 EV 발급 자격 문의를 접수했다. 자동 안내가 왔으며 검증 담당자의 서면 확인을 요청했다. 담당자 답변 대기. [공식 지원](https://www.ssl.com/submit-a-ticket/) |
-| Microsoft | 로그인한 Partner Center에서 Hardware Program 가입 문의를 열었으나 Enrollment 작업 영역 접근 권한이 없어 접수가 차단됐다. Windows Developer Support의 Microsoft 계정(MSA) 문의 양식을 별도로 확인했다. 해당 양식도 로그인 단계이며 티켓은 미접수다. [Windows Developer Support](https://developer.microsoft.com/en-us/windows/support) · [Hardware Program 지원](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
+| Microsoft | 2026-12-16 KST, Windows Developer Support의 Microsoft 계정(MSA) 경로에서 Hardware → Enrollment → Enroll as a Developer for Hardware로 문의를 접수했다. 개인 명의 EV의 Hardware Program 신규 가입·인증서 등록·자격 심사 및 WHCP 제작 서명 제출 가능 여부를 서면으로 문의했다. 지원 요청 접수 확인, 담당자 답변 대기. [Windows Developer Support](https://developer.microsoft.com/en-us/windows/support) · [Hardware Program 지원](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
 
 담당자의 답변이 도착하면 수신일, 적용 조건 및 공개 가능한 요지를 기록한다.
 
