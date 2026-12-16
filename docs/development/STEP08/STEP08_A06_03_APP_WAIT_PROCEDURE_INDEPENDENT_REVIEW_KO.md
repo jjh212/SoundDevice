@@ -14,10 +14,10 @@
 1. **출력 장치 선택 → Enter.** ASIO 임시 등록 후 안내를 출력한다. 지정 x64 foobar2000-DarkOne의 `Preferences → Playback → Output`에서 `ASIO+DSD : DSDPCM (Sound-Device)`를 선택하고 적용한 뒤 관리자 PowerShell 창에서 Enter를 누른다. 이 단계에서는 재생과 측정을 시작하지 않는다.
 2. **WAV 1회 재생 → Enter.** 푸바 목록에 이미 올린 Downloads의 `Stage4-48k-stereo.wav`를 처음부터 한 번 재생하고 PowerShell 창에서 Enter를 누른다. 시험 조건은 원래 48 kHz PCM 60초 파일, 변환 DSP 비활성, 반복 없음이다. 새 파일을 열거나 설정을 다시 바꾸도록 요구하지 않는다. Enter가 들어온 뒤에도 지정 앱·PID·로드 DLL·온라인 ASIO 소유권·동일 세션의 48 kHz 신선한 P2를 확인한 경우에만 30초 관측을 한 번 시작한다. 파일 끝이나 공급 중단으로 30초를 채우지 못하면 미완료를 기록한다.
 
-30초 관측이 끝나면 시험 재생의 자연 종료를 기다린다. 설계자에게 정지·푸바 종료·세 번째 Enter를 요구하지 않는다. 실행기가 세션·예약·점유 해제와 기존 원복 관문을 확인한 뒤 원래 드라이버를 복구하고 Full을 게시한다. 플레이리스트가 이어 재생되거나 소유권이 남아 있으면 원복을 강제하지 않고 불충족 상태를 기록한다. 앞 단계의 Enter는 다음 단계에서 재사용하지 않는다. 무설치 검증에서 두 번의 입력 경계, 입력 전 단계 고정, Enter 후 기술 관문 실패, 자연 종료 후 원복 경로를 확인한다.
+30초 관측이 끝나면 시험 재생의 자연 종료를 기다린다. 설계자에게 정지·푸바 종료·세 번째 Enter를 요구하지 않는다. 시험 재생의 자연 종료가 확인되면 별도 유휴 확인 단계나 추가 대기 루프 없이 기존 원복 절차를 호출하고 Full을 게시한다. 드라이버를 교체하기 직전에는 기존 원복 절차가 이미 적용하는 소유권·예약·경로 안전 관문만 사용한다. 이 관문이 충족되지 않으면 기존 HOLD와 저널 보존을 적용한다. 앞 단계의 Enter는 다음 단계에서 재사용하지 않는다. 무설치 검증에서 두 번의 입력 경계, 입력 전 단계 고정, Enter 후 기술 관문 실패, 자연 종료 후 원복 경로를 확인한다.
 
 이 기록은 절차와 구현 범위 승인이다. 새 실행기와 현장 명령은 제출 후 별도 독립 판정 대상이다. 복구 PASS는 계승하고 후보 A06-03 재생은 미측정으로 유지한다.
 
 ## English summary
 
-The procedure is approved for implementation. Only ordinary A06-03 app waiting may continue on a verified idle-offline sample. Strict entry, observation and restoration gates remain. The field run requires a separate approval of the pinned implementation and no-install evidence. There are only two operator actions: select the approved ASIO output and press Enter, then play the prepared WAV once and press Enter. After the measurement the runner waits for natural playback completion and checks idle and restoration gates. No third Enter or manual stop is required.
+The procedure is approved for implementation. Only ordinary A06-03 app waiting may continue on a verified idle-offline sample. Strict entry, observation and restoration gates remain. The field run requires a separate approval of the pinned implementation and no-install evidence. There are only two operator actions: select the approved ASIO output and press Enter, then play the prepared WAV once and press Enter. After natural playback completion the runner invokes the existing restoration procedure directly, with no separate idle-check stage. No third Enter or manual stop is required.
