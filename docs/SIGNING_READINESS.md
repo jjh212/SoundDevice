@@ -49,7 +49,7 @@ The public repository is part of sponsorship preparation. Before applying, verif
 | Provider | Current status |
 |---|---|
 | SSL.com | Submitted an EV issuance eligibility question through the official validation chat. An automated reply arrived and written confirmation from a validation specialist was requested. Specialist response pending. [Official support](https://www.ssl.com/submit-a-ticket/) |
-| Microsoft | Located the Hardware Program enrollment support topic in Partner Center. Sign-in is required before the case details can be submitted. Case not yet submitted. [Hardware Program support](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
+| Microsoft | The signed-in Partner Center account was blocked from opening the Hardware Program enrollment case because it lacks access to the Enrollment workspace. The separate Windows Developer Support Microsoft account (MSA) form prompts for sign-in. No case has been submitted. [Windows Developer Support](https://developer.microsoft.com/en-us/windows/support) · [Hardware Program support](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
 
 Record the date, applicable conditions, and publishable summary once a specialist replies.
 
