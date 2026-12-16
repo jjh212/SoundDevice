@@ -41,7 +41,7 @@ if ($OrdinaryA0603) {
     $evidenceRoot = 'step08/a06-03'
     $evidenceBranch = 'codex/step08-a06-03-field'
     if ($A0603PlaybackInstall) {
-        $inputRevision = 'f549f034963bb02ddcfa2778322354f17d13aab2'
+        $inputRevision = 'f43c3ad57b6cb976f4ba0fbcac638bae287e77e9'
         $inputRoot = 'step08/a06-03/playback-install/inputs'
         $inputManifestBlob = 'a29e942bebacbac2044d62f38bf0ca3f858c5480'
         $helperManifestBlob = $inputManifestBlob
