@@ -39,6 +39,8 @@ function Write-D0TraceAnchor([string]$Phase) {
 }
 function Start-D0Observation {
  $script:d0Trace=[ordered]@{Instance=('SDD0'+[guid]::NewGuid().ToString('N'));Owned=$false;InstallAttempted=$false;
+  InstallRecheck='NOT_REACHED';StartMarker='NOT_ATTEMPTED';EndMarker='NOT_ATTEMPTED';CollectorStatus='NOT_ATTEMPTED';
+  EtlPreserved=$false;HeaderLossCheck='NOT_ATTEMPTED';
   Target='NOT_REACHED';Gate='NOT_REACHED';StartQpc=(Qpc);Trace='PREFLIGHT_UNVERIFIED';Issues=@();Cause='INCONCLUSIVE'}
  $existing=Invoke-D0Tool $wpr @('-status','collectors','-details') 'WprExisting'
  $sessions=Invoke-D0Tool $logman @('query','-ets') 'EtwExisting'
@@ -68,7 +70,8 @@ function Start-D0Observation {
  }
  $script:d0Trace.CaptureStartQpc=Qpc
  $script:d0Trace.Trace='RECORDING'
- try{Write-D0TraceAnchor 'TraceStart'}catch{$script:d0Trace.Issues+='START_MARKER_FAILED';throw}
+ try{Write-D0TraceAnchor 'TraceStart';$script:d0Trace.StartMarker='RECORDED'}
+ catch{$script:d0Trace.StartMarker='FAILED';$script:d0Trace.Issues+='START_MARKER_FAILED';throw}
 }
 function Stop-D0Observation {
  if(-not $script:d0Trace.Owned){return}
@@ -76,16 +79,23 @@ function Stop-D0Observation {
     'OBSERVATION_TIMEOUT' -notin $script:d0Trace.Issues){$script:d0Trace.Issues+='OBSERVATION_TIMEOUT'}
  $startState=$script:d0Trace.Trace
  try{
-  try{Write-D0TraceAnchor 'BeforeRollback'}catch{$script:d0Trace.Issues+='END_MARKER_FAILED'}
+  try{Write-D0TraceAnchor 'BeforeRollback';$script:d0Trace.EndMarker='RECORDED'}
+  catch{$script:d0Trace.EndMarker='FAILED';$script:d0Trace.Issues+='END_MARKER_FAILED'}
+  $script:d0Trace.CollectorStatus='UNVERIFIED'
   try{
    $collectors=Invoke-D0Wpr @('-status','collectors','-details') 'WprFinalCollectors'
-   if($collectors.Exit -ne 0 -or $collectors.Output -notmatch '(?im)^WPR recording is in progress'){
-    $script:d0Trace.Issues+='COLLECTOR_STATUS_UNVERIFIED'
+   $names=[regex]::Matches($collectors.Output,'(?im)^[ \t]*Collector Name[ \t]*:[ \t]*\S')
+   $counts=[regex]::Matches($collectors.Output,'(?im)^[ \t]*Events Lost[ \t]*:[ \t]*[0-9][0-9,]*[ \t]*\r?$')
+   if($collectors.Exit -eq 0 -and $collectors.Output -match '(?im)^WPR recording is in progress'){
+    if($collectors.Output -match '(?im)^[ \t]*(?:Events Lost|Buffers Lost|Dropped event)[ \t]*:[ \t]*[0-9,]*[1-9]'){
+     $script:d0Trace.CollectorStatus='EVENT_LOSS'
+     $script:d0Trace.Issues+='COLLECTOR_LOSS'
+    }elseif($names.Count -gt 0 -and $names.Count -eq $counts.Count){
+     $script:d0Trace.CollectorStatus='VERIFIED_ZERO'
+    }
    }
-   if($collectors.Output -match '(?im)^\s*(?:Events Lost|Buffers Lost|Dropped event)\s*:\s*[1-9]\d*'){
-    $script:d0Trace.Issues+='COLLECTOR_LOSS'
-   }
-  }catch{$script:d0Trace.Issues+='COLLECTOR_STATUS_UNVERIFIED'}
+  }catch{Write-Warning "WPR collector status could not be confirmed: $($_.Exception.Message)"}
+  if($script:d0Trace.CollectorStatus -ceq 'UNVERIFIED'){$script:d0Trace.Issues+='COLLECTOR_STATUS_UNVERIFIED'}
   $stop=Invoke-D0Wpr @('-stop',(Join-Path $ev 'Power.etl')) 'WprStop' 45
   if($stop.Exit -ne 0){throw "WPR Power stop failed ($($stop.Exit))"}
   $script:d0Trace.Owned=$false
@@ -103,25 +113,33 @@ function Stop-D0Observation {
 function Complete-D0Observation {
  if(-not $script:d0Trace){return}
  try{
+  $etl=Join-Path $ev 'Power.etl'
+  $script:d0Trace.EtlPreserved=(Test-Path -LiteralPath $etl -PathType Leaf) -and (Get-Item -LiteralPath $etl).Length -gt 0
   if($script:d0Trace.Trace -ceq 'SAVED'){
-   $etl=Join-Path $ev 'Power.etl'
-   if(-not(Test-Path -LiteralPath $etl -PathType Leaf) -or (Get-Item -LiteralPath $etl).Length -eq 0){
+   if(-not $script:d0Trace.EtlPreserved){
     $script:d0Trace.Trace='ETL_MISSING'
    }else{
     $stats=Invoke-D0Tool $xperf @('-i',$etl,'-a','tracestats') 'PowerTraceStats' 30
     $buffers=[regex]::Match($stats.Output,'(?im)^\s*Total # Lost Buffers\s*:\s*(\d+)\s*$')
     $events=[regex]::Match($stats.Output,'(?im)^\s*Total # Lost Events\s*:\s*(\d+)\s*$')
     if($stats.Exit -ne 0 -or -not $buffers.Success -or -not $events.Success){
+     $script:d0Trace.HeaderLossCheck='UNVERIFIED'
      $script:d0Trace.Trace='LOSS_UNVERIFIED'
     }else{
      $script:d0Trace.LostBuffers=[long]$buffers.Groups[1].Value
      $script:d0Trace.LostEvents=[long]$events.Groups[1].Value
-     $script:d0Trace.Trace=if($script:d0Trace.LostBuffers -or $script:d0Trace.LostEvents -or
-       'COLLECTOR_LOSS' -in $script:d0Trace.Issues){'EVENT_LOSS'}else{'CAPTURED'}
+     $script:d0Trace.HeaderLossCheck=if($script:d0Trace.LostBuffers -or $script:d0Trace.LostEvents){'EVENT_LOSS'}else{'VERIFIED_ZERO'}
+     $script:d0Trace.Trace=if($script:d0Trace.HeaderLossCheck -ceq 'EVENT_LOSS' -or $script:d0Trace.CollectorStatus -ceq 'EVENT_LOSS'){
+      'EVENT_LOSS'
+     }elseif($script:d0Trace.StartMarker -cne 'RECORDED' -or $script:d0Trace.EndMarker -cne 'RECORDED' -or
+             $script:d0Trace.CollectorStatus -cne 'VERIFIED_ZERO'){
+      'CAPTURED_UNVERIFIED'
+     }else{'CAPTURED'}
     }
    }
   }
  }catch{
+  $script:d0Trace.HeaderLossCheck='UNVERIFIED'
   $script:d0Trace.Trace='LOSS_UNVERIFIED'
   throw
  }finally{

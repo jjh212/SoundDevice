@@ -66,6 +66,19 @@ function Binding([string]$id){
  return [pscustomobject]@{Instance=$id;PublishedInf=$p;Store=$dir;SYS=$sys;INF=$inf;CAT=$cat;ServicePath=$path;Evidence='installed file identity, not loaded-memory attestation'}
 }
 function Same-Binding($a,$b){return $a.Instance -ieq $b.Instance -and $a.SYS -ieq $b.SYS -and $a.INF -ieq $b.INF -and $a.CAT -ieq $b.CAT}
+function Assert-CandidateInstallReady([string]$Label,$Original,$Before,$Endpoint,[string]$Instance) {
+ $ready=Read-Settings $Label $Endpoint
+ if(-not(Same-Binding $Original (Binding $Instance)) -or $ready.ActiveTarget.Count -or
+    $ready.Format -cne $Before.Format -or (Owner-Present) -or
+    (Test-Path -LiteralPath $cls) -or (Test-Path -LiteralPath $asio)){
+  throw 'Host changed after preflight; candidate was not installed'
+ }
+ foreach($role in $Before.Defaults){
+  if(@($ready.Defaults|Where-Object {$_.Role -eq $role.Role -and $_.Id -ieq $role.Id}).Count -ne 1){
+   throw 'Default route changed after preflight; candidate was not installed'
+  }
+ }
+}
 function Wait-Binding($want,[string]$label,[switch]$ObserveD0){$last='';for($i=0;$i -lt 20;$i++){if($ObserveD0){Assert-D0Budget};try{$got=Binding $want.Instance;if(Same-Binding $got $want){$got|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $ev "$label.json") -Encoding UTF8;return $got}}catch{$last=$_.Exception.Message};Start-Sleep -Seconds 1};throw "Binding not confirmed: $label $last"}
 function Verify-Package([string]$dir,$want,[string]$label){foreach($k in @('SYS','INF','CAT')){Check-Hash (Join-Path $dir ('AudioCodec.'+$k.ToLowerInvariant())) $want.$k};foreach($ext in @('sys','cat')){$p=Join-Path $dir ('AudioCodec.'+$ext);$s=Get-AuthenticodeSignature -LiteralPath $p;if($s.Status -ne 'Valid' -or $s.SignerCertificate.Thumbprint -ine $signer){throw "Signer mismatch: $label $ext"};$null=Run $signtool @('verify','/pa','/v',$p) (Join-Path $ev "$label-$ext.verify.log")};foreach($ext in @('sys','inf')){$null=Run $signtool @('verify','/pa','/v','/c',(Join-Path $dir 'AudioCodec.cat'),(Join-Path $dir ('AudioCodec.'+$ext))) (Join-Path $ev "$label-$ext.catalog.log")}}
 function Read-D3Snapshot { [SdD3Query]::Read() }
@@ -788,23 +801,22 @@ try{
    $candidate=if($useOrdinary){New-OrdinaryPackage}else{[pscustomobject]@{Path=$traced;SYS=$traceHashes.SYS;INF=$traceHashes.INF;CAT=$traceHashes.CAT}}
    Verify-Package $candidate.Path $candidate 'Candidate'
    $candidate|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'CandidatePackage.json') -Encoding UTF8
-   $ready=Read-Settings 'BeforeCandidateUpdate' $endpoint
-   if(-not(Same-Binding $original (Binding $instance)) -or $ready.ActiveTarget.Count -or
-      $ready.Format -cne $before.Format -or (Owner-Present) -or
-      (Test-Path -LiteralPath $cls) -or (Test-Path -LiteralPath $asio)){
-    throw 'Host changed after preflight; candidate was not installed'
-   }
-   foreach($role in $before.Defaults){
-    if(@($ready.Defaults|Where-Object {$_.Role -eq $role.Role -and $_.Id -ieq $role.Id}).Count -ne 1){
-     throw 'Default route changed after preflight; candidate was not installed'
-    }
-   }
+   Assert-CandidateInstallReady 'BeforeCandidateUpdate' $original $before $endpoint $instance
    if($adaptiveShared){
     if(-not $AdaptiveFixture -or -not(Test-Path -LiteralPath $AdaptiveFixture -PathType Leaf)){throw 'Generated Stage 4 PCM fixture required'}
     Copy-Item -LiteralPath $AdaptiveFixture -Destination (Join-Path $ev 'Stage4-48k-stereo.wav')
     @{SHA256=(Hash $AdaptiveFixture);Rate=48000;Channels=2;Encoding='PCM16'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'PlaybackFixture.json') -Encoding UTF8
    }
-   if($d0Diagnostic){Start-D0Observation;Assert-D0Budget}
+   if($d0Diagnostic){
+    Start-D0Observation
+    Assert-D0Budget
+    $script:d0Trace.InstallRecheck='REJECTED_OR_UNVERIFIED'
+    Write-D0Phase 'InstallRecheckStarted' $endpoint.Id
+    Assert-CandidateInstallReady 'AfterTraceBeforeCandidateUpdate' $original $before $endpoint $instance
+    $script:d0Trace.InstallRecheck='PASS'
+    Write-D0Phase 'InstallRecheckPassed' $endpoint.Id
+    Assert-D0Budget
+   }
    $script:j=[pscustomobject]@{Run=$run;Original=$original;Before=$before;Rollback=$rollback;CandidateEndpoint=$endpoint;ExerciseCase=$Case;
     KernelVariant=$variant;ActivationEnabled=$false;
     madeAsio=$false;madeCls=$false;madeParent=$false}
