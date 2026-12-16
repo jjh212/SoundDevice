@@ -6,6 +6,9 @@
 #include "SimPeakMeter.h"
 #include "keyworddetector.h"
 #include "PcmDelivery.h"
+#if defined(SDPCM_ADAPTIVE_SUPPLY)
+#include "AdaptiveSupplyPolicy.h"
+#endif
 
 #define HNSTIME_PER_MILLISECOND 10000
 
@@ -259,6 +262,10 @@ protected:
     bool                m_H32RefillDeferred = false;
     ULONGLONG           m_H32SelectedHns = 0;
     ULONGLONG           m_H32PeakDebtHns = 0;
+#if defined(SDPCM_ADAPTIVE_SUPPLY)
+    sdpcm_adaptive::SupplyControl m_AdaptiveSupply;
+    bool                m_AdaptiveReturned = false;
+#endif
     LARGE_INTEGER       m_PerformanceCounterFrequency;
     LARGE_INTEGER       m_CurrentPacketStart;
     LARGE_INTEGER       m_LastPacketStart;
