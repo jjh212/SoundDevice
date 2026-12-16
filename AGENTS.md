@@ -53,6 +53,14 @@ Maintain a publicly buildable independent project and documented public PCM inte
 - Keep meaningful records in research/, experiments/ and docs/; store small redistributable evidence in the repository, and large public evidence through stable versioned artifacts with SHA-256 and retrieval instructions. Reports are bilingual; raw evidence is shared.
 - Adopt a method only with evidence that it meets the mandatory bit-perfect constraint and has the best measured latency among tested valid candidates under equivalent conditions. Unmeasured candidates remain open; do not claim a global optimum from a limited experiment.
 
+## 7-2. Automatic chat handoff upon task completion
+
+Designer approved · 2026-12-16 KST. Automatic sending is triggered by **completion** of the assigned task. Work in progress, interim checks, and waits for materials or tests do not trigger a completion handoff. Report progress through the existing process.
+
+- **Implementer → verifier.** Once the assigned implementation or correction and the checks required of the implementer are complete, publish the verification request in a pinned GitHub commit and automatically send it to the designated verifier chat immediately. Independent verification follows this handoff.
+- **Verifier → implementer.** Once the requested verification scope is complete and its disposition and next authorized correction or implementation task are settled, publish the verdict and directive in a pinned GitHub commit and automatically send the directive to the designated implementer chat immediately. Verification remains in progress while evidence needed for the disposition is pending. If the completed disposition yields no follow-up task, record the verification closeout.
+- Send the task title, the actual request or directive, the target source SHA and pinned Git link. This section records the designer's permission to send completion handoffs between the two designated role chats. When chat permissions permit sending, do not reconfirm each handoff. Check the delivery result and avoid duplicate sends. If the chat or sending permission blocks delivery, report the pinned Git link and the delivery failure.
+
 ## 8. Candidate screening and actual testing
 Use the following sequence to narrow research and testing, reusing existing published research, implementation and verification evidence rather than repeating established work.
 
