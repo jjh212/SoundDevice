@@ -1,0 +1,79 @@
+{
+  "Stage": 3,
+  "Design": "0d0e7aff65a1985f9281af9372a9c9dcab66445b",
+  "FixedReferences": {
+    "Shared": "277573779fe0a0fab1560ccfd28f4319241c65ad",
+    "Exclusive": "40c1af2506a141348081195d11a6f4a7741f7967",
+    "ASIO": "673b95817cc1512c1aec3f3ca0f73aea0223e145"
+  },
+  "WasapiAdaptivePolicyBlob": "9f08da7f7c052e44d5a91ede0a1c22b2cad2c2db",
+  "WasapiUnchangedPcmContractBlob": "4635c4f17110a094595bc2a0a93dab2aa759f5d4",
+  "WasapiBuilds": [
+    {
+      "Name": "SharedAdaptive",
+      "Source": "af974039c17d4f8d83240c7a182f3317be138324",
+      "SourceBlobs": 64,
+      "SourceArchiveSHA256": "D1951FD055C53AAB5ABD8760F1E6B49FA7499399DAB1E7256C52CDFD998606A3",
+      "CandidateAdaptive": true,
+      "Trace": true,
+      "SYS": "D7EA8BE898CF1157EC91FEB641D9548FACB161705C3021639B582B4EA98D359E",
+      "BuildLogSHA256": "9E288C7BCD312AEDFEBB1C6FDE2FADB43FE793E956FF48FA0225E21230D576C4",
+      "BinlogSHA256": "0B1EECA6FA2820847B7C400902270B3A7D881871C6136CA570E9C2C297626D05",
+      "Signing": "NOT_RUN",
+      "Runtime": "NOT_MEASURED"
+    },
+    {
+      "Name": "ExclusiveAdaptive",
+      "Source": "1882a64cc357c39b05aa04cc6e0fd31883b06577",
+      "SourceBlobs": 68,
+      "SourceArchiveSHA256": "B7AC3405813B252E4574F8B82FCB44B3390590743CC605FACCDEFFCDC4502FA5",
+      "CandidateAdaptive": true,
+      "Trace": true,
+      "SYS": "A3DFA95A9525FAEDB8AFB5D70ACA02B9B19925EE9211EF64DF99E2B8925C93D3",
+      "BuildLogSHA256": "2931E9935DB6B40A7C18E45BD93CAD1D31E515B4836059345CACC5C5E91A4323",
+      "BinlogSHA256": "676521C86C1EF5A916ADECD021735E2A0AB436E348C0EC698B8EC00B965787DE",
+      "Signing": "NOT_RUN",
+      "Runtime": "NOT_MEASURED"
+    },
+    {
+      "Name": "ExclusiveFixed",
+      "Source": "1882a64cc357c39b05aa04cc6e0fd31883b06577",
+      "SourceBlobs": 68,
+      "SourceArchiveSHA256": "B7AC3405813B252E4574F8B82FCB44B3390590743CC605FACCDEFFCDC4502FA5",
+      "CandidateAdaptive": false,
+      "Trace": true,
+      "SYS": "6800080100141AEE9945448CAF12BE952D9182B680C4730293691AF2193B361A",
+      "BuildLogSHA256": "F128FE49252728CB3ACE3531B5053C0D4740D635DFC4405636D211DA901AB959",
+      "BinlogSHA256": "067A366843E013B31910FAC2BC6B4DEC3A520CD2FBD84D07347F88452B29B977",
+      "Signing": "NOT_RUN",
+      "Runtime": "NOT_MEASURED"
+    }
+  ],
+  "CommonPolicyTest": {
+    "Output": "PASS: 1000 epoch resets, warm-up, fallback and fixed-cap bounds",
+    "LogSHA256": "E027E20F40F33416982916B0F5E3394678133F99820CA884982B48C1B24124E6"
+  },
+  "ASIO": {
+    "PrivateSource": "6134f8cb579a71529cd42beccc936a80dd11c0be",
+    "PrivateAdaptiveBuildInputsBlob": "018da050a356150abbc0f670e39b6219290e5af3",
+    "SourceFilesVerified": 25,
+    "SDKVersion": "2.3.5",
+    "Builds": [
+      {
+        "Flag": "ON",
+        "UnsignedDLL": "0D27528D698F52826F05F8FB094FD1FF87ABF96C2AA55093A296FD1973C42564",
+        "LogSHA256": "808DA82D57C4E577E464F492D00367D1D3483286EF08D65FDCB6DF7A60C8EF82"
+      },
+      {
+        "Flag": "OFF",
+        "UnsignedDLL": "1DA8942125F413C0F5FAF81C586E29A76E91D3C4AEF2BAEEC5556DA24AA58C99",
+        "LogSHA256": "9F3D029C763155B8A6D09D805EB738C333EBBC290F7748CD9F568A93E81609BE"
+      }
+    ],
+    "AdaptiveExportPresentOnlyWhenEnabled": true,
+    "OfflinePassed": 5
+  },
+  "Signing": "NOT_RUN",
+  "Installation": "NOT_RUN",
+  "Runtime": "NOT_MEASURED"
+}
