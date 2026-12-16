@@ -185,10 +185,31 @@ struct TraceData {
     uint64_t session = 0;
     std::vector<std::array<uint32_t,26>> boundary;
     uint64_t boundaryMalformed = 0;
+#ifdef SDPCM_SH03_AUDIT
+    std::map<uint64_t, uint64_t> completion, writeCost;
+    uint64_t completionMalformed = 0;
+#endif
 };
 static TraceData* reading = nullptr;
 static VOID WINAPI onP1(PEVENT_RECORD e) {
     if (!reading || !IsEqualGUID(e->EventHeader.ProviderId, G2)) return;
+#ifdef SDPCM_SH03_AUDIT
+    const auto id = e->EventHeader.EventDescriptor.Id;
+    if (id == 4 || id == 5) {
+        try {
+            std::array<uint64_t, 3> words{};
+            if (e->UserDataLength != sizeof(words)) {
+                ++reading->completionMalformed;
+                return;
+            }
+            std::memcpy(words.data(), e->UserData, sizeof(words));
+            auto& target = id == 4 ? reading->completion : reading->writeCost;
+            if (words[0] != reading->session || !target.emplace(words[1], words[2]).second)
+                ++reading->completionMalformed;
+        } catch (...) { ++reading->completionMalformed; }
+        return;
+    }
+#endif
     if (e->EventHeader.EventDescriptor.Id == 3) {
         try {
             std::array<uint32_t,26> words{};
@@ -241,6 +262,21 @@ static TraceData loadP1(const fs::path& path, uint64_t session) {
     reading = nullptr;
     CloseTrace(h);
     win(rc, "ProcessTrace P1");
+#ifdef SDPCM_SH03_AUDIT
+    std::ofstream markers(path.parent_path() / L"SH03Completion.csv");
+    markers << "session_id,record_seq,pre_wdf_qpc,marker_write_ticks\n";
+    for (const auto& kv : data.completion) {
+        markers << session << ',' << kv.first << ',' << kv.second << ',';
+        const auto sample = data.writeCost.find(kv.first);
+        if (sample != data.writeCost.end()) markers << sample->second;
+        markers << '\n';
+    }
+    std::ofstream markerHealth(path.parent_path() / L"SH03CompletionHealth.txt");
+    markerHealth << "malformed_or_duplicate=" << data.completionMalformed << '\n';
+    markers.close();
+    markerHealth.close();
+    if (!markers || !markerHealth) throw std::runtime_error("SH03 completion trace write");
+#endif
     for (auto& kv : data.records) {
         auto& r = kv.second;
         uint32_t offset = 0;

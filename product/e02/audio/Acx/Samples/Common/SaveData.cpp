@@ -98,6 +98,27 @@ void SdPcmTraceBoundary(const ULONG* words, ULONG count)
     desc.Size = count * sizeof(ULONG);
     (void)EtwWrite(SdLabHandle, &event, nullptr, 1, &desc);
 }
+
+// Emit only after WDF returns so this write cannot delay the completion call.
+// Keep metadata separate from the PCM ABI and sample the write cost sparingly.
+void SdPcmTraceCompletion(ULONGLONG session, ULONGLONG sequence, ULONGLONG before)
+{
+    static const EVENT_DESCRIPTOR completion = {4,0,0,4,0,0,1};
+    static const EVENT_DESCRIPTOR cost = {5,0,0,4,0,0,1};
+    if (!SdLabHandle || !EtwEventEnabled(SdLabHandle, &completion)) return;
+
+    const bool sample = (sequence & 1023) == 0;
+    ULONGLONG words[] = {session, sequence, before};
+    EVENT_DATA_DESCRIPTOR desc{};
+    desc.Ptr = (ULONGLONG)(ULONG_PTR)words;
+    desc.Size = sizeof(words);
+    const ULONGLONG start = sample ? KeQueryPerformanceCounter(nullptr).QuadPart : 0;
+    const NTSTATUS status = EtwWrite(SdLabHandle, &completion, nullptr, 1, &desc);
+    if (sample && NT_SUCCESS(status)) {
+        words[2] = KeQueryPerformanceCounter(nullptr).QuadPart - start;
+        (void)EtwWrite(SdLabHandle, &cost, nullptr, 1, &desc);
+    }
+}
 #endif
 
 #define SAVEDATA_POOLTAG  'TDVS'

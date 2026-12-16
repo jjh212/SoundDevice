@@ -4,6 +4,10 @@
 #include "public.h"
 #include "PcmDelivery.h"
 
+#if defined(SDPCM_SYNTHETIC_TRACE)
+void SdPcmTraceCompletion(ULONGLONG session, ULONGLONG sequence, ULONGLONG before);
+#endif
+
 using namespace sdpcm;
 namespace sdpcm_impl {
 // Candidate STEP05-07 cap: 384kHz stereo 32-bit at the fixed HQ 100ms target.
@@ -178,8 +182,15 @@ void Terminate(ControlContext* c, State state, Reason reason,
     WdfWorkItemEnqueue(c->drain);
 }
 void CompleteOwned(ControlContext* c, WDFREQUEST request, NTSTATUS status,
-                   ULONG_PTR bytes, bool published, ULONG frames) {
+                   ULONG_PTR bytes, bool published, ULONG frames
+#if defined(SDPCM_SYNTHETIC_TRACE)
+                   , ULONGLONG* before = nullptr
+#endif
+                   ) {
     // Never complete an IRP under gLock. In-flight ownership persists until completion returns.
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    if (before) *before = KeQueryPerformanceCounter(nullptr).QuadPart;
+#endif
     WdfRequestCompleteWithInformation(request, status, bytes);
     Lock guard;
     if (published) {
@@ -873,6 +884,9 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
     ULONG_PTR written = 0;
     NTSTATUS result = STATUS_CANCELLED;
     bool published = false;
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    ULONGLONG session = 0, sequence = 0, before = 0;
+#endif
     {
         Lock guard;
         if (!s->packetCount || s->packetCount > 2) return;
@@ -1002,6 +1016,8 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
         h.avg_bytes_per_sec = s->format.avgBytesPerSec;
         c->status.state = StateRunning;
 #if defined(SDPCM_SYNTHETIC_TRACE)
+        session = h.session_id;
+        sequence = h.record_seq;
         if(s->diagPackets<=4 || s->diagPackets%64==0 || h.flags || h.record_seq==0)
             SOURCE_DIAG(s,DiagAccepted,packet,h.payload_bytes,h.flags,(ULONG)h.record_seq,STATUS_SUCCESS);
         SdPcmTraceP1(h, payload); // test-build only; actual validated P1, before user-buffer copy
@@ -1031,5 +1047,13 @@ void PcmPublish(PcmSource* s, ULONG packet, const UCHAR* payload) {
             if (h.flags & Eos) Terminate(c, StateEnded, ReasonEos);
         }
     }
-    if (request) CompleteOwned(c, request, result, written, published, frames);
+    if (request) CompleteOwned(c, request, result, written, published, frames
+#if defined(SDPCM_SYNTHETIC_TRACE)
+                              , published ? &before : nullptr
+#endif
+                              );
+#if defined(SDPCM_SYNTHETIC_TRACE)
+    // Log after publishing bookkeeping releases gLock and copyIdle.
+    if (published) SdPcmTraceCompletion(session, sequence, before);
+#endif
 }
