@@ -91,6 +91,12 @@ STEP 01 개발 기반 36/36 소스 인수 PASS 및 단계 진행 승인 `2725fdc
 
 STEP 09에서 실제 패키지의 해당 명칭 정보를 반영하고 STEP 10에서 설치된 Windows 장치 및 드라이버의 실제 표시 정보와 배포 문서를 독립 확인한다. 새 개발 단계나 예산 변경은 없다.
 
+### 동일 장치의 우선권과 앱 표기 — FIXED
+
+- **ASIO와 WASAPI 간 점유(D3).** 같은 Sound Device에서 먼저 정상 활성화된 API가 점유를 유지한다. 후발 API 요청은 기존 재생을 보존하며 정상 거부한다. ASIO는 단일 클라이언트로 동작한다. 점유 해제 후에는 새 세션(epoch)으로 시작할 수 있다. 다른 물리 DAC는 독립적으로 동작한다. [A06 점유 확정 근거](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/ASIO/A06_OWNERSHIP_AND_INTEGRATED_COMPLETION_DIRECTIVE_KO.md)
+- **WASAPI 내부.** Windows의 독점 모드 허용 및 독점 우선 설정을 따른다. 독점 우선이 허용되면 독점 요청이 공유 스트림을 선점할 수 있다. 앱 직접 지정과 Windows 기본 출력으로 들어오는 공유 경로는 같은 공유 믹서를 사용하며, 앱 직접 지정에 별도 우선권을 부여하지 않는다. [Windows 독점 모드 정책](https://learn.microsoft.com/en-us/windows/win32/coreaudio/exclusive-mode-streams)
+- **앱 표기.** ASIO와 WASAPI에는 동일한 공식 장치명 `DSDPCM (Sound-Device)`를 사용한다. 장치와 모드를 따로 고르는 UI나 안내에서는 장치명을 한 번 표시하고, 모드를 `ASIO`, `WASAPI 독점`, `WASAPI 공유`로 구분한다. 한 목록에 함께 표시하는 경우에는 공식 장치명에 모드만 덧붙인다. `시스템 기본 출력`은 Windows 기본 장치를 따르는 경로다. Native ASIO는 Windows 기본 출력 목록에 별도 장치로 등록하지 않는다. 외부 앱의 표시 형식은 해당 앱이 정하며, 사용 안내에는 확인된 실제 표기를 사용한다. [기존 장치명 및 경로 정의](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/ASIO/RHYTHM_GAME_CONTRACT_KO.md)
+
 ## 10. 문서 계층 및 적용
 최상위 확정 목적함수 → 전체 구현지시서 → 일정표 → 일정별 구현지시서. 본 문서는 전체 제품 계약이며 세부 일정·예산·기술 방법을 임의 확정하지 않는다. 기존 연구 원본과 STEP 01 승인 이력은 보존한다. 종전 STEP 02의 공유 취득 강제는 개정 목적함수에 따라 실행 지시로 사용하지 않는다. 개정 일정표와 해당 단계 지시서에 따라 개발을 진행한다. 본 문서 등록은 신규 시험·빌드·설치 또는 성능 PASS가 아니다.
 
