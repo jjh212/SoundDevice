@@ -16,6 +16,15 @@ Retain the product objective and STEP 01–10 completion criteria. ASIO, WASAPI 
 
 Cumulative mode results apply within the scope of their evidence. Judge final package integration from evidence for that package. Carry forward E02 R-series, SUB, HQ and U01 evidence. Adaptive supply research follows the shared success baseline freeze and adds no prerequisite to product test distribution. [Adaptive research roadmap](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/TRANSIT_ADAPTIVE_RESEARCH_ROADMAP.md)
 
+## Adaptive supply development order
+
+1. Confirm the four modes' 32-frame-reference pass evidence and carry forward existing approvals.
+2. Record the variables and adopted mode-specific values in Git.
+3. Develop adaptive T/x and automatic variable control from that inventory.
+4. Test the adaptive implementation against each mode's approved baseline.
+
+Keep the schedule, experiments, implementation, tests and review evidence in remote Git. [Variable baseline](https://github.com/jjh212/SoundDevice/blob/b14b5b61d559e9c1099f50a7e0718ecfb14903a0/docs/development/STEP08/ADAPTIVE_SUPPLY_VARIABLE_BASELINE_KO.md)
+
 ---
 
 2026-12-10 KST, amended purpose reflected. [Approved purpose](../README.md) → [Overall implementation directive](IMPLEMENTATION_DIRECTIVE.md) → this schedule → per-step directives. Retain the existing 10 steps and reduce the maximum work budget from 18 to 12 hours by additional designer instruction. Retain completion criteria. Preserve the [original schedule](https://github.com/jjh212/SoundDevice/blob/a43591c6f8e9b29d1228fc215ac8ef0a6980bd88/docs/E02_DEVELOPMENT_SCHEDULE.md) and [research closure](../research/R003_E02_64_CLOSURE.md) as history. This is product development, not candidate exploration research.
