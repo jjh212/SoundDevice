@@ -110,7 +110,7 @@ $checks.OneEnterAdmitsLatePcmOnce='PASS'
 
 Reset-Input @('NONE','Enter') @($idle,$starting,$starting)
 $script:advanceOnSleep=5*$freq
-Expect-Error {Wait-A0603App $OutputRoot $script:adir 'candidate' 'PLAYBACK_READY' 'fixture'} '*startup timed out after Enter'
+Expect-Error {Wait-A0603App $OutputRoot $script:adir 'candidate' 'PLAYBACK_READY' 'fixture'} '*startup timed out after confirmation'
 Assert (@($script:events -like '*:READY').Count -eq 0 -and -not(Test-Path -LiteralPath $gatePath)) 'Startup timeout reached admission'
 $checks.StartupTimeoutDoesNotOpenWindow='PASS'
 

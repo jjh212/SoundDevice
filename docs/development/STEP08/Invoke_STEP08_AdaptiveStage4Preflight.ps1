@@ -8,6 +8,7 @@ param(
     [string]$FieldRoot = 'D:\SoundDeviceLab\STEP08_AdaptiveStage4_Field',
     [switch]$CheckFieldInputs,
     [switch]$OrdinaryA0603,
+    [string]$A0603AutoControl,
     [ValidatePattern('^[A-Za-z0-9-]+_\d{8}-\d{6}_[a-f0-9]{8}$')]
     [string]$PublishRun
 )
@@ -20,6 +21,9 @@ $helperRoot = 'step08/adaptive-stage4/helpers'
 $helperManifestBlob = '59374964fdb0a24066eda3ecbf77d1cb67ff7170'
 $evidenceRoot = 'step08/adaptive-stage4'
 $evidenceBranch = 'codex/step08-adaptive-stage4-field'
+if ($A0603AutoControl -and (-not $OrdinaryA0603 -or $FieldCase -cne 'A06-03' -or $PublishRun)) {
+    throw 'Automatic controller is only for a new ordinary A06-03'
+}
 if ($OrdinaryA0603) {
     if ($CheckTransitions -or ($FieldCase -and $FieldCase -notin 'A06-03','Recover') -or (-not $FieldCase -and -not $PublishRun)) {
         throw 'Ordinary staging is for A06-03, its recovery or publication only'
@@ -319,6 +323,7 @@ function Invoke-FieldCase([string]$FieldCase) {
     if ($OrdinaryA0603) {
         $options.Remove('AdaptiveStage4Tree')
         $options.OrdinaryA0603Tree=$ordinaryTree
+        if ($A0603AutoControl) { $options.A0603AutoControl=$A0603AutoControl }
     }
     if ($FieldCase.EndsWith('-Fixed')) { $options.AdaptiveFixedControl=$true }
     if (($OrdinaryA0603 -and $FieldCase -ceq 'A06-03') -or
@@ -334,6 +339,13 @@ function Invoke-FieldCase([string]$FieldCase) {
             }
             $fixture = $prepared
             Write-Host "APP_PLAYBACK_FIXTURE=$fixture SHA256=$((Get-FileHash -LiteralPath $fixture).Hash)"
+            if ($A0603AutoControl) {
+                $player='D:\11.Music\foobar2000-DarkOne\foobar2000.exe'
+                if ((Get-FileHash -LiteralPath $player).Hash -cne 'C9B869BF1855D0D2D996307FBA1BE307A5571A9C8522B6C212547C3B42BADB56') {
+                    throw 'Designated automatic player identity differs'
+                }
+                Write-Host "A0603_AUTO_CONTROL=$A0603AutoControl"
+            }
         }
         $options.AdaptiveFixture=$fixture
     }

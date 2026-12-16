@@ -13,7 +13,8 @@ param(
  [switch]$AdaptiveCheckOnly,
  [switch]$OrdinaryA0603RecoveryPeriod,
  [string]$AdaptiveReceiptPointer,
- [string]$AdaptiveFixture
+ [string]$AdaptiveFixture,
+ [string]$A0603AutoControl
 )
 $ErrorActionPreference='Stop'
 Add-Type -TypeDefinition @'
@@ -192,13 +193,58 @@ function Read-A0603ConsoleKey {
 function Assert-A0603InteractiveConsole {
  if([Console]::IsInputRedirected){throw 'Ordinary A06-03 requires an interactive console'}
 }
+function New-A0603AutoRequest([string]$step,[string]$guide) {
+ $script:autoRequest=[ordered]@{
+  RunId=(Split-Path -Leaf $run);Step=$step;Nonce=[guid]::NewGuid().ToString('N')
+  Player=$ordinaryPlayer;PlayerSHA256=$ordinaryPlayerHash
+  Wav=$AdaptiveFixture;WavSHA256=$ordinaryWavHash;Output='ASIO+DSD : DSDPCM (Sound-Device)'
+  Pid=$script:autoPlayerId;Guide=$guide;IssuedUtc=[DateTime]::UtcNow.ToString('o')
+ }
+ $script:autoStepDeadline=(Qpc)+120*$freq
+ $json=$script:autoRequest|ConvertTo-Json
+ Atomic (Join-Path $ev "$step-AutoRequest.json") $json
+ Atomic (Join-Path $A0603AutoControl 'Request.json') $json
+ Stage-Event $step 'WAIT_AUTO_CONTROLLER'
+}
+function Read-A0603AutoConfirmation([string]$step) {
+ $request=$script:autoRequest
+ if(-not $request -or $request.Step -cne $step){throw 'Ordinary A06-03 controller stage mismatch'}
+ if((Qpc) -ge $script:autoStepDeadline){throw "Ordinary A06-03 controller timed out at $step"}
+ $responsePath=Join-Path $A0603AutoControl ($request.Nonce+'.json')
+ if(-not(Test-Path -LiteralPath $responsePath -PathType Leaf)){return $false}
+ $json=Get-Content -Raw -LiteralPath $responsePath
+ Atomic (Join-Path $ev "$step-AutoResponse.json") $json
+ $response=$json|ConvertFrom-Json
+ if($response.RunId -cne $request.RunId -or $response.Step -cne $step -or $response.Nonce -cne $request.Nonce){
+  throw 'Ordinary A06-03 controller response did not match the current request'
+ }
+ if($response.Status -ceq 'ABORT'){throw "Ordinary A06-03 controller canceled $step"}
+ if($response.Status -cne 'CONFIRMED' -or $response.Pid -notmatch '^[1-9]\d*$' -or
+    $response.Player -ine $ordinaryPlayer -or $response.Wav -ine $AdaptiveFixture -or
+    ($step -ne 'CONTROLLER_READY' -and $response.Output -cne $request.Output) -or
+    ($step -eq 'PLAYBACK_READY' -and $response.Playback -cne 'PLAYING_ONCE') -or
+    ($step -ne 'PLAYBACK_READY' -and $response.Playback -cne 'STOPPED')){
+  throw 'Ordinary A06-03 controller confirmation identity mismatch'
+ }
+ $processes=@(Get-Process -Name foobar2000 -ErrorAction SilentlyContinue)
+ if($processes.Count -ne 1 -or $processes[0].Id -ne [int]$response.Pid -or
+    $processes[0].Path -ine $ordinaryPlayer -or $processes[0].SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId -or
+    ($script:autoPlayerId -and $processes[0].Id -ne $script:autoPlayerId)){
+  throw 'Ordinary A06-03 controller cannot identify one designated player in this session'
+ }
+ $script:autoPlayerId=$processes[0].Id
+ Stage-Event $step 'AUTO_CONTROLLER_CONFIRMED' "PID=$script:autoPlayerId"
+ return $true
+}
 function Start-A0603Confirmation([string]$step,[string]$guide) {
+ if($A0603AutoControl){New-A0603AutoRequest $step $guide;return}
  Assert-A0603InteractiveConsole
  while($null -ne (Read-A0603ConsoleKey)){}
  Ask "[$step] $guide 관리자 PowerShell 콘솔로 돌아와 이 안내에 대한 Enter를 한 번 누르십시오. Q=건너뛰기, X=중단."
  Stage-Event $step 'WAIT_ENTER'
 }
 function Test-A0603Confirmation([string]$step) {
+ if($A0603AutoControl){return (Read-A0603AutoConfirmation $step)}
  $key=Read-A0603ConsoleKey
  if($key -in 'Q','X'){throw [OperationCanceledException]::new("Ordinary A06-03 canceled at $step")}
  if($key -ne 'Enter'){return $false}
@@ -229,6 +275,7 @@ function Asio-Verified($s,[string]$adir){
      $peer.producer_path -ine $ordinaryPlayer -or $s.A.producer_pid -notmatch '^[1-9]\d*$'){return $false}
   $process=Get-Process -Id ([int]$s.A.producer_pid) -ErrorAction SilentlyContinue
   if(-not $process -or $process.Path -ine $ordinaryPlayer){return $false}
+  if($A0603AutoControl -and $process.Id -ne $script:autoPlayerId){return $false}
  }
  return $peer.expected_module_seen -eq '1' -and [int]$peer.producer_pid -eq [int]$s.A.producer_pid -and $peer.loaded_dll -ieq $dll
 }
@@ -281,7 +328,7 @@ function Wait-A0603App([string]$folder,[string]$adir,[string]$endpointId,[string
   if($decision.StartsWith('REJECT_')){throw "Ordinary A06-03 app wait: $decision"}
   if($Setup -and $decision -eq 'READY'){throw 'Ordinary A06-03 playback started during stopped setup'}
   if($Setup -and $confirmed -and $decision -in 'WAIT_IDLE_ONLINE','WAIT_IDLE_OFFLINE'){return}
-  if($startupDeadline -and (Qpc) -ge $startupDeadline){throw 'Ordinary A06-03 playback startup timed out after Enter'}
+  if($startupDeadline -and (Qpc) -ge $startupDeadline){throw 'Ordinary A06-03 playback startup timed out after confirmation'}
   if(-not $Setup -and $confirmed -and $decision -eq 'READY'){
    $script:a0603TestPlayback=$s
    Stage-Event $Case 'READY' "QPC=$($s.Now)"
@@ -672,8 +719,8 @@ function Capture-Trial {
  }
  $asioGuide='foobar2000: select ASIO+DSD : DSDPCM (Sound-Device) and start supported unprotected playback.'
  if($ordinaryA0603){
-  Wait-A0603App $folder $script:adir $endpoint.Id 'OUTPUT_WAV_READY' ("1/2. 재생을 정지한 상태로 지정 앱 $ordinaryPlayer 의 Preferences → Playback → Output에서 ASIO+DSD : DSDPCM (Sound-Device)를 선택하고 적용하십시오. 출력 선택을 마치면 콘솔 Enter를 누르십시오.") -Setup
-  $first=Wait-A0603App $folder $script:adir $endpoint.Id 'PLAYBACK_READY' '2/2. 푸바 재생목록에서 Downloads의 준비한 60초 WAV를 맨 처음부터 한 번만 재생한 뒤 콘솔 Enter를 누르십시오. 앱 오류가 표시되면 Enter 대신 Q 또는 X로 이번 실행을 중단하십시오. 관측·시험 재생 정지·안전 확인·원복·게시는 실행기가 처리합니다.'
+  Wait-A0603App $folder $script:adir $endpoint.Id 'OUTPUT_WAV_READY' ("1/2. 재생을 정지한 상태로 지정 앱 $ordinaryPlayer 의 Preferences → Playback → Output에서 ASIO+DSD : DSDPCM (Sound-Device)를 선택하고 적용하십시오.") -Setup
+  $first=Wait-A0603App $folder $script:adir $endpoint.Id 'PLAYBACK_READY' '2/2. 푸바 재생목록에서 Downloads의 준비한 60초 WAV를 맨 처음부터 한 번만 재생하십시오. 관측·시험 재생 정지·안전 확인·원복·게시는 실행기가 처리합니다.'
   $script:a0603WindowStarted=$true
   Observe-Window $folder $true $first
   $script:a0603WindowComplete=$true
@@ -868,10 +915,15 @@ $protectedShared=@{SYS='5DC6A71D9835FF886391C4A820DF06D9E656107305D06E9E3CB887E2
 $signer='0E68E3B06A37FF62454387597B7BB463242015CB'
 $hw='ROOT\AudioCodec';$clsid='{81482BB3-3A83-46DF-92E9-39D0526A6FA1}';$name='DSDPCM (Sound-Device)'
 $ordinaryPlayer='D:\11.Music\foobar2000-DarkOne\foobar2000.exe'
+$ordinaryPlayerHash='C9B869BF1855D0D2D996307FBA1BE307A5571A9C8522B6C212547C3B42BADB56'
+$ordinaryWavHash='EF00C741E5F70F6C59422CADDD885BECEB588D8892B6C1CF359BBAE5A2789CAA'
 $cls="HKLM:\SOFTWARE\Classes\CLSID\$clsid";$asio="HKLM:\SOFTWARE\ASIO\$name"
 $freq=[Diagnostics.Stopwatch]::Frequency
 $adaptive=[bool]$AdaptiveStage4Tree
 $ordinaryA0603=[bool]$OrdinaryA0603Tree
+if($A0603AutoControl -and (-not $ordinaryA0603 -or $Case -cne 'A06-03' -or $OrdinaryA0603RecoveryPeriod)){
+ throw 'Automatic controller is restricted to a new ordinary A06-03 run'
+}
 if($OrdinaryA0603RecoveryPeriod -and (-not $ordinaryA0603 -or $Case -cne 'Recover')){
  throw 'The endpoint-period recovery switch is restricted to ordinary Recover'
 }
@@ -950,6 +1002,7 @@ $script:d0Trace=$null
 $script:a0603WindowStarted=$false
 $script:a0603WindowComplete=$false
 $script:a0603TestPlayback=$null
+$script:autoPlayerId=0
 try{
  $instance=Adapter
  if($Case -ceq 'Recover'){
@@ -992,7 +1045,17 @@ try{
   $null=New-Item -ItemType Directory -Path $ev
   if($ordinaryA0603){
    if(-not(Test-Path -LiteralPath $ordinaryPlayer -PathType Leaf)){throw 'The designated foobar2000-DarkOne executable is unavailable'}
-   Assert-A0603InteractiveConsole
+   if($A0603AutoControl){
+    Check-Hash $ordinaryPlayer $ordinaryPlayerHash
+    Check-Hash $AdaptiveFixture $ordinaryWavHash
+    $control=Get-Item -LiteralPath $A0603AutoControl
+    if(-not $control.PSIsContainer -or ($control.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+       @(Get-ChildItem -LiteralPath $A0603AutoControl -Force).Count){
+     throw 'Automatic controller directory must be newly created, empty and local'
+    }
+    New-A0603AutoRequest 'CONTROLLER_READY' 'Identify the designated stopped player and prepared WAV before any driver change.'
+    while(-not(Read-A0603AutoConfirmation 'CONTROLLER_READY')){Start-Sleep -Milliseconds 250}
+   }else{Assert-A0603InteractiveConsole}
   }
   $original=Binding $instance
   $endpoint=Probe 'OriginalEndpoint'
