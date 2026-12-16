@@ -1,7 +1,8 @@
 # Program 1 installs only the pinned user-mode measurement binaries.
 [CmdletBinding()]
-param([switch]$CheckOnly)
+param([switch]$CheckOnly,[switch]$StopEvidence)
 $ErrorActionPreference='Stop'
+if($StopEvidence){. (Join-Path $PSScriptRoot 'A0603StopEvidenceKit.ps1')}
 $MeterInput=[ordered]@{
  Revision='9750747baf9c866dee7a196616f30f9f59de7eb4'
  Source='69986038c10e650b687e7f1f7deb63a7a7fddb2e'
@@ -44,7 +45,10 @@ function Get-MeterRun {
  $journal=Join-Path $lab 'ActiveRecovery.json'
  Confirm-MeterHash $journal 'DD0D19E51E0B68427B75F38516F118D4CA63D8FDA0E44BF93A28DDDC144F0A15'
  $dll=Join-Path $run 'SoundDeviceAsio.dll'
- Confirm-MeterHash $dll $MeterInput.Dll
+ $current=(Get-FileHash -LiteralPath (Get-MeterItem $dll).FullName).Hash
+ if($current -cne $MeterInput.Dll -and (!$StopEvidence -or $current -cne $A0603StopKit.Dll)){
+  throw "REGISTERED_DLL_SHA256_MISMATCH $dll"
+ }
  Confirm-MeterHash (Join-Path $run 'SoundDeviceAsio.Capture128.dll') $MeterInput.BaselineDll
  Confirm-MeterHash (Join-Path $run 'SoundDeviceAsio.PlaybackOnly.dll') 'BE9E4C79EF35BE33B32BA37EB7736F44F93C02B64D00254291BF68C1719EC8CA'
  $clsid='{81482BB3-3A83-46DF-92E9-39D0526A6FA1}'
@@ -54,11 +58,12 @@ function Get-MeterRun {
  return $run
 }
 
-function Get-MeterInputs([string]$checkout) {
- $revision=$MeterInput.Revision
+function Get-MeterInputs([string]$checkout,$kit=$MeterInput) {
+ $revision=$kit.Revision
  $remote='https://github.com/jjh212/SoundDevice-Evidence.git'
- $root='step08/a06-03/preferred32/input'
- $names=@('Manifest.json','SoundDeviceAsio.dll','A0603Capture.exe','Read_A0603StartupTrace.exe')
+ $root=if($kit.Root){$kit.Root}else{'step08/a06-03/preferred32/input'}
+ $collector=if($kit.Root){'A0603StopCapture.exe'}else{'A0603Capture.exe'}
+ $names=@('Manifest.json','SoundDeviceAsio.dll',$collector,'Read_A0603StartupTrace.exe')
  $paths=@($names|ForEach-Object{"$root/$_"})
  Invoke-MeterGit init --quiet $checkout
  Invoke-MeterGit -C $checkout fetch --quiet --no-tags --depth=1 $remote $revision
@@ -71,18 +76,18 @@ function Get-MeterInputs([string]$checkout) {
   }
  }
  $inputs=Join-Path $checkout $root
- if((Invoke-MeterGit hash-object --no-filters -- (Join-Path $inputs 'Manifest.json')) -cne $MeterInput.ManifestBlob){
+ if((Invoke-MeterGit hash-object --no-filters -- (Join-Path $inputs 'Manifest.json')) -cne $kit.ManifestBlob){
   throw 'CANDIDATE_MANIFEST_MISMATCH'
  }
  return $inputs
 }
 
-function Confirm-MeterInputs([string]$inputs,$files) {
+function Confirm-MeterInputs([string]$inputs,$files,$kit=$MeterInput) {
  $manifestPath=Get-MeterItem (Join-Path $inputs 'Manifest.json')
  $manifest=Get-Content -Raw -LiteralPath $manifestPath.FullName | ConvertFrom-Json
- $hashes=@{'SoundDeviceAsio.dll'=$MeterInput.Dll}
+ $hashes=@{'SoundDeviceAsio.dll'=$kit.Dll}
  foreach($name in $files.Keys){$hashes[$name]=$files[$name]}
- if($manifest.Schema -ne 1 -or $manifest.Source -cne $MeterInput.Source -or
+ if($manifest.Schema -ne 1 -or $manifest.Source -cne $kit.Source -or
     $manifest.Files.Count -ne $hashes.Count -or @(Compare-Object @($hashes.Keys) @($manifest.Files.Name) -CaseSensitive).Count){
   throw 'CANDIDATE_MANIFEST_INVALID'
  }
@@ -92,6 +97,57 @@ function Confirm-MeterInputs([string]$inputs,$files) {
    throw "CANDIDATE_MANIFEST_FILE_MISMATCH $($row.Name)"
   }
   Confirm-MeterHash $path $hashes[$row.Name]
+ }
+}
+
+function Get-StopEvidenceDllAction([string]$run,$kit) {
+ $dll=Join-Path $run 'SoundDeviceAsio.dll'
+ $backup=Join-Path $run 'SoundDeviceAsio.PreStopEvidence.dll'
+ $current=(Get-FileHash -LiteralPath (Get-MeterItem $dll).FullName).Hash
+ if($current -ceq $kit.Dll){Confirm-MeterHash $backup $MeterInput.Dll;return 'REUSE'}
+ if($current -cne $MeterInput.Dll -or (Test-Path -LiteralPath $backup)){
+  throw 'STOP_EVIDENCE_DLL_OR_BACKUP_MISMATCH'
+ }
+ return 'REPLACE'
+}
+
+function Enter-StopEvidenceColdInstall {
+ $lockPath=Join-Path $env:USERPROFILE 'Downloads\SoundDeviceLab\AudioCodecFieldUpdate.lock'
+ $null=Get-MeterItem (Split-Path -Parent $lockPath) -Directory
+ if(Test-Path -LiteralPath $lockPath){$null=Get-MeterItem $lockPath}
+ $lock=[IO.File]::Open($lockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+ $reservation=$null
+ try{
+  $created=$false
+  $reservation=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,
+   'Local\DSDPCM-ASIO-A02-81482BB3',[ref]$created)
+  if(!$created -or (Get-Process -Name foobar2000,ASIOhost64,ASIOhost32 -ErrorAction SilentlyContinue)){
+   throw 'CLOSE_FOOBAR_AND_ASIO_HOST_BEFORE_INSTALL'
+  }
+  return [ordered]@{Lock=$lock;Reservation=$reservation}
+ }catch{
+  if($reservation){$reservation.Dispose()}
+  $lock.Dispose()
+  throw
+ }
+}
+
+function Install-StopEvidenceDll([string]$run,[string]$inputs,$kit) {
+ if((Get-StopEvidenceDllAction $run $kit) -ceq 'REUSE'){return}
+ $guard=Enter-StopEvidenceColdInstall
+ $stage=Join-Path $run ('.StopEvidenceDll-'+[guid]::NewGuid().ToString('N')+'.tmp')
+ $dll=Join-Path $run 'SoundDeviceAsio.dll'
+ $backup=Join-Path $run 'SoundDeviceAsio.PreStopEvidence.dll'
+ try{
+  if((Get-StopEvidenceDllAction $run $kit) -ceq 'REUSE'){return}
+  Copy-Item -LiteralPath (Join-Path $inputs 'SoundDeviceAsio.dll') -Destination $stage
+  Confirm-MeterHash $stage $kit.Dll
+  [IO.File]::Replace($stage,$dll,$backup)
+  Confirm-MeterHash $dll $kit.Dll
+  Confirm-MeterHash $backup $MeterInput.Dll
+ }finally{
+  try{if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Force}}
+  finally{$guard.Reservation.Dispose();$guard.Lock.Dispose()}
  }
 }
 
@@ -139,12 +195,21 @@ function Invoke-MeterProgram([switch]$CheckOnly) {
  $status=1
  try{
   $run=Get-MeterRun
-  $inputs=Get-MeterInputs $checkout
-  $files=[ordered]@{'A0603Capture.exe'=$MeterInput.Collector;
-   'Read_A0603StartupTrace.exe'=$MeterInput.Decoder}
-  Confirm-MeterInputs $inputs $files
-  $support=Join-Path $run 'Preferred32Support'
-  $count=Install-MeterFiles $support $inputs $files -CheckOnly:$CheckOnly
+  if($StopEvidence){
+   $inputs=Get-MeterInputs $checkout $A0603StopKit
+   $files=[ordered]@{'A0603StopCapture.exe'=$A0603StopKit.Collector;'Read_A0603StartupTrace.exe'=$A0603StopKit.Decoder}
+   Confirm-MeterInputs $inputs $files $A0603StopKit
+   $support=Join-Path $run 'StopEvidenceSupport'
+   $dllAction=Get-StopEvidenceDllAction $run $A0603StopKit
+   $count=Install-MeterFiles $support $inputs $files -CheckOnly:$CheckOnly
+   if(!$CheckOnly){Install-StopEvidenceDll $run $inputs $A0603StopKit}
+  }else{
+   $inputs=Get-MeterInputs $checkout
+   $files=[ordered]@{'A0603Capture.exe'=$MeterInput.Collector;'Read_A0603StartupTrace.exe'=$MeterInput.Decoder}
+   Confirm-MeterInputs $inputs $files
+   $support=Join-Path $run 'Preferred32Support'
+   $count=Install-MeterFiles $support $inputs $files -CheckOnly:$CheckOnly
+  }
   $status=0
  }catch{
   Write-Host "PROGRAM1_INSTALL=FAIL REASON=$($_.Exception.Message)"
@@ -160,7 +225,10 @@ function Invoke-MeterProgram([switch]$CheckOnly) {
   }
  }
  if(!$status){
-  if($CheckOnly){Write-Host "PROGRAM1_CHECK=PASS MISSING=$count METER_DIR=$support"}
+  if($CheckOnly){
+   $detail=if($StopEvidence){" DLL_ACTION=$dllAction"}else{''}
+   Write-Host "PROGRAM1_CHECK=PASS MISSING=$count METER_DIR=$support$detail"
+  }
   else{Write-Host "PROGRAM1_INSTALL=PASS METER_DIR=$support"}
  }
  return $status
