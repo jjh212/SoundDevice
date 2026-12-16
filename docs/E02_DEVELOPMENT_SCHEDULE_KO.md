@@ -1,6 +1,23 @@
 # Sound Device — 제품 개발 일정표
 [English](E02_DEVELOPMENT_SCHEDULE.md) | 한국어
 
+## 현행 진행 순서 — 2026-12-16 KST 설계자 승인
+
+제품 목적과 STEP 01~10 완료 조건을 유지한다. 다음 작업은 SH03 진단과 종료 판정이다. 다음 표가 아래 초기 상태표와 12월 16일 인수 문서의 이전 재개 순서를 대체한다. 아래 12시간은 기존 WASAPI 계획의 작업 예산으로 보존한다. ASIO 및 후속 통합을 포함한 잔여 완료 시점은 확정되지 않았다. [기존 검증자 인수인계](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/CAPTURE_HANDOVER_20261216_KO.md)
+
+| 범위 | 확인된 상태와 고정 근거 | 남은 작업 |
+|---|---|---|
+| STEP 01~04 | 성공 소스 인수, R20 직접 취득 범위, 공개 PCM 계약 설계와 정상 독립 수신 근거 승인. [STEP 01~04 검증 기록](https://github.com/jjh212/SoundDevice/blob/f5dfa7d9b6f96e127f575ac2de858ec0b0693b17/docs/development/README_KO.md) | 기존 승인을 계승한다. 원본 보존·독립 확인 OPEN은 기존 기록에서 추적하고, 최종 변경 경로의 동작을 확인한다. |
+| STEP 05~07 | 68f 비례 기준 8주파수×180초, PCM16 stereo 독점 이벤트 실측 P01 8/8. [독립 검증](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/STEP05/PROBLEM_REFINEMENT/FINAL_RESULT_KO.md) | 유효 증거를 재사용하고 최종 후보에서 영향받은 포맷·연속성·수명주기·부하·복구 범위를 확인한다. U01-R2 고부하 실패 이력은 보존한다. |
+| STEP 08 — 공유 SH03 | SH01 H32 성공 정책 누적 8/8. SH02 동일 계측 SYS PCM exact 8/8, 종합 5 PASS·3 HOLD. 선택적 lead R2 미채택, 원시 Full 독립 검증 OPEN. [개정 SH03 지시서](https://github.com/jjh212/SoundDevice/blob/d64e6c736bd0ad1fa8d218361290e67dcf264f7f/docs/development/STEP08/SH03_P2_DELIVERY_BOUNDARY_DIRECTIVE_KO.md) | 기존 자료로 먼저 분석한다. 필요한 경우 48 kHz float32 stereo H=S=32f 30초 단일 조건에서 전달 경계를 계측하고 종료 또는 최소 개선안을 판정한다. 공유 H32 승격은 이후 독립 판정에서 결정한다. |
+| STEP 08 — 골든·통합·호환성 | ASIO v1.1.0과 WASAPI 독점 v1.0.0 알고리즘 각각 누적 P01 32/32. 기존 앱 공유·Windows 공유 68f 성공본 보존. [골든 관리대장](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/CAPTURE_MODE_GOLDEN_REGISTRY_KO.md) | SH03 판정 후 승인 정책과 실제 통합 소스·SYS·DLL 신원을 고정한다. H32 승격 근거가 부족하면 기존 68f 공유 기준의 시험 배포 적용 여부를 설계자가 결정한다. A06-03~06의 ASIO 실제 재생·양방향 선점 유지와 후발 거부·해제 후 새 epoch 공급, 일반 빌드 런타임 및 STEP 08 잔여 앱·라우팅·포맷 전환을 확인한다. 기존 성공 증거와 통합 변경 영향에 따라 필요한 실측만 추가한다. [ASIO 세부 일정](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/ASIO/SCHEDULE_KO.md) |
+| STEP 09 | 최종 패키지 대기. [STEP 09 지시서](https://github.com/jjh212/SoundDevice/blob/f5dfa7d9b6f96e127f575ac2de858ec0b0693b17/docs/development/STEP09/DIRECTIVE_KO.md) | 승인된 최종 소스로 Release x64 테스트 서명 패키지를 구성하고 공개 계약·독립 수신기·설치/제거 안내와 서명·카탈로그·해시를 확인한다. |
+| STEP 10 | 최종 시험 릴리스 대기. [STEP 10 지시서](https://github.com/jjh212/SoundDevice/blob/f5dfa7d9b6f96e127f575ac2de858ec0b0693b17/docs/development/STEP10/DIRECTIVE_KO.md) | 동일 패키지의 설치·장치 로드·무손실 공급·정상 종료·제거를 확인한 뒤 다운로드 파일, 신원·해시·시험 제약을 등록하고 독립 검증을 완료한다. 정식 배포 서명과 정식 릴리스는 별도 승인 범위다. |
+
+모드별 누적 성공은 각 근거의 시험 범위에 적용한다. 동일 최종 패키지의 통합 판정은 그 패키지의 증거에 근거한다. E02 R계열·SUB·HQ·U01 자료는 기존 증거로 계승한다. 적응형 공급 연구는 공유 성공 기준 동결 이후의 연구 일정에 두며 제품 시험 배포의 선행 조건으로 추가하지 않는다. [적응형 연구 계획](https://github.com/jjh212/SoundDevice/blob/d05e74a7e042467c29eec0d27e0b6f4f949ed71b/docs/development/TRANSIT_ADAPTIVE_RESEARCH_ROADMAP_KO.md)
+
+---
+
 2026-12-10 KST, 목적함수 개정 반영. [확정 목적함수](../README_KO.md) → [전체 구현지시서](IMPLEMENTATION_DIRECTIVE_KO.md) → 본 일정표 → 일정별 구현지시서. 기존 10 STEP을 유지하며 설계자 추가 지시로 최대 작업 예산을 18시간에서 12시간으로 축소한다. 완료 조건은 유지한다. [기존 일정 원본](https://github.com/jjh212/SoundDevice/blob/a43591c6f8e9b29d1228fc215ac8ef0a6980bd88/docs/E02_DEVELOPMENT_SCHEDULE_KO.md)과 [연구 종료](../research/R003_E02_64_CLOSURE_KO.md)는 역사 기록으로 보존한다. 후보 탐색 연구가 아닌 제품 개발 일정이다.
 
 ## 1. 전체 목적함수
