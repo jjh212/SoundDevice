@@ -1,0 +1,25 @@
+{
+  "RunnerCommit": "a7b9cd94797b857e486382e5a3f73cc8005caac9",
+  "Stage4RunnerBlob": "748151c5e8f1bc9631a1b3f675682ed12e514924",
+  "A06RunnerBlob": "98f3f85e14863071fe53eaa39af313ac7dac5f65",
+  "CandidateInputsUnchanged": "dcf3300d6d791474522d2e4afff045d2a89553af",
+  "Mock": {
+    "RunId": "MockP01_20261216-192000_91c2d8a5",
+    "PrivateRemoteCommit": "470d7018f7f123283e747a5d53cdef1f63796925",
+    "PublicationManifestGitBlob": "1ef7089451a4e7ad7205419290ba0307bd2b6942",
+    "PublicationManifestSHA256": "4A4B67A83E5FE2EBBFE8F78F4910ACDC5AC101808BC547F70DFD1EBABF845954",
+    "VolumeLimitForMockBytes": 4096,
+    "VerifiedVolumes": 15,
+    "VerifiedPublishedMembers": 18,
+    "VerifiedExtractedOriginals": 6,
+    "InterruptedAfterFirstBatch": true,
+    "PublishOnlyRetryPassed": true,
+    "RepeatedPublishSameRemoteCommit": true
+  },
+  "TamperedVolumeRejectedBeforeGitPublication": true,
+  "ReadOnlyPinnedBilingualBootstrap": "PASS",
+  "ExistingA06Preflight": "PASS",
+  "FieldSigning": "NOT_RUN",
+  "FieldInstallation": "NOT_RUN",
+  "FieldPlayback": "NOT_RUN"
+}
