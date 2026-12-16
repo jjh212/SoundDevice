@@ -265,8 +265,13 @@ function Wait-A0603App([string]$folder,[string]$adir,[string]$endpointId,[string
  $waitStart=Qpc
  $generation=0
  $last=''
+ $confirmed=$false
+ $startupDeadline=0
  while($true){
-  $confirmed=Test-A0603Confirmation $step
+  if(-not $confirmed){
+   $confirmed=Test-A0603Confirmation $step
+   if($confirmed -and -not $Setup){$startupDeadline=(Qpc)+10*$freq}
+  }else{Check-Abort $true}
   if($script:aProcess.HasExited){throw 'ASIO observer exited before admission'}
   $s=Sample $folder '' $adir -OrdinaryAppWait
   $decision=Get-A0603AppWaitDecision $s $adir $endpointId $waitStart $generation
@@ -276,12 +281,13 @@ function Wait-A0603App([string]$folder,[string]$adir,[string]$endpointId,[string
   if($decision.StartsWith('REJECT_')){throw "Ordinary A06-03 app wait: $decision"}
   if($Setup -and $decision -eq 'READY'){throw 'Ordinary A06-03 playback started during stopped setup'}
   if($Setup -and $confirmed -and $decision -in 'WAIT_IDLE_ONLINE','WAIT_IDLE_OFFLINE'){return}
+  if($startupDeadline -and (Qpc) -ge $startupDeadline){throw 'Ordinary A06-03 playback startup timed out after Enter'}
   if(-not $Setup -and $confirmed -and $decision -eq 'READY'){
    $script:a0603TestPlayback=$s
    Stage-Event $Case 'READY' "QPC=$($s.Now)"
    return $s
   }
-  if($confirmed){throw "Ordinary A06-03 technical check failed after Enter at $step ($decision)"}
+  if($Setup -and $confirmed){throw "Ordinary A06-03 technical check failed after Enter at $step ($decision)"}
   if($s.D3.Active){$generation=$s.D3.Active}
   if($decision -cne $last){Write-Host "[$step] $decision. Q=skip, X=abort.";$last=$decision}
   Start-Sleep -Seconds 1

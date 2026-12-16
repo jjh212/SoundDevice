@@ -44,6 +44,7 @@ function Start-Sleep {
  param($Seconds,$Milliseconds)
  $script:sleeps++
  if($script:sleeps -gt 20){throw 'Fixture wait did not terminate'}
+ $script:qpc+=$script:advanceOnSleep
  if($script:finishWindow){
   $script:qpc=$script:windowStart+30*$freq
   'wall_clock_complete=1'|Set-Content -LiteralPath (Join-Path $script:adir 'WindowDone.txt')
@@ -64,6 +65,7 @@ function Reset-Input($keys,$samples) {
  $script:qpc=100
  $script:reserved=$false
  $script:sampleError=$null
+ $script:advanceOnSleep=0
  $script:a0603TestPlayback=$null
 }
 function Expect-Error([scriptblock]$action,[string]$message){
@@ -99,11 +101,22 @@ $baseline=Wait-A0603App $OutputRoot $script:adir 'candidate' 'PLAYBACK_READY' 'f
 Assert ($script:sleeps -eq 1 -and @($script:events -like '*:READY').Count -eq 1 -and
  -not(Test-Path -LiteralPath $gatePath)) 'PCM alone opened the window or admitted more than once'
 $checks.PlaybackWaitDiscardsBufferedEnter='PASS'
+$starting=New-Sample 1 5 $false
+Reset-Input @('NONE','Enter') @($idle,$starting,$ready)
+$late=Wait-A0603App $OutputRoot $script:adir 'candidate' 'PLAYBACK_READY' 'fixture'
+Assert ($late -eq $ready -and $script:sleeps -eq 2 -and @($script:events -like '*ENTER_RECEIVED').Count -eq 1 -and
+ @($script:events -like '*:READY').Count -eq 1 -and -not(Test-Path -LiteralPath $gatePath)) 'Late PCM needed a second Enter or admitted repeatedly'
+$checks.OneEnterAdmitsLatePcmOnce='PASS'
+
+Reset-Input @('NONE','Enter') @($idle,$starting,$starting)
+$script:advanceOnSleep=5*$freq
+Expect-Error {Wait-A0603App $OutputRoot $script:adir 'candidate' 'PLAYBACK_READY' 'fixture'} '*startup timed out after Enter'
+Assert (@($script:events -like '*:READY').Count -eq 0 -and -not(Test-Path -LiteralPath $gatePath)) 'Startup timeout reached admission'
+$checks.StartupTimeoutDoesNotOpenWindow='PASS'
 
 foreach($fixture in @(
  @{Name='OfflineConflict';Sample=(New-Sample 0 5 $true);Message='*REJECT_OFFLINE_CONFLICT'},
- @{Name='WrongFormat';Sample=(New-Sample 1 5 $true '1536000');Message='*REJECT_APP_FORMAT_OR_PCM_IDENTITY'},
- @{Name='NoPcm';Sample=$idle;Message='*technical check failed after Enter*'}
+ @{Name='WrongFormat';Sample=(New-Sample 1 5 $true '1536000');Message='*REJECT_APP_FORMAT_OR_PCM_IDENTITY'}
 )){
  Reset-Input @('NONE','Enter') @($fixture.Sample)
  Expect-Error {Wait-A0603App $OutputRoot $script:adir 'candidate' 'PLAYBACK_READY' 'fixture'} $fixture.Message
