@@ -26,12 +26,30 @@
 
 이력, 활동, 사용자, 결과, 자격을 조작하지 않는다. 비공개 연계 제품과의 관계를 사실대로 설명하며 드라이버 자체는 독립 오픈소스로 유지한다.
 
+## 신청 및 승인 조사 (2026-12-16 KST)
+
+### 경로별 자격과 기간
+
+| 경로 | 확인된 조건과 소요 기간 |
+|---|---|
+| **OSSign 후원** | 일부 공개 프로젝트의 Microsoft Attestation 제출 지원을 안내하고 usbip-win2 드라이버 사례를 공개했다. 신규 무료 접수는 적체로 중단됐다. 계정·조직·프로젝트 최소 6개월 활동, 실제 이용자 또는 커뮤니티, OSI 승인 라이선스와 배포 코드 공개, 소스에서 릴리스 산출물까지 추적할 수 있는 공개 빌드를 요구한다. 접수 재개일·승인 소요일과 SoundDevice의 WHCP 제출 지원은 미확인이다. [공식 신청 조건](https://ossign.org/) · [커널 드라이버 사례](https://github.com/OSSign/#signed-projects) |
+| **SignPath Foundation 후원** | 조건을 충족한 프로젝트를 재단 명의로 서명한다. OSI 승인 라이선스, 공개 소스·자동 빌드, 이미 배포한 형태, 유지보수와 검증 가능한 평판을 심사한다. SoundDevice의 Microsoft 커널 드라이버 제출 대행 및 승인 소요일은 공개 근거로 확인되지 않았다. [지원 조건](https://signpath.org/terms) · [신청 페이지](https://signpath.org/apply) |
+| **SSL.com 개인 명의 EV** | Sole Proprietor EV 상품은 사업자등록 없는 실명 개인의 신원 심사와 Hardware Dev Center 사용을 안내한다. 일반 검증 문서는 EV에 등록 사업체를 요구한다고 안내하므로, 구매 전에 한국 미등록 개인에게 이 상품이 실제 발급되는지 SSL.com에 확인하고, 그 신원으로 새 Hardware Program 가입·설문·드라이버 제출이 가능한지 Microsoft에도 서면 확인한다. 상품상 표준 심사 3~5일은 서류·약정·전화 확인 완료 후 기준이다. 별도 키 보관 비용과 한국 배송·활성화 시간은 확인이 필요하며, 게시자 인증서는 개인 실명으로 발급된다. [상품 및 심사 기간](https://www.ssl.com/products/software-integrity/code-signing/ev-sole-proprietor/) · [일반 검증 안내](https://www.ssl.com/how-to/validation-process-for-document-signing-code-signing-and-ev-code-signing-certificates/) · [Microsoft 가입 절차](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/register-for-the-hardware-program) |
+
+### Microsoft 신청과 드라이버 승인
+
+1. 직접 제출은 Hardware Program 가입, 법적 연락처 및 약관 등록, 유효한 EV 인증서 연결, 추가 사업 정보 설문 응답 순으로 진행한다. Partner Center의 일반 신원 검증은 대개 **3~5영업일**이다. 이 기간은 Hardware Program 최종 승인 전체의 보장 기간이 아니다. 후원 경로는 후원사의 제출 주체와 지원 범위를 먼저 확인한다. [프로그램 등록](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/register-for-the-hardware-program) · [Partner Center 검증 기간](https://learn.microsoft.com/en-us/partner-center/enroll/verification-responses) · [EV 등록 요건](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-reqs)
+2. **테스트용 Attestation**과 **공개 배포용 WHCP**를 구분한다. Attestation은 HLK 시험을 요구하지 않는 Microsoft 시험 경로이며 일반 고객 대상 Windows Update 게시가 제한된다. 정식 공개 배포는 대상 Windows별 HLK 시험에서 패키지와 결과를 준비해 WHCP로 제출한다. 2026년 Windows Driver Policy의 강제 적용 환경도 고려한다. [서명 경로](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings) · [Windows Driver Policy](https://support.microsoft.com/en-us/windows/hardware/drivers/the-windows-driver-policy) · [HLK](https://learn.microsoft.com/en-us/windows-hardware/test/hlk/)
+3. Microsoft의 하드웨어 대시보드 제출 처리는 공식 안내상 **5영업일 이내**다. 후원 심사, 계정 가입, HLK 시험·재시험과 제출 준비는 이 기간에 포함되지 않는다. 현재는 전체 승인 일정을 확정할 수 없다. [하드웨어 제출 절차](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/hardware-submission-create)
+
+공개 저장소는 지원 신청 준비의 일부다. SoundDevice 자체의 라이선스 적용 범위, 공개 CI와 산출물 추적, 공개 릴리스를 신청 전에 확인하고 서명 대상과 비공개 연계 제품의 경계를 명시한다. 현재 확인 우선순위는 SSL.com 개인 EV의 한국 발급 및 Microsoft 가입 수용 여부다. OSSign은 접수 재개 및 WHCP 범위 확인 대상으로 유지한다.
+
 ## 지원 후보 관리대장
 조사 후보이며 자격이나 지원 약속이 확인된 것은 아니다.
 
 | 후보 | 참조 | 상태 / 다음 확인 사항 |
 |---|---|---|
-| OSSign | https://ossign.org/ | 접수, 활동 조건, 커널 드라이버 제출 지원 확인 |
+| OSSign | https://ossign.org/ | 무료 신규 접수 중단. 재개일과 WHCP 범위 확인 |
 | SignPath Foundation | https://signpath.org/ | Windows 커널 드라이버 서명 범위와 프로젝트 자격 확인 |
 | SSL.com | https://www.ssl.com/ | 구매 전 한국 미등록 개인 자격, 총비용, Microsoft 계정 자격 서면 확인 |
 | Microsoft | https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/ | 적용 Hardware Program 가입 및 배포 서명 경로 확인 |
