@@ -3,10 +3,11 @@
 param(
     [string]$OutputRoot = (Join-Path $env:TEMP ('SoundDevice-Stage4-' + [guid]::NewGuid().ToString('N'))),
     [switch]$CheckTransitions,
-    [ValidateSet('ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','D0-Diagnostic','Shared-App','Shared-Windows','Recover')]
+    [ValidateSet('A06-03','ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','D0-Diagnostic','Shared-App','Shared-Windows','Recover')]
     [string]$FieldCase,
     [string]$FieldRoot = 'D:\SoundDeviceLab\STEP08_AdaptiveStage4_Field',
     [switch]$CheckFieldInputs,
+    [switch]$OrdinaryA0603,
     [ValidatePattern('^[A-Za-z0-9-]+_\d{8}-\d{6}_[a-f0-9]{8}$')]
     [string]$PublishRun
 )
@@ -17,6 +18,21 @@ $inputRoot = 'step08/adaptive-stage4/inputs'
 $inputManifestBlob = '012b9d8c65a933a6bca181a8b81476c4ae5c5ca9'
 $helperRoot = 'step08/adaptive-stage4/helpers'
 $helperManifestBlob = '59374964fdb0a24066eda3ecbf77d1cb67ff7170'
+$evidenceRoot = 'step08/adaptive-stage4'
+$evidenceBranch = 'codex/step08-adaptive-stage4-field'
+if ($OrdinaryA0603) {
+    if ($CheckTransitions -or ($FieldCase -and $FieldCase -notin 'A06-03','Recover') -or (-not $FieldCase -and -not $PublishRun)) {
+        throw 'Ordinary staging is for A06-03, its recovery or publication only'
+    }
+    if ($PublishRun -and $PublishRun -cnotmatch '^A06-03_') { throw 'Expected an ordinary A06-03 run ID' }
+    if (-not $PSBoundParameters.ContainsKey('FieldRoot')) { $FieldRoot = 'D:\SoundDeviceLab\STEP08_A06_Field' }
+    $inputRevision = 'ff70b7f54fbea642a0aa137177ff65d5227bc1b9'
+    $inputRoot = 'step08/a06-03/inputs'
+    $inputManifestBlob = '1465f25b1954dcccdec996be438c8656acf856cc'
+    $helperManifestBlob = $inputManifestBlob
+    $evidenceRoot = 'step08/a06-03'
+    $evidenceBranch = 'codex/step08-a06-03-field'
+} elseif ($FieldCase -ceq 'A06-03') { throw 'Select -OrdinaryA0603 for the fixed ordinary case' }
 $expectedHelpers = @('AppObserver.exe','D3Watch.exe','MeasureHost.exe','MeasureConsumer.exe','PcmA06ExclusiveMatrixTest.exe','PcmA06Natural30Test.exe','PcmSH02H32Test.exe','RecoveryStep04Test.exe')
 $publicRepo = 'https://github.com/jjh212/SoundDevice.git'
 $shared = 'af974039c17d4f8d83240c7a182f3317be138324'
@@ -157,8 +173,8 @@ function Publish-FieldReceipt([string]$RunId) {
     }
 
     $bundle = $readyHash.Substring(0,16).ToLowerInvariant()
-    $publicationRef = "refs/heads/codex/step08-adaptive-stage4-field-$RunId-$bundle"
-    $relative = "step08/adaptive-stage4/results/$RunId/$bundle"
+    $publicationRef = "refs/heads/$evidenceBranch-$RunId-$bundle"
+    $relative = "$evidenceRoot/results/$RunId/$bundle"
     $checkout = Join-Path $out 'pub'
     Invoke-Git init --quiet $checkout
     $remoteHead = Invoke-Git -C $checkout ls-remote --refs $repo $publicationRef
@@ -213,6 +229,26 @@ if ($PublishRun) {
     Publish-FieldReceipt $PublishRun
     return
 }
+if ($OrdinaryA0603) {
+    $binaryNames = @('AudioCodec.sys','AudioCodec.inf','SoundDeviceAsio.dll')
+    $helperNames = @('PcmA06Natural30Test.exe','AppObserver.exe','RecoveryStep04Test.exe','D3Watch.exe','PcmSH02H32Test.exe')
+    $names = $binaryNames + $helperNames
+    $paths = @("$inputRoot/Manifest.json") + @($names | ForEach-Object {"$inputRoot/$_"})
+    $inputTree = Export-Tree $repo $inputRevision 'OrdinaryInputs' $paths
+    $ordinaryTree = Join-Path $inputTree $inputRoot
+    $manifest = Join-Path $ordinaryTree 'Manifest.json'
+    if ((Invoke-Git hash-object --no-filters -- $manifest) -cne $inputManifestBlob) { throw 'Ordinary A06-03 manifest blob mismatch' }
+    $ordinaryManifest = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
+    if ($ordinaryManifest.Case -cne 'A06-03' -or $ordinaryManifest.Variant -cne 'ORDINARY_FIXED' -or
+        $ordinaryManifest.Files.Count -ne $names.Count -or @(Compare-Object $names @($ordinaryManifest.Files.Path) -CaseSensitive).Count) {
+        throw 'Unexpected fixed ordinary manifest'
+    }
+    foreach ($row in $ordinaryManifest.Files) {
+        Assert-EvidenceBytes (Join-Path $ordinaryTree $row.Path) ([pscustomobject]@{Name=$row.Path;Bytes=$row.Bytes;SHA256=$row.SHA256})
+    }
+    $rows = @($ordinaryManifest.Files | Where-Object {$_.Path -cin $binaryNames})
+    $helperRows = @($ordinaryManifest.Files | Where-Object {$_.Path -cin $helperNames})
+} else {
 $paths = @("$inputRoot/Manifest.json","$helperRoot/Manifest.json") +
     @($expectedPaths | ForEach-Object {"$inputRoot/$_"}) +
     @($expectedHelpers | ForEach-Object {"$helperRoot/$_"})
@@ -240,6 +276,7 @@ foreach ($row in $helperRows) {
     if ((Get-Item -LiteralPath $path).Length -ne $row.Bytes -or (Get-FileHash -LiteralPath $path).Hash -cne $row.SHA256) {
         throw "Helper artifact mismatch: $($row.Path)"
     }
+}
 }
 $checks = @()
 if ($CheckTransitions) {
@@ -279,13 +316,17 @@ function Invoke-FieldCase([string]$FieldCase) {
         default {$FieldCase}
     }
     $options = @{Case=$case;AdaptiveStage4Tree=$tree;OutputRoot=$FieldRoot}
+    if ($OrdinaryA0603) {
+        $options.Remove('AdaptiveStage4Tree')
+        $options.OrdinaryA0603Tree=$ordinaryTree
+    }
     if ($FieldCase.EndsWith('-Fixed')) { $options.AdaptiveFixedControl=$true }
     if ($CheckFieldInputs) {
         $options.AdaptiveCheckOnly=$true
         & $fieldPath @options
         return
     }
-    if ($FieldCase -in 'Shared-App','Shared-Windows') {
+    if ($FieldCase -in 'Shared-App','Shared-Windows','A06-03') {
         $fixture = Join-Path $out 'Stage4-48k-stereo.wav'
         New-PlaybackFixture $fixture
         Write-Host "PLAYBACK_FIXTURE=$fixture SHA256=$((Get-FileHash -LiteralPath $fixture).Hash)"

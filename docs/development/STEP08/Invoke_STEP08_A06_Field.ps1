@@ -8,6 +8,7 @@ param(
  [string]$RecoveryReceipt,
  [switch]$OrdinaryShared,
  [string]$AdaptiveStage4Tree,
+ [string]$OrdinaryA0603Tree,
  [switch]$AdaptiveFixedControl,
  [switch]$AdaptiveCheckOnly,
  [string]$AdaptiveReceiptPointer,
@@ -146,7 +147,14 @@ function Sample([string]$folder,[string]$wdir,[string]$adir){
  }
  return [pscustomobject]@{Route=$r;D3=$s;W=$w;A=$a;Now=$now;WFresh=(Fresh $w $now);AFresh=(Fresh $a $now)}
 }
-function Asio-Verified($s,[string]$adir){if(-not $s.AFresh -or $s.D3.Active -eq 0 -or $s.D3.Running -ne 0 -or $s.D3.Revoked -ne 0){return $false};$session=[int]$s.A.session;if($session -le 0){return $false};$peer=KV (Join-Path $adir "Session_$session\Peer.txt");return $peer.expected_module_seen -eq '1' -and [int]$peer.producer_pid -eq [int]$s.A.producer_pid -and $peer.loaded_dll -ieq $dll}
+function Asio-Verified($s,[string]$adir){
+ if(-not $s.AFresh -or $s.D3.Active -eq 0 -or $s.D3.Running -ne 0 -or $s.D3.Revoked -ne 0){return $false}
+ $session=[int]$s.A.session
+ if($session -le 0){return $false}
+ $peer=KV (Join-Path $adir "Session_$session\Peer.txt")
+ if($ordinaryA0603 -and [IO.Path]::GetFileName($peer.producer_path) -ine 'foobar2000.exe'){return $false}
+ return $peer.expected_module_seen -eq '1' -and [int]$peer.producer_pid -eq [int]$s.A.producer_pid -and $peer.loaded_dll -ieq $dll
+}
 function Wait-Sample([string]$stage,[string]$folder,[string]$wdir,[string]$adir,[scriptblock]$predicate){
  $last=0;while($true){Check-Abort $true;foreach($o in @($script:wProcess,$script:aProcess,$script:d3Process)){if($null -ne $o -and $o.HasExited){throw "Observation helper exited: PID=$($o.Id) exit=$($o.ExitCode)"}};$s=Sample $folder $wdir $adir;if(& $predicate $s){Stage-Event $stage 'READY' "QPC=$($s.Now)";return $s};if((Qpc)-$last -ge 5*$freq){Write-Host "$stage 실제 경로/점유 확인 대기. 준비 시간 제한 없음. Q=미지원/관측불가, X=전체 중단.";$last=Qpc};Start-Sleep -Seconds 1}
 }
@@ -292,6 +300,12 @@ function Check-Inputs {
  Check-Hash $wasObserver '9DB25A530EB3001F6022A70BAC0C2342A482BE1F830BB445A1FC1BC9C18ACD99'
  Check-Hash $asObserver '79B078DB3CBCAF0A64CAD9884FDB812844305018173F9F8378386BE6DAC6A85A'
  Check-Hash $recoveryTester '0E39F701AEC16EF161861D4BC9F2A27BF4C0D2E00FA5AEA5B99BA31CD98A30D1'
+ if($ordinaryA0603){
+  if($Case -ceq 'Recover'){return}
+  Check-Hash $dll '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'
+  foreach($k in $ordinaryHashes.Keys){Check-Hash (Join-Path $ordinary ('AudioCodec.'+$k.ToLowerInvariant())) $ordinaryHashes[$k]}
+  return
+ }
  if($adaptive){
   Check-Hash $sharedProbe '6ED92A4C9817A4B49ABC2D67A8942634421C88E399C343F89B8DDBA82363D8E1'
   Check-Hash $exclusiveObserver '7BCDD4980B345101E14F84FBE189DF0EFD64986F151664E3AD400C7AD2F5C23B'
@@ -407,7 +421,7 @@ function Record-FrameEvidence([bool]$asioOwner,$baseline){
  }
  if($asioOwner){$evidence.ReportedHostFrames=[int]$live.H}
  else{$evidence.ReportedP2PacketFrames=[int]$live.packet}
- if($adaptive){
+ if($adaptive -or $ordinaryA0603){
   $evidence.DeliveredFrames=if(-not $asioOwner){$evidence.ReportedP2PacketFrames}elseif($live.S -match '^[1-9]\d*$'){[int]$live.S}
   $evidence.RequestedFrames=if($live.requested_frames -match '^\d+$'){[int]$live.requested_frames}
   $evidence.RequestSource=if($null -eq $evidence.RequestedFrames){'HOST_REQUEST_NOT_OBSERVED'}else{'OBSERVER'}
@@ -495,6 +509,7 @@ function Capture-Trial {
   return
  }
  $asioGuide='foobar2000: select ASIO+DSD : DSDPCM (Sound-Device) and start supported unprotected playback.'
+ if($ordinaryA0603){$asioGuide="foobar2000: select ASIO+DSD : DSDPCM (Sound-Device), request 32 frames at 48 kHz if exposed, and loop this PCM fixture: $AdaptiveFixture"}
  $wasGuide='TIDAL: select Sound Device directly, enable Exclusive Mode and request supported unprotected playback.'
  if($asioFirst){Ask $asioGuide}else{Ask $wasGuide}
  $first=Wait-Sample $Case $folder $script:wdir $script:adir $(if($asioFirst){$aReady}else{$wReady})
@@ -668,9 +683,20 @@ $hw='ROOT\AudioCodec';$clsid='{81482BB3-3A83-46DF-92E9-39D0526A6FA1}';$name='DSD
 $cls="HKLM:\SOFTWARE\Classes\CLSID\$clsid";$asio="HKLM:\SOFTWARE\ASIO\$name"
 $freq=[Diagnostics.Stopwatch]::Frequency
 $adaptive=[bool]$AdaptiveStage4Tree
+$ordinaryA0603=[bool]$OrdinaryA0603Tree
 $d0Diagnostic=$Case -ceq 'Adaptive-D0-Diagnostic'
 $adaptiveShared=$adaptive -and $Case -in 'Shared-App','Shared-Windows'
-if(($Case -ceq 'Adaptive-Exclusive' -or $d0Diagnostic -or $AdaptiveFixedControl -or $AdaptiveCheckOnly) -and -not $adaptive){throw 'Stage 4 inputs required'}
+if(($Case -ceq 'Adaptive-Exclusive' -or $d0Diagnostic -or $AdaptiveFixedControl) -and -not $adaptive){throw 'Stage 4 inputs required'}
+if($AdaptiveCheckOnly -and -not($adaptive -or $ordinaryA0603)){throw 'Pinned inputs required for the case preflight'}
+if($ordinaryA0603){
+ if($adaptive -or $OrdinaryShared -or $Case -notin 'A06-03','Recover'){throw 'Ordinary A06-03 inputs require A06-03 or its recovery'}
+ if(-not $AdaptiveCheckOnly -and -not $AdaptiveReceiptPointer){throw 'Full publication pointer required for ordinary A06-03'}
+ $ordinary=$OrdinaryA0603Tree
+ $dll=Join-Path $ordinary 'SoundDeviceAsio.dll'
+ $wasObserver=Join-Path $ordinary 'PcmA06Natural30Test.exe'
+ $asObserver=Join-Path $ordinary 'AppObserver.exe'
+ $recoveryTester=Join-Path $ordinary 'RecoveryStep04Test.exe'
+}
 if($adaptive){
  if($OrdinaryShared -or $Case -notin 'A06-03','Adaptive-Exclusive','Adaptive-D0-Diagnostic','Shared-App','Shared-Windows','Recover'){throw 'Unsupported Stage 4 case'}
  if($AdaptiveFixedControl -and $Case -notin 'Adaptive-Exclusive','A06-03'){throw 'Stage 4 fixed control unavailable for this case'}
@@ -706,7 +732,11 @@ if($d0Diagnostic){
  $xperf=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\Windows Performance Toolkit\xperf.exe'
  foreach($tool in @($wpr,$logman,$xperf)){if(-not(Test-Path -LiteralPath $tool -PathType Leaf)){throw "Missing Power observation tool: $tool"}}
 }
-if($AdaptiveCheckOnly){Write-Host "PASS: Stage 4 $Case runtime inputs pinned";return}
+if($AdaptiveCheckOnly){
+ if($ordinaryA0603){Write-Host "PASS: fixed ordinary $Case runtime inputs pinned"}
+ else{Write-Host "PASS: Stage 4 $Case runtime inputs pinned"}
+ return
+}
 if($Case -ceq 'Preflight'){Write-Host 'PASS: pinned ordinary SYS/INF, signed trace SYS/INF/CAT, ASIO DLL, three observers, and rollback tester.';return}
 if(-not [Environment]::Is64BitProcess){throw '64-bit PowerShell required'}
 $principal=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -720,7 +750,7 @@ $OutputRoot=[IO.Path]::GetFullPath($OutputRoot)
 $runs=Join-Path $OutputRoot 'Runs'
 $null=New-Item -ItemType Directory -Path $runs -Force
 $journal=Join-Path $OutputRoot 'ActiveRecovery.json'
-if($adaptive){$null=New-Item -ItemType Directory -Path $baselineLab -Force}
+if($adaptive -or $ordinaryA0603){$null=New-Item -ItemType Directory -Path $baselineLab -Force}
 $lock=[IO.File]::Open((Join-Path $baselineLab 'AudioCodecFieldUpdate.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 $script:j=$null;$script:madeAsio=$false;$script:madeCls=$false;$script:madeParent=$false
 $script:wProcess=$null;$script:aProcess=$null;$script:d3Process=$null;$traceDir=''
@@ -796,13 +826,18 @@ try{
       QpcFrequency=$freq;OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;
       ReferenceAt48000=32;WindowsRoute=$Case -eq 'Shared-Windows'}|
      ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $ev 'AdaptiveInputIdentity.json') -Encoding UTF8
+   }elseif($ordinaryA0603){
+    @{Case=$Case;KernelSource='40c1af2506a141348081195d11a6f4a7741f7967';UnsignedSYS=$ordinaryHashes.SYS;
+      INF=$ordinaryHashes.INF;AsioDLL=(Hash $dll);InputManifestSHA256=(Hash (Join-Path $ordinary 'Manifest.json'));
+      QpcFrequency=$freq;ReferenceAt48000=32}|
+     ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $ev 'OrdinaryA0603InputIdentity.json') -Encoding UTF8
    }
    $variant=if($adaptiveShared){'AdaptiveShared'}elseif($adaptive){$kernel}else{if($useOrdinary){'Ordinary'}else{'Trace'}}
    $candidate=if($useOrdinary){New-OrdinaryPackage}else{[pscustomobject]@{Path=$traced;SYS=$traceHashes.SYS;INF=$traceHashes.INF;CAT=$traceHashes.CAT}}
    Verify-Package $candidate.Path $candidate 'Candidate'
    $candidate|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'CandidatePackage.json') -Encoding UTF8
    Assert-CandidateInstallReady 'BeforeCandidateUpdate' $original $before $endpoint $instance
-   if($adaptiveShared){
+   if($adaptiveShared -or $ordinaryA0603){
     if(-not $AdaptiveFixture -or -not(Test-Path -LiteralPath $AdaptiveFixture -PathType Leaf)){throw 'Generated Stage 4 PCM fixture required'}
     Copy-Item -LiteralPath $AdaptiveFixture -Destination (Join-Path $ev 'Stage4-48k-stereo.wav')
     @{SHA256=(Hash $AdaptiveFixture);Rate=48000;Channels=2;Encoding='PCM16'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'PlaybackFixture.json') -Encoding UTF8
