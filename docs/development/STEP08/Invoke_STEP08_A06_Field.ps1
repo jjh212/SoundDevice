@@ -112,6 +112,27 @@ function Query-D3([string]$EvidencePath) {
  if($s.Devices -ne 1 -or $s.Online -ne 1){throw 'D3 sole online device unavailable'}
  return $s
 }
+function Read-A0603DevicePeriod([string]$EndpointId) {
+ [SdpcmDefaultRoles]::ReadPeriod($EndpointId)
+}
+function Save-A0603EndpointPeriod([string]$EndpointId,[string]$EvidencePath) {
+ $observation=[ordered]@{Stage='POST_INSTALL_BEFORE_D3';EndpointId=$EndpointId;
+  StartedUtc=[DateTime]::UtcNow.ToString('o');StartQpc=(Qpc);QpcFrequency=[Diagnostics.Stopwatch]::Frequency}
+ try{
+  $period=Read-A0603DevicePeriod $EndpointId
+  $observation['Status']='READ'
+  $observation['DefaultHns']=$period[0]
+  $observation['MinimumHns']=$period[1]
+ }catch{
+  $caught=$_.Exception.GetBaseException()
+  $observation['Status']='CALL_ERROR'
+  $observation['Error']=[ordered]@{Type=$caught.GetType().FullName;HResult=$caught.HResult;Message=$caught.Message}
+ }
+ $observation['EndQpc']=Qpc
+ $observation['CompletedUtc']=[DateTime]::UtcNow.ToString('o')
+ Atomic $EvidencePath ($observation|ConvertTo-Json -Depth 4)
+ return ($observation.Status -ceq 'READ')
+}
 function Probe([string]$label){
  $out=Join-Path $ev $label;$null=Run $wasObserver @($out,'--identify-only',$instance) (Join-Path $ev "$label.log")
  $rows=@(Get-Content -LiteralPath (Join-Path $out 'EndpointIdentity.txt') -Encoding UTF8|Where-Object{$a=$_ -split '\|',6;$a.Count -eq 6 -and $a[4] -ceq '1' -and $a[2] -ieq $instance -and $a[3] -ceq '0'})
@@ -878,8 +899,13 @@ try{
    }else{
     if($d0Diagnostic){Write-D0Phase 'D3Query' $endpoint.Id}
     try{
+     $periodRead=$true
+     if($ordinaryA0603 -and $Case -ceq 'A06-03'){
+      $periodRead=Save-A0603EndpointPeriod $endpoint.Id (Join-Path $ev 'PostInstallEndpointPeriod.json')
+     }
      $state=Query-D3 -EvidencePath (Join-Path $ev 'PostInstallD3.json')
      if($state.Active -or $state.Running -or $state.Revoked){throw 'Candidate not idle before ASIO registration'}
+     if(-not $periodRead){throw 'Candidate endpoint period query failed before ASIO registration'}
      if($d0Diagnostic){$script:d0Trace.Gate='PASS'}
     }catch{
      if($d0Diagnostic){$script:d0Trace.Gate='REJECTED_OR_QUERY_ERROR'}

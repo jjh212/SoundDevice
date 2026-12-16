@@ -1,4 +1,4 @@
-# Offline fixture. Only the D3 gate, recovery and archive functions are loaded.
+# Offline fixture. No endpoint COM calls, driver updates or playback are performed.
 [CmdletBinding()]
 param(
  [string]$OutputRoot=(Join-Path $env:TEMP ('SDD3-'+[guid]::NewGuid().ToString('N').Substring(0,8)))
@@ -14,7 +14,7 @@ $interop=$tree.Find({
  $node.GetCommandName() -ceq 'Add-Type' -and $node.Extent.Text.Contains('class SdD3Query')
 },$true)
 . ([scriptblock]::Create($interop.Extent.Text))
-foreach($name in 'Query-D3','Qpc','Atomic','Hash','Same-Binding','Restore-Field','Archive-Field'){
+foreach($name in 'Query-D3','Save-A0603EndpointPeriod','Initialize-RoleQuery','Qpc','Atomic','Hash','Same-Binding','Restore-Field','Archive-Field'){
  $definition=$tree.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name},$true)
  . ([scriptblock]::Create($definition.Extent.Text))
 }
@@ -29,8 +29,15 @@ function Assert([bool]$Condition,[string]$Message){
  if(-not $Condition){throw $Message}
 }
 function Read-D3Snapshot {
+ if($ordinaryA0603){$script:order+='D3'}
  if($script:fakeError){throw $script:fakeError}
  $script:fakeState
+}
+function Read-A0603DevicePeriod([string]$EndpointId){
+ Assert ($EndpointId -ceq 'fixture-candidate') 'The installed endpoint ID must be used'
+ $script:order+='PERIOD'
+ if($script:periodError){throw $script:periodError}
+ 100000,5215
 }
 
 $root=[IO.Path]::GetFullPath($OutputRoot)
@@ -40,6 +47,9 @@ $null=New-Item -ItemType Directory -Path $ev
 $observationPath=Join-Path $ev 'PostInstallD3.json'
 $script:fakeState=[pscustomobject]@{Qpc=875000;Active=0;Generation=9;Running=0;Online=1;Devices=1;Revoked=0}
 $script:fakeError=$null
+$script:order=@()
+$script:periodError=$null
+$ordinaryA0603=$false
 $checks=[ordered]@{}
 $success=& $gate
 $receipt=Get-Content -Raw -LiteralPath $observationPath|ConvertFrom-Json
@@ -82,13 +92,54 @@ foreach($fixture in @(
  $checks[$fixture.Operation]='RECORDED_AND_RETHROWN'
 }
 $script:fakeError=$null
+
+# Compile the existing endpoint helper without opening an audio endpoint.
+Initialize-RoleQuery
+Assert ($null -ne [SdpcmDefaultRoles].GetMethod('ReadPeriod')) 'Historical endpoint helper did not compile'
+$checks.PeriodInterop='COMPILED_NO_COM_CALL'
+$ordinaryA0603=$true
+$Case='A06-03'
+$endpoint=@{Id='fixture-candidate'}
+$periodPath=Join-Path $ev 'PostInstallEndpointPeriod.json'
+$null=& $gate
+$periodReceipt=Get-Content -Raw -LiteralPath $periodPath|ConvertFrom-Json
+$d3Receipt=Get-Content -Raw -LiteralPath $observationPath|ConvertFrom-Json
+Assert (($script:order -join ',') -ceq 'PERIOD,D3' -and $periodReceipt.Status -ceq 'READ' -and
+ $periodReceipt.EndpointId -ceq $endpoint.Id -and $periodReceipt.DefaultHns -eq 100000 -and
+ $periodReceipt.MinimumHns -eq 5215 -and $periodReceipt.StartQpc -le $periodReceipt.EndQpc -and
+ $periodReceipt.EndQpc -le $d3Receipt.StartQpc) 'Period evidence or period-to-D3 order differs'
+$checks.PeriodBeforeHealthyGate='PASS'
+
+$script:periodError=[Runtime.InteropServices.COMException]::new('fixture period failure',-2147467259)
+$script:order=@()
+try{& $gate;throw 'Expected period rejection'}
+catch{Assert ($_.Exception.Message -ceq 'Candidate endpoint period query failed before ASIO registration') 'Failed period read admitted'}
+$periodReceipt=Get-Content -Raw -LiteralPath $periodPath|ConvertFrom-Json
+Assert (($script:order -join ',') -ceq 'PERIOD,D3' -and $periodReceipt.Status -ceq 'CALL_ERROR' -and
+ $periodReceipt.Error.HResult -eq -2147467259 -and $periodReceipt.Error.Message -ceq 'fixture period failure' -and
+ (Get-Content -Raw -LiteralPath $observationPath|ConvertFrom-Json).Snapshot.Online -eq 1) 'Failed period read lost independent evidence'
+$checks.PeriodFailureWithHealthyD3='REJECTED_WITH_BOTH_RECORDS'
+$script:periodError=$null
 $script:fakeState.Online=0
+$script:order=@()
 try{& $gate;throw 'Expected offline gate rejection'}catch{Assert ($_.Exception.Message -ceq 'D3 sole online device unavailable') 'Unexpected rollback fixture gate result'}
+Assert (($script:order -join ',') -ceq 'PERIOD,D3' -and
+ (Get-Content -Raw -LiteralPath $periodPath|ConvertFrom-Json).Status -ceq 'READ' -and
+ (Get-Content -Raw -LiteralPath $observationPath|ConvertFrom-Json).Snapshot.Online -eq 0) 'A period result must not bypass offline D3'
+$checks.PeriodSuccessWithOfflineD3='REJECTED_WITH_BOTH_RECORDS'
+$script:periodError=[InvalidOperationException]::new('fixture period failure')
+$script:order=@()
+try{& $gate;throw 'Expected offline gate rejection'}catch{Assert ($_.Exception.Message -ceq 'D3 sole online device unavailable') 'Unexpected combined rejection'}
+Assert (($script:order -join ',') -ceq 'PERIOD,D3' -and
+ (Get-Content -Raw -LiteralPath $periodPath|ConvertFrom-Json).Status -ceq 'CALL_ERROR' -and
+ (Get-Content -Raw -LiteralPath $observationPath|ConvertFrom-Json).Snapshot.Online -eq 0) 'Combined failure lost a raw record'
+$checks.PeriodFailureWithOfflineD3='REJECTED_WITH_BOTH_RECORDS'
+$ordinaryA0603=$false
 
 # All device, process, route and playback calls below are fixtures.
 $journal=Join-Path $root 'ActiveRecovery.json'
 $instance='Fixture'
-$Case='Adaptive-Exclusive'
+$Case='A06-03'
 $cls=Join-Path $root 'absent-cls'
 $asio=Join-Path $root 'absent-asio'
 $devcon='FIXTURE_DEVCON'
@@ -96,7 +147,7 @@ $hw='FIXTURE_HW'
 $recoveryTester='FIXTURE_PCM'
 $rollbackHashes=@{SYS='OLD'}
 $old=[pscustomobject]@{Instance=$instance;SYS='OLD';INF='OLDINF';CAT='OLDCAT'}
-$script:j=[pscustomobject]@{Original=$old;KernelVariant='ExclusiveAdaptive';ActivationEnabled=$true;
+$script:j=[pscustomobject]@{Original=$old;KernelVariant='Ordinary';ActivationEnabled=$true;
  Rollback=$root;ExerciseCase=$Case;CandidateEndpoint=@{Id='candidate'};
  Before=@{Endpoint=@{Id='original'};Defaults=@();Format='fixture'}}
 'fixture' | Set-Content -LiteralPath $journal
@@ -156,9 +207,12 @@ $raw=Join-Path $root 'extracted'
 & $seven x '-y' "-o$raw" $volume | Out-Null
 if($LASTEXITCODE){throw 'Archive extract failed'}
 $d3Hash=Hash $observationPath
+$periodHash=Hash $periodPath
 $listed=Import-Csv -LiteralPath (Join-Path $bundle 'Full.7z.Files.csv')|Where-Object Path -CEQ 'PostInstallD3.json'
 Assert ($listed.SHA256 -ceq $d3Hash -and (Hash (Join-Path $raw 'Evidence/PostInstallD3.json')) -ceq $d3Hash) 'Archived and listed D3 evidence differs'
+$listed=Import-Csv -LiteralPath (Join-Path $bundle 'Full.7z.Files.csv')|Where-Object Path -CEQ 'PostInstallEndpointPeriod.json'
+Assert ($listed.SHA256 -ceq $periodHash -and (Hash (Join-Path $raw 'Evidence/PostInstallEndpointPeriod.json')) -ceq $periodHash) 'Archived and listed period evidence differs'
 $checks.FullLosslessArchive='PASS'
-$report=[ordered]@{Checks=$checks;D3SnapshotSHA256=$d3Hash;RunnerSHA256=(Hash $runner);Field='NOT_RUN'}
+$report=[ordered]@{Checks=$checks;D3SnapshotSHA256=$d3Hash;EndpointPeriodSHA256=$periodHash;RunnerSHA256=(Hash $runner);Field='NOT_RUN'}
 $report|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $root 'OfflineResult.json') -Encoding UTF8
 $report|ConvertTo-Json -Depth 4
