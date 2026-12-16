@@ -59,6 +59,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -RunRoot $run
 
 고정 리비전 `0412ef15bd4dfe4a93e8afa004df280ce3355248`의 인라인 명령과 실행기 blob을 대조했다. Windows PowerShell에서 프로세스 확인 및 소유자 선택 13건을 다시 실행해 통과했다. 설치 DLL, 수신기, 활성 복구 저널, 지정 푸바와 ASIO 호스트의 SHA-256을 확인했다. 기존 설치에서 재생 중인 WAV에 연결하는 2번 캡처 한 번을 승인한다. 지정 푸바 또는 고정 전용 호스트 하나와 동일 수신기 PID 확인을 요구한다. 현장 재생 세션의 실제 로드 주체와 PCM은 승인 시점에 미측정이다. [고정 명령](https://github.com/jjh212/SoundDevice/blob/0412ef15bd4dfe4a93e8afa004df280ce3355248/docs/development/STEP08/STEP08_A06_03_ASIO_LIVE_CAPTURE_COMMAND.md)
 
+## 현장 최종 판정
+
+수정 명령 `0412ef15`의 현장 실행 `20261216-215753_19d491d8`은 `PASS / COMPLETE_WINDOW`다. 48 kHz 스테레오 PCM 1,440,000프레임(30초)을 저장했다. P2 11,250개 전부에서 epoch 1, 연속 시퀀스·프레임·세대와 단조 증가 P2 QPC, `H=S=128f`를 확인했다. WAV 헤더는 32-bit integer PCM stereo, 48 kHz다. 푸바 본체 PID 22712의 모듈 목록에는 DLL이 없었고, 그 프로세스가 직접 시작한 `ASIOhost64.exe` PID 24344가 검증된 DLL을 로드했다. 같은 PID의 수신기 종료 코드는 0이다. 최초 실패는 수신 시작 전 차단으로 보존한다.
+
+**2번 30초 캡처 PASS.** 이번 실행의 실측 주기는 128f다. 이 실행으로 32f나 적응형 정책을 판정하지 않는다. [비공개 원자료 4개](https://github.com/jjh212/SoundDevice-Evidence/tree/3240ade8a2dcfceacf98fb26345eaf425822e110/step08/a06-03/live-capture/results/20261216-215753_19d491d8)
+
 ## English summary
 
-One playback-install-bound capture DLL update and one separate live PCM capture are approved. The user starts WAV playback before the capture command. The live capture command was blocked before the receiver started. Capture remains on hold.
+One playback-install-bound capture DLL update and one separate live PCM capture are approved. The user starts WAV playback before the capture command. The first capture attempt stopped before receiver startup. The corrected field run captured 1,440,000 frames at 48 kHz with H=S=128 frames.
