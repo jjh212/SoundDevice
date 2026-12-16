@@ -1,0 +1,67 @@
+{
+  "Runner": "493cf933acf3d2faab6a6f1533b3525a0dfa2a4f",
+  "BilingualCommands": "IDENTICAL_AND_PARSED",
+  "ApprovalPath": "NOT_RUN",
+  "CapturePath": "NOT_RUN_ON_DESIGNATED_FOOBAR2000",
+  "Preflight": {
+    "InputRevision": "ff70b7f54fbea642a0aa137177ff65d5227bc1b9",
+    "ManifestBlob": "1465f25b1954dcccdec996be438c8656acf856cc",
+    "VerifiedFiles": 3,
+    "VerifiedHelpers": 5,
+    "HelperManifestBlob": "1465f25b1954dcccdec996be438c8656acf856cc",
+    "Checks": [],
+    "CheckedFieldCases": [
+      "A06-03-CaptureDll"
+    ],
+    "Sign": "NOT_RUN",
+    "Install": "NOT_RUN",
+    "Playback": "NOT_RUN",
+    "CaptureSupport": {
+      "Revision": "5d38c4e507bfce9027dbf2d29dba0efc301ded3c",
+      "ManifestBlob": "fbeb05c65b8b751bc48a2be58c1bfbf794bb0c4d",
+      "VerifiedFiles": 2,
+      "DllReplacement": "NOT_RUN"
+    }
+  },
+  "InstalledBefore": {
+    "Journal": "DD0D19E51E0B68427B75F38516F118D4CA63D8FDA0E44BF93A28DDDC144F0A15",
+    "DLL": "BE9E4C79EF35BE33B32BA37EB7736F44F93C02B64D00254291BF68C1719EC8CA"
+  },
+  "InstalledAfter": {
+    "Journal": "DD0D19E51E0B68427B75F38516F118D4CA63D8FDA0E44BF93A28DDDC144F0A15",
+    "DLL": "BE9E4C79EF35BE33B32BA37EB7736F44F93C02B64D00254291BF68C1719EC8CA"
+  },
+  "UpgradeMock": [
+    {
+      "Scenario": "PLAYER_OPEN",
+      "Replacement": "BLOCKED",
+      "Journal": "UNCHANGED"
+    },
+    {
+      "Scenario": "ROUTE_CONFLICT",
+      "Replacement": "BLOCKED",
+      "Journal": "UNCHANGED"
+    },
+    {
+      "Scenario": "RESERVATION_AT_RECHECK",
+      "Replacement": "BLOCKED",
+      "Journal": "UNCHANGED"
+    },
+    {
+      "Scenario": "ACTIVE_D3",
+      "Replacement": "BLOCKED",
+      "Journal": "UNCHANGED"
+    },
+    {
+      "Scenario": "BAD_JOURNAL",
+      "Replacement": "BLOCKED",
+      "Journal": "UNCHANGED"
+    },
+    {
+      "Scenario": "IDLE_INSTALL",
+      "Replacement": "VERIFIED_AND_IDEMPOTENT",
+      "Journal": "UNCHANGED",
+      "RecoveryDllIdentity": "VERIFIED"
+    }
+  ]
+}
