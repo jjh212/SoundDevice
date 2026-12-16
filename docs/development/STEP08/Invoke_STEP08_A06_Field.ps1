@@ -2,11 +2,16 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true)]
- [ValidateSet('Preflight','A06-03','A06-04','A06-05','A06-06-ASIO-first','A06-06-WASAPI-first','Shared-App','Shared-Windows','Recover','RecoveryAudit')]
+ [ValidateSet('Preflight','A06-03','A06-04','A06-05','A06-06-ASIO-first','A06-06-WASAPI-first','Shared-App','Shared-Windows','Adaptive-Exclusive','Recover','RecoveryAudit')]
  [string]$Case,
  [string]$OutputRoot='D:\SoundDeviceLab\STEP08_A06_Field',
  [string]$RecoveryReceipt,
- [switch]$OrdinaryShared
+ [switch]$OrdinaryShared,
+ [string]$AdaptiveStage4Tree,
+ [switch]$AdaptiveFixedControl,
+ [switch]$AdaptiveCheckOnly,
+ [string]$AdaptiveReceiptPointer,
+ [string]$AdaptiveFixture
 )
 $ErrorActionPreference='Stop'
 Add-Type -TypeDefinition @'
@@ -91,9 +96,11 @@ function Ask([string]$message){Write-Host $message -ForegroundColor Cyan;"$(Qpc)
 function Stage-Event([string]$stage,[string]$event,[string]$detail=''){[pscustomobject]@{qpc=(Qpc);stage=$stage;event=$event;detail=$detail}|Export-Csv -LiteralPath (Join-Path $ev 'StageEvents.csv') -Append -NoTypeInformation -Encoding UTF8;Write-Host "$stage : $event $detail"}
 function Check-Abort([bool]$AllowSkip){$key=Check-Key;if($key -eq 'X'){throw [OperationCanceledException]::new('전체 시험 중단 요청')};if($key -eq 'Q' -and $AllowSkip){throw [InvalidOperationException]::new('STAGE_OPEN_OPERATOR_SKIP')}}
 function Sample([string]$folder,[string]$wdir,[string]$adir){
- $r=Routes $folder;$s=Query-D3;$now=Qpc;$w=@{};$a=@{};if($wdir){$w=KV (Join-Path $wdir 'LiveReady.txt')};if($adir){$a=KV (Join-Path $adir 'LiveReady.txt')}
- [pscustomobject]@{qpc=$s.Qpc;frequency=$freq;active=$s.Active;generation=$s.Generation;running=$s.Running;online=$s.Online;devices=$s.Devices;revoked=$s.Revoked;wasapi_last=$w.last_pcm_qpc;wasapi_session=$w.session;asio_last=$a.last_pcm_qpc;asio_session=$a.session;asio_epoch=$a.epoch;asio_pid=$a.producer_pid}|Export-Csv -LiteralPath (Join-Path $folder 'D3Snapshots.csv') -Append -NoTypeInformation -Encoding UTF8
- if($s.Active -gt 0 -and $s.Running -gt 0){'D3 simultaneous active state observed'|Add-Content -LiteralPath (Join-Path $folder 'OwnershipViolation.txt');throw 'D3 ownership invariant violation; stop both apps normally; no next trial'}
+ $r=Routes $folder;$s=if(-not $adaptiveShared){Query-D3};$now=Qpc;$w=@{};$a=@{};if($wdir){$w=KV (Join-Path $wdir 'LiveReady.txt')};if($adir){$a=KV (Join-Path $adir 'LiveReady.txt')}
+ if($s){
+  [pscustomobject]@{qpc=$s.Qpc;frequency=$freq;active=$s.Active;generation=$s.Generation;running=$s.Running;online=$s.Online;devices=$s.Devices;revoked=$s.Revoked;wasapi_last=$w.last_pcm_qpc;wasapi_session=$w.session;asio_last=$a.last_pcm_qpc;asio_session=$a.session;asio_epoch=$a.epoch;asio_pid=$a.producer_pid}|Export-Csv -LiteralPath (Join-Path $folder 'D3Snapshots.csv') -Append -NoTypeInformation -Encoding UTF8
+  if($s.Active -gt 0 -and $s.Running -gt 0){'D3 simultaneous active state observed'|Add-Content -LiteralPath (Join-Path $folder 'OwnershipViolation.txt');throw 'D3 ownership invariant violation; stop both apps normally; no next trial'}
+ }
  return [pscustomobject]@{Route=$r;D3=$s;W=$w;A=$a;Now=$now;WFresh=(Fresh $w $now);AFresh=(Fresh $a $now)}
 }
 function Asio-Verified($s,[string]$adir){if(-not $s.AFresh -or $s.D3.Active -eq 0 -or $s.D3.Running -ne 0 -or $s.D3.Revoked -ne 0){return $false};$session=[int]$s.A.session;if($session -le 0){return $false};$peer=KV (Join-Path $adir "Session_$session\Peer.txt");return $peer.expected_module_seen -eq '1' -and [int]$peer.producer_pid -eq [int]$s.A.producer_pid -and $peer.loaded_dll -ieq $dll}
@@ -242,6 +249,16 @@ function Check-Inputs {
  Check-Hash $wasObserver '9DB25A530EB3001F6022A70BAC0C2342A482BE1F830BB445A1FC1BC9C18ACD99'
  Check-Hash $asObserver '79B078DB3CBCAF0A64CAD9884FDB812844305018173F9F8378386BE6DAC6A85A'
  Check-Hash $recoveryTester '0E39F701AEC16EF161861D4BC9F2A27BF4C0D2E00FA5AEA5B99BA31CD98A30D1'
+ if($adaptive){
+  Check-Hash $sharedProbe '6ED92A4C9817A4B49ABC2D67A8942634421C88E399C343F89B8DDBA82363D8E1'
+  Check-Hash $exclusiveObserver '7BCDD4980B345101E14F84FBE189DF0EFD64986F151664E3AD400C7AD2F5C23B'
+  Check-Hash $asioMeasureHost 'FA68315C9C722D13E651CC178355C19D48C4786AA63839C5BFEFBB4879DE12A5'
+  Check-Hash $asioMeasureConsumer 'A3EE73C56E4B9157BF036883969F5CA851DDBBEBC40078CE3669D5645B200EFC'
+  if($Case -ceq 'Recover'){return}
+  Check-Hash $dll $adaptiveDllHash
+  foreach($k in $ordinaryHashes.Keys){Check-Hash (Join-Path $ordinary ('AudioCodec.'+$k.ToLowerInvariant())) $ordinaryHashes[$k]}
+  return
+ }
  if($Case -in 'Recover','RecoveryAudit'){return}
  Check-Hash $dll '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'
  Check-Hash $watch 'D5BE2F44CC42E562C2C8DEF0D46850E8F9A51B02930BCBFE56F28C9B310137D8'
@@ -277,6 +294,7 @@ function Confirm-SignedImage([string]$before,[string]$after){
 }
 function New-OrdinaryPackage {
  $cache=Join-Path $OutputRoot 'SignedOrdinary'
+ if($adaptive){$cache=Join-Path $OutputRoot ('Signed-'+$ordinaryHashes.SYS)}
  $unsigned=Join-Path $ordinary 'AudioCodec.sys'
  if(Test-Path -LiteralPath $cache){
   $receipt=Get-Content -LiteralPath (Join-Path $cache 'PackageIdentity.json') -Raw|ConvertFrom-Json
@@ -346,6 +364,11 @@ function Record-FrameEvidence([bool]$asioOwner,$baseline){
  }
  if($asioOwner){$evidence.ReportedHostFrames=[int]$live.H}
  else{$evidence.ReportedP2PacketFrames=[int]$live.packet}
+ if($adaptive){
+  $evidence.DeliveredFrames=if(-not $asioOwner){$evidence.ReportedP2PacketFrames}elseif($live.S -match '^[1-9]\d*$'){[int]$live.S}
+  $evidence.RequestedFrames=if($live.requested_frames -match '^\d+$'){[int]$live.requested_frames}
+  $evidence.RequestSource=if($null -eq $evidence.RequestedFrames){'HOST_REQUEST_NOT_OBSERVED'}else{'OBSERVER'}
+ }
  $evidence|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'FrameEvidence.json') -Encoding UTF8
 }
 function Observe-Window([string]$folder,[bool]$asioOwner,$baseline){
@@ -373,6 +396,9 @@ function Observe-Window([string]$folder,[bool]$asioOwner,$baseline){
   $same=if($asioOwner){
    (Asio-Verified $s $script:adir) -and $s.D3.Active -eq $baseline.D3.Active -and $s.A.epoch -ceq $baseline.A.epoch -and
     $s.A.session -ceq $baseline.A.session -and $s.A.producer_pid -ceq $baseline.A.producer_pid -and -not $s.WFresh
+  }elseif($adaptiveShared){
+   $s.WFresh -and $s.W.session -ceq $baseline.W.session -and -not $s.AFresh -and
+    (Test-WasapiRoute $s) -and $s.W.rate -ceq $baseline.W.rate -and $s.W.packet -ceq $baseline.W.packet
   }else{
    $s.WFresh -and $s.W.session -ceq $baseline.W.session -and $s.D3.Running -gt 0 -and $s.D3.Active -eq 0 -and
     $s.D3.Generation -eq $baseline.D3.Generation -and -not $s.AFresh -and (Test-WasapiRoute $s) -and
@@ -392,19 +418,35 @@ function Observe-Window([string]$folder,[bool]$asioOwner,$baseline){
 function Capture-Trial {
  $folder=Join-Path $ev 'Trial'
  $null=New-Item -ItemType Directory -Path $folder
+ if($Case -ceq 'Adaptive-Exclusive'){
+  $capture=Join-Path $folder 'Exclusive'
+  $null=Run $exclusiveObserver @($capture,'--confirm-isolated-synthetic',$instance,'48000','32','32','1','30','0','32') (Join-Path $folder 'Exclusive.log')
+  return
+ }
+ if($adaptive -and $Case -ceq 'A06-03'){
+  $capture=Join-Path $folder 'ASIO'
+  $null=New-Item -ItemType Directory -Path $capture
+  Push-Location $capture
+  try{$null=Run $asioMeasureHost @($dll,$asioMeasureConsumer,'48000','32','30') (Join-Path $folder 'ASIO.log')}
+  finally{Pop-Location}
+  return
+ }
  $script:traceDir=Join-Path $ev 'Lifecycle'
  if(-not $useOrdinary){Watch-Ready}
  $shared=$Case -in 'Shared-App','Shared-Windows'
  Start-Observers $folder ($Case -ne 'A06-03') (-not $shared)
  $asioFirst=$Case -in 'A06-03','A06-05','A06-06-ASIO-first'
  $aReady={param($s) (Asio-Verified $s $script:adir) -and -not $s.WFresh}
- $wReady={param($s) $s.WFresh -and $s.D3.Active -eq 0 -and $s.D3.Running -gt 0 -and -not $s.AFresh -and (Test-WasapiRoute $s)}
+ $wReady={param($s) $s.WFresh -and ($adaptiveShared -or ($s.D3.Active -eq 0 -and $s.D3.Running -gt 0)) -and -not $s.AFresh -and (Test-WasapiRoute $s)}
  if($shared){
   if($Case -ceq 'Shared-App'){
-   Ask 'Keep Windows default on the original separate device. Select Sound Device explicitly in foobar2000 using shared output and play supported unprotected PCM.'
+   if($adaptive){Ask 'Keep Windows default on a separate device. Select Sound Device explicitly in foobar2000 using shared output.'}
+   else{Ask 'Keep Windows default on the original separate device. Select Sound Device explicitly in foobar2000 using shared output and play supported unprotected PCM.'}
   }else{
-   Ask 'Set Sound Device as the Windows default playback device. Keep Chrome on the Windows default path and play supported unprotected PCM.'
+   if($adaptive){Ask 'Set Sound Device as Windows default playback. Keep Chrome on the Windows default route.'}
+   else{Ask 'Set Sound Device as the Windows default playback device. Keep Chrome on the Windows default path and play supported unprotected PCM.'}
   }
+  if($adaptive){Ask "Play the lab PCM fixture on repeat: $AdaptiveFixture. Request the 32-frame reference only if the host exposes that control. Keep the actual period."}
   $first=Wait-Sample $Case $folder $script:wdir $script:adir $wReady
   Observe-Window $folder $false $first
   return
@@ -466,8 +508,18 @@ function Restore-Field {
  try{$current=Binding $instance}catch{Write-Warning $_.Exception.Message}
  if($null -eq $current -or -not(Same-Binding $original $current)){
   $state=$null
-  try{$state=Query-D3}catch{
-   if($script:j.ActivationEnabled -or (Owner-Present)){throw 'Recovery hold: candidate ownership is unavailable after activation'}
+  if($script:j.KernelVariant -ceq 'AdaptiveShared'){
+   Ask 'Stop the shared playback normally and restore the saved default and app routing before driver rollback.'
+   do{
+    $r=Routes (Join-Path $ev 'IdleShared')
+    $targetIds=@($script:j.Before.Endpoint.Id,$script:j.CandidateEndpoint.Id)
+    $sharedIdle=$r.Valid -and -not (Owner-Present) -and @($r.Sessions|Where-Object {$_.State -eq 1 -and $_.Endpoint -in $targetIds}).Count -eq 0
+    if(-not $sharedIdle){if((Check-Key) -in 'X','Q'){throw 'RECOVERY_HOLD: shared endpoint remains active or unverified'};Start-Sleep -Seconds 1}
+   }while(-not $sharedIdle)
+  }else{
+   try{$state=Query-D3}catch{
+    if($script:j.ActivationEnabled -or (Owner-Present)){throw 'Recovery hold: candidate ownership is unavailable after activation'}
+   }
   }
   if($state){Wait-Idle $ev $true}
   Stop-Observers $Case
@@ -513,6 +565,7 @@ function Restore-Field {
 }
 function Archive-Field {
  $manifest=Join-Path $ev 'FileHashes.csv'
+ $fullHashList=$null
  Get-ChildItem -LiteralPath $ev -File -Recurse | Where-Object {$_.FullName -ne $manifest} | Sort-Object FullName | ForEach-Object {
   [pscustomobject]@{Path=$_.FullName.Substring($ev.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
  }|Export-Csv -LiteralPath $manifest -NoTypeInformation
@@ -526,6 +579,10 @@ function Archive-Field {
     Where-Object {$_.Name -match '\.7z\.\d{3,}$'}|Sort-Object Name)
   if(-not $volumes.Count){throw 'Expected native 7z volumes'}
   $volumes|ForEach-Object {"$(Hash $_.FullName)  $($_.Name)"}|Set-Content -LiteralPath ($archive+'.SHA256.txt') -Encoding ASCII
+  if($kind -ceq 'Full'){$fullHashList=$archive+'.SHA256.txt'}
+  if($kind -ceq 'Review' -and $AdaptiveReceiptPointer){
+   Atomic $AdaptiveReceiptPointer (([ordered]@{Run=$run;Evidence=$ev;ReviewParts=@($volumes.FullName);ReviewHashList=$archive+'.SHA256.txt';FullHashList=$fullHashList})|ConvertTo-Json -Depth 3)
+  }
   Write-Host "EVIDENCE=$archive SHA256=$archive.SHA256.txt"
  }
 }
@@ -549,9 +606,37 @@ $signer='0E68E3B06A37FF62454387597B7BB463242015CB'
 $hw='ROOT\AudioCodec';$clsid='{81482BB3-3A83-46DF-92E9-39D0526A6FA1}';$name='DSDPCM (Sound-Device)'
 $cls="HKLM:\SOFTWARE\Classes\CLSID\$clsid";$asio="HKLM:\SOFTWARE\ASIO\$name"
 $freq=[Diagnostics.Stopwatch]::Frequency
+$adaptive=[bool]$AdaptiveStage4Tree
+$adaptiveShared=$adaptive -and $Case -in 'Shared-App','Shared-Windows'
+if(($Case -ceq 'Adaptive-Exclusive' -or $AdaptiveFixedControl -or $AdaptiveCheckOnly) -and -not $adaptive){throw 'Stage 4 inputs required'}
+if($adaptive){
+ if($OrdinaryShared -or $Case -notin 'A06-03','Adaptive-Exclusive','Shared-App','Shared-Windows','Recover'){throw 'Unsupported Stage 4 case'}
+ if($AdaptiveFixedControl -and $Case -notin 'Adaptive-Exclusive','A06-03'){throw 'Stage 4 fixed control unavailable for this case'}
+ $helpers=Join-Path $AdaptiveStage4Tree 'helpers'
+ $inputs=Join-Path $AdaptiveStage4Tree 'inputs'
+ $inputManifest=Join-Path $inputs 'Manifest.json'
+ $inputBlob=& git.exe hash-object --no-filters -- $inputManifest
+ if($LASTEXITCODE -or $inputBlob -cne '012b9d8c65a933a6bca181a8b81476c4ae5c5ca9'){throw 'Stage 4 input manifest blob mismatch'}
+ $artifacts=Get-Content -LiteralPath $inputManifest -Raw|ConvertFrom-Json
+ $kernel=if($adaptiveShared){'SharedAdaptive'}elseif($Case -ceq 'Adaptive-Exclusive' -and -not $AdaptiveFixedControl){'ExclusiveAdaptive'}else{'ExclusiveFixed'}
+ $asioVariant=if($AdaptiveFixedControl){'ASIO-OFF'}else{'ASIO-ON'}
+ $ordinary=Join-Path $inputs $kernel
+ $ordinaryHashes=@{}
+ foreach($ext in 'SYS','INF'){$ordinaryHashes[$ext]=($artifacts|Where-Object Path -CEQ "$kernel/AudioCodec.$($ext.ToLowerInvariant())").SHA256}
+ $dll=Join-Path $inputs "$asioVariant/SoundDeviceAsio.dll"
+ $adaptiveDllHash=($artifacts|Where-Object Path -CEQ "$asioVariant/SoundDeviceAsio.dll").SHA256
+ $wasObserver=Join-Path $helpers 'PcmA06Natural30Test.exe'
+ $asObserver=Join-Path $helpers 'AppObserver.exe'
+ $sharedProbe=Join-Path $helpers 'PcmSH02H32Test.exe'
+ $exclusiveObserver=Join-Path $helpers 'PcmA06ExclusiveMatrixTest.exe'
+  $asioMeasureHost=Join-Path $helpers 'MeasureHost.exe'
+  $asioMeasureConsumer=Join-Path $helpers 'MeasureConsumer.exe'
+ $recoveryTester=Join-Path $helpers 'RecoveryStep04Test.exe'
+}
 if($OrdinaryShared -and $Case -notin 'Shared-App','Shared-Windows'){throw '-OrdinaryShared applies only to the two shared cases'}
-$useOrdinary=$Case -ceq 'A06-03' -or $OrdinaryShared
+$useOrdinary=$adaptive -or $Case -ceq 'A06-03' -or $OrdinaryShared
 Check-Inputs
+if($AdaptiveCheckOnly){Write-Host "PASS: Stage 4 $Case runtime inputs pinned";return}
 if($Case -ceq 'Preflight'){Write-Host 'PASS: pinned ordinary SYS/INF, signed trace SYS/INF/CAT, ASIO DLL, three observers, and rollback tester.';return}
 if(-not [Environment]::Is64BitProcess){throw '64-bit PowerShell required'}
 $principal=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -565,6 +650,7 @@ $OutputRoot=[IO.Path]::GetFullPath($OutputRoot)
 $runs=Join-Path $OutputRoot 'Runs'
 $null=New-Item -ItemType Directory -Path $runs -Force
 $journal=Join-Path $OutputRoot 'ActiveRecovery.json'
+if($adaptive){$null=New-Item -ItemType Directory -Path $baselineLab -Force}
 $lock=[IO.File]::Open((Join-Path $baselineLab 'AudioCodecFieldUpdate.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 $script:j=$null;$script:madeAsio=$false;$script:madeCls=$false;$script:madeParent=$false
 $script:wProcess=$null;$script:aProcess=$null;$script:d3Process=$null;$traceDir=''
@@ -579,7 +665,7 @@ try{
   $ev=Join-Path $run 'Evidence'
   $script:j=$recovery
   $script:madeAsio=[bool]$recovery.madeAsio;$script:madeCls=[bool]$recovery.madeCls;$script:madeParent=[bool]$recovery.madeParent
-  if(Get-Process -Name AppObserver,PcmA06Natural30Test,D3Watch -ErrorAction SilentlyContinue){throw 'Recovery hold: close the previous run observers through their stop files before retrying'}
+  if(Get-Process -Name AppObserver,PcmA06Natural30Test,D3Watch,PcmA06ExclusiveMatrixTest -ErrorAction SilentlyContinue){throw 'Recovery hold: close the previous run observers through their stop files before retrying'}
   Restore-Field
   $finish='RECOVERED'
  }else{
@@ -633,7 +719,14 @@ try{
    $null=New-Item -ItemType Directory -Path $rollback
    foreach($ext in 'sys','inf','cat'){Copy-Item -LiteralPath (Join-Path $original.Store "AudioCodec.$ext") -Destination $rollback}
    Verify-Package $rollback $original 'OriginalRollback'
-   $variant=if($useOrdinary){'Ordinary'}else{'Trace'}
+   if($adaptive){
+    @{Case=$Case;Kernel=$kernel;KernelInputs=@($artifacts|Where-Object Path -CLike "$kernel/*");
+      AsioInputs=if($Case -eq 'A06-03'){@($artifacts|Where-Object Path -CLike "$asioVariant/*")};
+      QpcFrequency=$freq;OSBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber;
+      ReferenceAt48000=32;WindowsRoute=$Case -eq 'Shared-Windows'}|
+     ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $ev 'AdaptiveInputIdentity.json') -Encoding UTF8
+   }
+   $variant=if($adaptiveShared){'AdaptiveShared'}elseif($adaptive){$kernel}else{if($useOrdinary){'Ordinary'}else{'Trace'}}
    $candidate=if($useOrdinary){New-OrdinaryPackage}else{[pscustomobject]@{Path=$traced;SYS=$traceHashes.SYS;INF=$traceHashes.INF;CAT=$traceHashes.CAT}}
    Verify-Package $candidate.Path $candidate 'Candidate'
    $candidate|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'CandidatePackage.json') -Encoding UTF8
@@ -648,6 +741,10 @@ try{
      throw 'Default route changed after preflight; candidate was not installed'
     }
    }
+   if($adaptiveShared){
+    if(-not $AdaptiveFixture -or -not(Test-Path -LiteralPath $AdaptiveFixture -PathType Leaf)){throw 'Generated Stage 4 PCM fixture required'}
+    @{SHA256=(Hash $AdaptiveFixture);Rate=48000;Channels=2;Encoding='PCM16'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'PlaybackFixture.json') -Encoding UTF8
+   }
    $script:j=[pscustomobject]@{Run=$run;Original=$original;Before=$before;Rollback=$rollback;CandidateEndpoint=$endpoint;ExerciseCase=$Case;
     KernelVariant=$variant;ActivationEnabled=$false;
     madeAsio=$false;madeCls=$false;madeParent=$false}
@@ -658,9 +755,13 @@ try{
    $endpoint=Probe 'CandidateEndpoint'
    $script:j.CandidateEndpoint=$endpoint
    Save-Journal
-   $state=Query-D3
-   if($state.Active -or $state.Running -or $state.Revoked){throw 'Candidate not idle before ASIO registration'}
-   if($Case -notin 'Shared-App','Shared-Windows'){Register-Candidate}
+   if($adaptiveShared){
+    if((Read-Settings 'SharedCandidateBeforePlayback' $endpoint).ActiveTarget.Count -or (Owner-Present)){throw 'Shared candidate endpoint is active'}
+   }else{
+    $state=Query-D3
+    if($state.Active -or $state.Running -or $state.Revoked){throw 'Candidate not idle before ASIO registration'}
+   }
+   if($Case -notin 'Shared-App','Shared-Windows','Adaptive-Exclusive'){Register-Candidate}
    $script:j.ActivationEnabled=$true
    Save-Journal
    Capture-Trial
