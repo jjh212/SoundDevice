@@ -412,6 +412,10 @@ CStreamEngine::Run()
     m_H32RefillDeferred=false;
     m_H32SelectedHns=0;
     m_H32PeakDebtHns=0;
+#if defined(SDPCM_ADAPTIVE_SUPPLY)
+    m_AdaptiveSupply.reset();
+    m_AdaptiveReturned=false;
+#endif
 
     ScheduleNextPass();
 
@@ -573,6 +577,9 @@ CStreamEngine::s_EvtStreamPassCallback(
     // full nominal deadline after a safe early dispatch with registered refill.
     if (This->m_H32Source && This->m_R5FloorHns)
     {
+#if defined(SDPCM_ADAPTIVE_SUPPLY)
+        This->m_AdaptiveReturned=false;
+#endif
         const ULONGLONG now=KSCONVERT_PERFORMANCE_TIME(
             This->m_PerformanceCounterFrequency.QuadPart,KeQueryPerformanceCounter(NULL));
         const ULONGLONG period=(ULONGLONG)This->m_PacketSize*HNS_PER_SEC/This->GetBytesPerSecond();
@@ -599,6 +606,9 @@ CStreamEngine::s_EvtStreamPassCallback(
             if(!belowFloor && !refillDefer && This->m_H32NotifyHealthy &&
                 now>=due && now-due<=period && (refill==2 || current==0))
             {
+#if defined(SDPCM_ADAPTIVE_SUPPLY)
+                This->m_AdaptiveReturned=refill==2 && !This->m_H32RefillDeferred;
+#endif
                 const ULONGLONG excess=min(now-due,cap);
                 This->m_R5WakeLeadHns=min((7*This->m_R5WakeLeadHns+excess+4)/8,cap);
                 if(This->m_H32LeadEnabled) {
@@ -786,6 +796,13 @@ CStreamEngine::ScheduleNextPass()
         }
         ULONGLONG safe=currentTime+1;
         if(returned) safe=max(safe,m_LastRenderNotifyHns+(m_H32NotifyHealthy?half:period));
+#if defined(SDPCM_ADAPTIVE_SUPPLY)
+        const unsigned adaptiveDivisor=m_AdaptiveSupply.plan(m_AdaptiveReturned && returned &&
+            m_H32NotifyHealthy && !overdue && nextPacketTime>safe);
+        m_AdaptiveReturned=false;
+#else
+        constexpr unsigned adaptiveDivisor=1;
+#endif
         if(nextPacketTime<safe) {
             const ULONGLONG extension=safe-nextPacketTime;
             nextPacketTime=safe; // B54: temporary reservation only, NEVER debt
@@ -795,7 +812,8 @@ CStreamEngine::ScheduleNextPass()
             UNREFERENCED_PARAMETER(extension);
 #endif
         } else if(!overdue && returned && m_H32NotifyHealthy && m_GlitchAdjust) {
-            const ULONGLONG repayment=min(min(period/8,m_GlitchAdjust),nextPacketTime-safe);
+            const ULONGLONG repayment=min(min(period/(8ull*adaptiveDivisor),
+                m_GlitchAdjust),nextPacketTime-safe);
             m_GlitchAdjust-=repayment;
             nextPacketTime-=repayment;
 #if defined(SDPCM_SYNTHETIC_TRACE)
@@ -810,7 +828,7 @@ CStreamEngine::ScheduleNextPass()
         const ULONGLONG slack=nextPacketTime>max(safe,arm)?nextPacketTime-max(safe,arm):0;
         const ULONGLONG cap=min(period/2,5000ull);
         const ULONGLONG lead=returned && !overdue && m_H32LeadEnabled && m_H32NotifyHealthy?
-            min(min(min(m_R5WakeLeadHns,cap),period/8),slack/2):0;
+            min(min(min(m_R5WakeLeadHns,cap),period/(8ull*adaptiveDivisor)),slack/2):0;
         const ULONGLONG target=nextPacketTime-lead;
         const ULONGLONG wait=target>arm?target-arm:1;
         m_H32SelectedHns=nextPacketTime;
@@ -825,6 +843,9 @@ CStreamEngine::ScheduleNextPass()
             PcmDiagTimer(m_Stream,60,current,current,nextPacketTime,STATUS_SUCCESS);
             PcmDiagTimer(m_Stream,62,current,current,lead,STATUS_SUCCESS);
             PcmDiagTimer(m_Stream,63,current,current,m_GlitchAdjust,STATUS_SUCCESS);
+#if defined(SDPCM_ADAPTIVE_SUPPLY)
+            PcmDiagTimer(m_Stream,90,current,current,adaptiveDivisor,STATUS_SUCCESS);
+#endif
             PcmDiagTimer(m_Stream,64,current,current,m_H32PeakDebtHns,STATUS_SUCCESS);
             PcmDiagTimer(m_Stream,72,current,current,nominal,STATUS_SUCCESS);
             PcmDiagTimer(m_Stream,73,current,current,safe,STATUS_SUCCESS);

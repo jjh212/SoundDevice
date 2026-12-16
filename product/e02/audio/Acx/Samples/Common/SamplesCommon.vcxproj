@@ -184,4 +184,9 @@
       <PreprocessorDefinitions>SDPCM_SYNTHETIC_TRACE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(SdpcmAdaptiveSupply)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>SDPCM_ADAPTIVE_SUPPLY;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
 </Project>
