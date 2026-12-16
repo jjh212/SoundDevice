@@ -3,7 +3,7 @@ English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
 ## Current progression — 2026-12-16 KST, designer approved
 
-Retain the product objective and STEP 01–10 completion criteria. ASIO, WASAPI exclusive, app shared and Windows shared use a 32-frame minimum at 48 kHz, proportional scaling with sample rate, and S=H. Carry forward completed tests and approvals. SH03 diagnosis is complete. The 12 hours below remain the WASAPI work budget. Remaining completion dates are open.
+Retain the product objective and STEP 01–10 completion criteria. ASIO, WASAPI exclusive, app shared and Windows shared use a 32-frame minimum at 48 kHz, proportional scaling with sample rate, and S=H. Carry forward completed tests and approvals. SH03 diagnosis is complete. The 12 hours below remain the WASAPI work budget. The designer's target is to complete the Sound Device test release and its independent verification by the end of 2026-12-16 KST. Each step retains its completion criteria.
 
 | Scope | Confirmed status and pinned evidence | Remaining work |
 |---|---|---|
