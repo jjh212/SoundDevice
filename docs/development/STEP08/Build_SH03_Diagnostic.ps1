@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision,
-    [Parameter(Mandatory=$true)][string]$RunDirectory
+    [Parameter(Mandatory=$true)][string]$RunDirectory,
+    [switch]$UnsignedOnly
 )
 $ErrorActionPreference = 'Stop'
 $base = '277573779fe0a0fab1560ccfd28f4319241c65ad'
@@ -23,6 +24,76 @@ $expectedChanges = @(
 )
 
 function Sha256([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+
+function Confirm-DriverPackage([string]$Release, [string]$Evidence) {
+    $package = Join-Path $Release 'AudioCodec'
+    $baselineStamp = '12/16/2026,3.38.56.857'
+    $result = [ordered]@{
+        Status='FAIL'; Stage='OUTPUT_HASHES'; DriverVer=$null; BaselineDriverVer=$baselineStamp
+        ExpectedBaselineInfSHA256='46B29E48239EDD58E189C3F82013521688729C062061137FA71394BC465B313D'
+        NormalizedInfSHA256=$null; OutputSysSHA256=$null; PackageSysSHA256=$null
+        OutputInfSHA256=$null; PackageInfSHA256=$null; Error=$null
+    }
+    try {
+        $outputSys = Join-Path $Release 'AudioCodec.sys'
+        $outputInf = Join-Path $Release 'AudioCodec.inf'
+        $packageSys = Join-Path $package 'AudioCodec.sys'
+        $packageInf = Join-Path $package 'AudioCodec.inf'
+        $result.OutputSysSHA256 = Sha256 $outputSys
+        $result.PackageSysSHA256 = Sha256 $packageSys
+        $result.OutputInfSHA256 = Sha256 $outputInf
+        $result.PackageInfSHA256 = Sha256 $packageInf
+
+        # Decode bytes one-to-one. Substitute only the checked stamp value in memory.
+        $encoding = [Text.Encoding]::GetEncoding(28591)
+        $infText = $encoding.GetString([IO.File]::ReadAllBytes($packageInf))
+        $sections = @([regex]::Split($infText, '(?m)(?=^[ \t]*\[)') |
+            Where-Object { $_ -match '(?im)^[ \t]*\[Version\][ \t]*\r?$' })
+        $directives = [regex]::Matches($infText, '(?im)^[ \t]*DriverVer[ \t]*=')
+        $stamp = $null
+        if ($sections.Count -eq 1 -and $directives.Count -eq 1) {
+            $stamp = [regex]::Match($sections[0], '(?m)^DriverVer = (?<date>\d{2}/\d{2}/\d{4}),(?<version>\d{1,5}(?:\.\d{1,5}){3})\r?$')
+        }
+        if ($stamp -and $stamp.Success) {
+            $value = $stamp.Value.TrimEnd("`r").Substring('DriverVer = '.Length)
+            $result.DriverVer = $value
+        }
+        $result.Stage = 'OUTPUT_PACKAGE_IDENTITY'
+        if ($result.OutputSysSHA256 -cne $result.PackageSysSHA256 -or
+            $result.OutputInfSHA256 -cne $result.PackageInfSHA256) {
+            throw 'Driver output and package SYS or INF hashes differ'
+        }
+        $result.Stage = 'DRIVER_VER'
+        if (-not $stamp -or -not $stamp.Success) {
+            throw 'Expected exactly one StampInf DriverVer directive in [Version]'
+        }
+        $null = [datetime]::ParseExact($stamp.Groups['date'].Value, 'MM/dd/yyyy',
+            [Globalization.CultureInfo]::InvariantCulture)
+        $parts = $stamp.Groups['version'].Value -split '\.'
+        if (@($parts | Where-Object { [int]$_ -gt 65534 }).Count -or
+            [version]($parts -join '.') -eq [version]'0.0.0.0') {
+            throw 'StampInf produced an invalid driver version'
+        }
+
+        $result.Stage = 'BASELINE_INF'
+        $valueStart = $directives[0].Index + 'DriverVer = '.Length
+        $normalized = $infText.Remove($valueStart, $value.Length).Insert($valueStart, $baselineStamp)
+        $bytes = [IO.MemoryStream]::new($encoding.GetBytes($normalized))
+        try { $result.NormalizedInfSHA256 = (Get-FileHash -InputStream $bytes -Algorithm SHA256).Hash }
+        finally { $bytes.Dispose() }
+        if ($result.NormalizedInfSHA256 -cne $result.ExpectedBaselineInfSHA256) {
+            throw 'Driver INF differs from the baseline outside the StampInf DriverVer value'
+        }
+        $result.Status = 'PASS'
+        $result.Stage = 'COMPLETE'
+    } catch {
+        $result.Error = $_.Exception.Message
+        throw
+    } finally {
+        $result | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Evidence 'PackageValidation.json') -Encoding UTF8
+    }
+    return [pscustomobject]$result
+}
 
 if ($Revision -cne $candidate) { throw 'Unexpected SH03 candidate revision' }
 if ((& $git -C $checkout rev-parse ($candidate+'^')).Trim() -cne $base -or $LASTEXITCODE) {
@@ -67,31 +138,40 @@ $buildArgs = @(
     "/flp:logfile=$log;verbosity=detailed", "/bl:$binlog"
 )
 & $msbuild @buildArgs
-if ($LASTEXITCODE) { throw "SH03 trace driver build failed: $LASTEXITCODE" }
+$buildExit = $LASTEXITCODE
+$progress = [ordered]@{ MSBuildExitCode=$buildExit; TraceCompileVerified=$false; LinkVerified=$false }
+$progressFile = Join-Path $evidence 'BuildProgress.json'
+$progress | ConvertTo-Json | Set-Content -LiteralPath $progressFile -Encoding UTF8
+if ($buildExit) { throw "SH03 trace driver build failed: $buildExit" }
 $buildText = Get-Content -LiteralPath $log -Raw
 foreach ($file in @('PcmDelivery','SaveData')) {
     if ($buildText -notmatch "(?im)CL\.exe[^\r\n]*SDPCM_SYNTHETIC_TRACE[^\r\n]*$file\.cpp") {
         throw "Trace compile of $file.cpp was not recorded"
     }
 }
-if ($buildText -notmatch '(?im)link\.exe[^\r\n]*AudioCodec\.sys') { throw 'Driver link was not recorded' }
+$progress.TraceCompileVerified = $true
+$progress.LinkVerified = $buildText -match '(?im)link\.exe[^\r\n]*AudioCodec\.sys'
+$progress | ConvertTo-Json | Set-Content -LiteralPath $progressFile -Encoding UTF8
+if (-not $progress.LinkVerified) { throw 'Driver link was not recorded' }
 
 $release = Join-Path $driver 'x64\Release'
 $pack = Join-Path $release 'AudioCodec'
-$sys = Sha256 (Join-Path $pack 'AudioCodec.sys')
-$inf = Sha256 (Join-Path $pack 'AudioCodec.inf')
-if ((Sha256 (Join-Path $release 'AudioCodec.sys')) -cne $sys -or
-    (Sha256 (Join-Path $release 'AudioCodec.inf')) -cne $inf -or
-    $inf -cne '46B29E48239EDD58E189C3F82013521688729C062061137FA71394BC465B313D') {
-    throw 'Driver package/output or baseline INF mismatch'
-}
+$validation = Confirm-DriverPackage $release $evidence
+$sys = $validation.PackageSysSHA256
+$inf = $validation.PackageInfSHA256
 Copy-Item -LiteralPath (Join-Path $pack 'AudioCodec.sys'),(Join-Path $pack 'AudioCodec.inf') -Destination $evidence
 [ordered]@{
     BaseDriver=$base; CandidateDriver=$candidate; Configuration='Release'; Platform='x64'
     WindowsTargetPlatformVersion=$wdk; SyntheticTrace=$true; ContractMinimumHns=5000
-    UnsignedSysSHA256=$sys; InfSHA256=$inf; SourceArchiveSHA256=(Sha256 $archive)
+    UnsignedSysSHA256=$sys; InfSHA256=$inf; InfDriverVer=$validation.DriverVer
+    PackageValidationSHA256=(Sha256 (Join-Path $evidence 'PackageValidation.json'))
+    SourceArchiveSHA256=(Sha256 $archive)
     MSBuildLogSHA256=(Sha256 $log); MSBuildBinlogSHA256=(Sha256 $binlog)
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'BuildIdentity.json') -Encoding UTF8
+if ($UnsignedOnly) {
+    Write-Host "SH03_UNSIGNED_EVIDENCE=$evidence"
+    return
+}
 
 $signer='0E68E3B06A37FF62454387597B7BB463242015CB'
 $cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$signer"
