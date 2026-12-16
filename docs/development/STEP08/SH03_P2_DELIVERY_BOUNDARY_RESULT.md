@@ -43,11 +43,15 @@ Both export commands now set `core.autocrlf=false` and `core.eol=lf` for the ind
 
 A fresh detached Windows checkout fetched the prior runner revision. With local `core.autocrlf=true`, Windows PowerShell 5.1 reproduced 61 mismatches among 62 product files and 3 mismatches among 3 tester support files. The revised export commands matched all **62/62 product files** and **3/3 tester support files** against the pinned blobs. The same counts passed with local `core.eol=crlf` added, and the repository settings remained intact. Both revised PowerShell scripts passed syntax checks. These checks exercise the source export paths. Driver build, signing, installation, field measurement and recovery are still pending.
 
-**Independent verification request.** Verify that both export paths preserve raw blob identity, that the pinned product and field-test conditions are preserved, and that the command below selects the revised runner. Decide whether to approve the designer's field rerun.
+**Independent verification request.** Verify that both export paths preserve raw blob identity, that the pinned product and field-test conditions are preserved, and that the command below selects the revised runner with the product base in its Git history. Decide whether to approve the designer's field rerun.
 
 ## Single field command
 
 Run this block from Administrator PowerShell on the approved isolated Windows test host. It keeps the existing signer and recovery validation, runs one measurement and creates native 7-Zip Full and Review volumes with SHA-256 manifests and archive test logs. The default evidence root is `D:\SoundDeviceLab\SH03_DIAGNOSTIC_48000_32_30`.
+
+Fetch the pinned revision with its history. In a fresh checkout, the previous three-commit fetch stopped before the diagnostic product's parent. The builder reads that parent to check product ancestry and compare the source against `27757377`.
+
+The revised GitHub fetch and checkout were tested in a fresh Windows repository with `core.autocrlf=true`. The checkout resolved the exact product parent, returned the three expected product changes and matched all three runner script blobs. This check ended before invoking the field runner.
 
 ```powershell
 & {
@@ -56,7 +60,7 @@ Run this block from Administrator PowerShell on the approved isolated Windows te
     $checkout = Join-Path $env:TEMP ('SoundDevice-SH03-' + [Guid]::NewGuid().ToString('N'))
     git init $checkout
     if ($LASTEXITCODE) { throw 'Git init failed' }
-    git -C $checkout fetch --depth=3 https://github.com/jjh212/SoundDevice.git $revision
+    git -C $checkout fetch https://github.com/jjh212/SoundDevice.git $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 fetch failed' }
     git -C $checkout checkout --detach $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 checkout failed' }
