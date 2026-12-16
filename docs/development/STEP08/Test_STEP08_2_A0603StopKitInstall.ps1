@@ -22,6 +22,7 @@ function Enter-StopEvidenceColdInstall {
  if($blocked){throw $blocked}
  $lock=[IO.File]::Open((Join-Path $root 'Fixture.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
  $script:guard=[ordered]@{Lock=$lock;Reservation=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset)}
+ $script:guardHandles=@($script:guard.Lock.SafeFileHandle,$script:guard.Reservation.SafeWaitHandle)
  return $script:guard
 }
 
@@ -33,7 +34,7 @@ function Get-FixtureLayout([string]$run) {
 }
 
 function Confirm-FixtureGuard {
- if(!$script:guard -or $script:guard.Lock.SafeFileHandle.IsClosed -or $script:guard.Reservation.SafeWaitHandle.IsClosed){
+ if(!$script:guardHandles -or @($script:guardHandles|Where-Object IsClosed).Count){
   throw 'Cold-install guard is not held during installation'
  }
 }
@@ -81,9 +82,11 @@ try{
  $installed=Install-StopEvidenceKit $run $candidate $files $A0603StopKit
  $observeCold=$false
  if($installed.Missing -ne 2 -or $installed.DllAction -cne 'REPLACE'){throw 'Tool install did not stage both files'}
- if(!$script:guard.Lock.SafeFileHandle.IsClosed -or !$script:guard.Reservation.SafeWaitHandle.IsClosed){
+ if(@($script:guardHandles|Where-Object {!$_.IsClosed}).Count){
   throw 'Cold-install guard remained open after installation'
  }
+ $reopened=[IO.File]::Open((Join-Path $root 'Fixture.lock'),[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+ $reopened.Dispose()
  Confirm-MeterHash $destination $A0603StopKit.Dll
  Confirm-MeterHash $backup $MeterInput.Dll
  $state=Get-StopEvidenceDllAction $run $A0603StopKit
