@@ -17,10 +17,4 @@ The retry passed the installed endpoint period and sole-online D3 gates. After t
 | Observe and finish | Apply the strict D3 check and the existing generation, PID, epoch/session and PCM continuity requirements throughout. Stop on evidence loss. Verify continuity, sequence, the completion marker, normal terminal and recovery. With no complete host P0 reference, record candidate full PCM equality as unmeasured. |
 | Recover | Preserve the install journal, ownership, reservation and route-idle guards. If ordinary recovery holds, publish the current Full for a recovery-only decision. The prior run-specific approval command belongs to its original run ID. |
 
-## Operator procedure
-
-1. After independent approval, launch the pinned command once. The runner prints the verified 48 kHz stereo PCM WAV path and hash. Use the existing Downloads copy when its hash matches. Keep the elevated install runner separate from the user-level player.
-2. When the runner announces the app wait, select `ASIO+DSD : DSDPCM (Sound-Device)` and that WAV in the designated x64 foobar2000-DarkOne, then play. Keep upsampling and conversion DSP disabled so the player delivers 48 kHz PCM. With the output and WAV already selected, the only action at this stage is Play. Admission and timing are automatic.
-3. At completion or abort, stop playback normally and close foobar2000 normally if requested. The runner handles evidence checks, rollback and Full publication. Resume publication for the same ID if publication alone fails.
-
-This is a procedure review. No runner or app settings were changed and no new playback took place. After independent design review, the implementation should cover offline idle followed by one valid admission, zero admissions on conflicting states, call errors or wrong format, and abort with rollback on ownership loss during the window in a no-install fixture.
+The final procedure has two actions: select the output and press Enter, then play the 60-second WAV once and press Enter. Observation, verified test Stop and rollback are automatic. [Final implementation and fixed command](STEP08_A06_03_APP_WAIT_IMPLEMENTATION.md)
