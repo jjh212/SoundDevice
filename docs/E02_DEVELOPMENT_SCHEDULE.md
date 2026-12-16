@@ -3,7 +3,7 @@ English | [한국어](E02_DEVELOPMENT_SCHEDULE_KO.md)
 
 ## Current progression — 2026-12-16 KST, designer approved
 
-Retain the product objective and STEP 01–10 completion criteria. ASIO, WASAPI exclusive, app shared and Windows shared use a 32-frame minimum at 48 kHz, proportional scaling with sample rate, and S=H. Carry forward completed tests and approvals. SH03 diagnosis is complete. The 12 hours below remain the WASAPI work budget. The designer's target is to complete the Sound Device test release and its independent verification by the end of 2026-12-16 KST. Each step retains its completion criteria.
+Retain the product objective and STEP 01–10 completion criteria. The four modes use the proportional 32-frame reference at 48 kHz and the connection-time stability policy below. Carry forward completed tests and approvals. SH03 diagnosis is complete. The 12 hours below remain the WASAPI work budget. The designer's target is to complete the Sound Device test release and its independent verification by the end of 2026-12-16 KST. Each step retains its completion criteria.
 
 | Scope | Confirmed status and pinned evidence | Remaining work |
 |---|---|---|
@@ -18,7 +18,12 @@ Cumulative mode results apply within the scope of their evidence. Judge final pa
 
 ## Adaptive supply development order
 
-**Designer decision — 2026-12-16 KST.** For ASIO, WASAPI exclusive, app-selected shared and Windows default-output shared, the latency target is satisfied by the **32-frame minimum at 48 kHz and proportional mapping by sample rate**. Use `S=H` for the actual negotiated `H`. Once the baseline is met, **prioritize supply stability**. Frame counts below the 32-frame reference are outside refinement scope. Stability requires lossless, ordered, continuous supply and clean termination, with improvement focused on delivery intervals and debt recovery. Record total latency separately at boundaries supported by evidence. [Designer-approved objective](../README.md#objectives-and-priorities)
+**Designer decision — 2026-12-16 KST.** Use 32 frames at 48 kHz as the reference and scale proportionally with sample rate. At connection, preserve the actual host-supplied frame count `H`. When the host supplies the 32-frame family and delivery is stable, use `S=H`. A larger period can be selected at connection for stability. Frame-count targets below the 32-frame reference are outside refinement scope. Record total latency separately at boundaries supported by evidence.
+
+- **Exclusive — ASIO and WASAPI.** The application's request starts negotiation. If stable delivery at the actual `H` is difficult, **renegotiating a larger `H` with the application takes priority**. After successful renegotiation, deliver the new actual `H` as `S=H`. If renegotiation is unavailable and the existing `H` packets can be acquired losslessly, group consecutive `H` packets for delivery as `S=kH`. The aggregation factor `k` is variable and determined at connection. `S=2H` is the case `k=2`. Preserve the incoming `H`, PCM values and order.
+- **Shared — app-selected and Windows default-output shared.** At connection, evaluate a stable request period with an adaptive test. Request that period from the Windows audio engine where negotiation permits. Deliver the actual host-supplied `H` as `S=H`.
+
+The purpose of adaptive supply is stable PCM delivery across PCs with different CPU performance and timer, scheduling, and completion delays. Use observed delivery to adjust `T/x` and wake lead within validated safety bounds. Apply the same lossless, continuous-delivery and clean-termination criteria. [Designer-approved objective](../README.md#objectives-and-priorities)
 
 1. Confirm the four modes' 32-frame-reference pass evidence and carry forward existing approvals.
 2. Record the variables and adopted mode-specific values in Git.
