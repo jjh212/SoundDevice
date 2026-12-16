@@ -12,6 +12,8 @@ Sound Device is not a sound processing application. It is an independent Windows
 
 **Designer decision — 2026-12-16 KST.** For ASIO, WASAPI exclusive, app-selected shared and Windows default-output shared, the latency target is satisfied by the **32-frame minimum at 48 kHz and proportional mapping by sample rate**. Use `S=H` for the actual negotiated `H`. Once the baseline is met, **prioritize supply stability**. Frame counts below the 32-frame reference are outside refinement scope. Stability requires lossless, ordered, continuous supply and clean termination, with improvement focused on delivery intervals and debt recovery. Record total latency separately at boundaries supported by evidence.
 
+The purpose of adaptive supply is stable PCM delivery across PCs with different CPU performance and timer, scheduling, and completion delays. Observe actual delivery on each PC and adjust the clock-debt repayment amount `T/x` and wake lead within validated safety bounds. Request the proportional 32-frame target where period negotiation permits and deliver the actual host-supplied `H` as `S=H`. Assess stability in each environment against the same lossless, continuous-delivery and clean-termination criteria.
+
 | Aspect | Requirement |
 |---|---|
 | Acquisition coverage | Acquire PCM from browsers, games (including rhythm games and FPS), streaming and music playback |
