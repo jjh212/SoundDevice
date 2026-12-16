@@ -3,7 +3,7 @@
 param(
     [string]$OutputRoot = (Join-Path $env:TEMP ('SoundDevice-Stage4-' + [guid]::NewGuid().ToString('N'))),
     [switch]$CheckTransitions,
-    [ValidateSet('A06-03','ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','D0-Diagnostic','Shared-App','Shared-Windows','Recover')]
+    [ValidateSet('A06-03','A06-03-CaptureDll','ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','D0-Diagnostic','Shared-App','Shared-Windows','Recover')]
     [string]$FieldCase,
     [string]$FieldRoot = 'D:\SoundDeviceLab\STEP08_AdaptiveStage4_Field',
     [switch]$CheckFieldInputs,
@@ -28,8 +28,9 @@ if ($A0603PlaybackInstall -and (-not $OrdinaryA0603 -or $FieldCase -cne 'A06-03'
 if ($A0603AutoControl -and (-not $OrdinaryA0603 -or $FieldCase -cne 'A06-03' -or $PublishRun)) {
     throw 'Automatic controller is only for a new ordinary A06-03'
 }
+if ($FieldCase -ceq 'A06-03-CaptureDll' -and -not $OrdinaryA0603) { throw 'Capture DLL staging requires -OrdinaryA0603' }
 if ($OrdinaryA0603) {
-    if ($CheckTransitions -or ($FieldCase -and $FieldCase -notin 'A06-03','Recover') -or (-not $FieldCase -and -not $PublishRun)) {
+    if ($CheckTransitions -or ($FieldCase -and $FieldCase -notin 'A06-03','A06-03-CaptureDll','Recover') -or (-not $FieldCase -and -not $PublishRun)) {
         throw 'Ordinary staging is for A06-03, its recovery or publication only'
     }
     if ($PublishRun -and $PublishRun -cnotmatch '^A06-03_') { throw 'Expected an ordinary A06-03 run ID' }
@@ -322,6 +323,23 @@ $preflight = [ordered]@{
     Install='NOT_RUN'
     Playback='NOT_RUN'
 }
+if ($FieldCase -ceq 'A06-03-CaptureDll') {
+    $supportRevision='5d38c4e507bfce9027dbf2d29dba0efc301ded3c'
+    $supportRoot='step08/a06-03/live-capture/input'
+    $supportBlob='fbeb05c65b8b751bc48a2be58c1bfbf794bb0c4d'
+    $supportNames=@('SoundDeviceAsio.dll','A0603Capture.exe')
+    $supportPaths=@("$supportRoot/Manifest.json") + @($supportNames|ForEach-Object {"$supportRoot/$_"})
+    $supportTree=Join-Path (Export-Tree $repo $supportRevision 'CaptureSupport' $supportPaths) $supportRoot
+    $supportManifest=Join-Path $supportTree 'Manifest.json'
+    if ((Invoke-Git hash-object --no-filters -- $supportManifest) -cne $supportBlob) { throw 'Capture-support manifest blob mismatch' }
+    $support=Get-Content -Raw -LiteralPath $supportManifest|ConvertFrom-Json
+    if ($support.Schema -ne 1 -or $support.Source -cne 'a05192a37960883f0504f0b3661bce3aa234b553' -or
+        $support.Files.Count -ne 2 -or @(Compare-Object $supportNames @($support.Files.Name) -CaseSensitive).Count) {
+        throw 'Unexpected capture-support manifest'
+    }
+    foreach ($row in $support.Files) { Assert-EvidenceBytes (Join-Path $supportTree $row.Name) $row }
+    $preflight.CaptureSupport=[ordered]@{Revision=$supportRevision;ManifestBlob=$supportBlob;VerifiedFiles=$support.Files.Count;DllReplacement='NOT_RUN'}
+}
 $preflightPath=Join-Path $out 'PreflightReceipt.json'
 $preflight | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $preflightPath -Encoding utf8
 Write-Host "PASS: $($rows.Count) pinned inputs; $($helperRows.Count) helpers; $($checks.Count) fixed transition scenarios"
@@ -338,6 +356,7 @@ function Invoke-FieldCase([string]$FieldCase) {
     if ($OrdinaryA0603) {
         $options.Remove('AdaptiveStage4Tree')
         $options.OrdinaryA0603Tree=$ordinaryTree
+        if ($FieldCase -ceq 'A06-03-CaptureDll') { $options.A0603CaptureSupportTree=$supportTree }
         if ($A0603AutoControl) { $options.A0603AutoControl=$A0603AutoControl }
         if ($A0603PlaybackInstall) { $options.A0603PlaybackInstall=$true }
     }
@@ -368,6 +387,12 @@ function Invoke-FieldCase([string]$FieldCase) {
     if ($CheckFieldInputs) {
         $options.AdaptiveCheckOnly=$true
         & $fieldPath @options
+        return
+    }
+    if ($FieldCase -ceq 'A06-03-CaptureDll') {
+        & $fieldPath @options
+        $preflight.CaptureSupport.DllReplacement='COMPLETED'
+        $preflight | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $preflightPath -Encoding utf8
         return
     }
     $pointer = Join-Path $out 'FieldReceiptPointer.json'
