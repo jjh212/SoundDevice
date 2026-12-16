@@ -49,9 +49,7 @@ MSVC 시험기 빌드와 기존 산술 자체검사를 마쳤다. 기존 `sscanf
 
 승인된 격리 Windows 시험 호스트의 관리자 PowerShell에서 아래 블록을 한 번 실행한다. 기존 서명자와 복구 확인 절차를 사용해 한 조건을 계측하고, native 7-Zip Full/Review 분할 볼륨과 SHA-256 목록, 압축 검사 로그를 만든다. 기본 증거 폴더는 `D:\SoundDeviceLab\SH03_DIAGNOSTIC_48000_32_30`이다.
 
-고정 실행기 리비전의 Git 이력을 함께 가져온다. 이전 명령으로 새 체크아웃에 커밋 세 개를 가져오면 진단 제품의 부모 커밋이 빠진다. 빌더는 그 부모를 읽어 제품 계보를 확인하고 `27757377` 기준과 소스를 대조한다.
-
-`core.autocrlf=true`인 새 Windows 저장소에서 수정한 GitHub 가져오기와 체크아웃을 확인했다. 고정 제품의 부모 커밋, 예상한 제품 변경 파일 세 개, 실행기 스크립트 blob 세 개가 모두 일치했다. 확인은 현장 실행기 호출 전에 마쳤다.
+독립 검증자가 아래의 커밋 다섯 개 가져오기 명령으로 현장 재실행을 승인했다. 이전 명령으로 새 Windows 체크아웃에 커밋 세 개를 가져오면 진단 제품과 그 부모 커밋이 빠진다. 검증자는 커밋 다섯 개를 가져와 두 소스 커밋, 실행기 스크립트 세 개의 blob과 구문, 제품 62개와 시험기 지원 파일 3개의 원본 blob을 확인했다. [독립 검수 및 승인 명령](https://github.com/jjh212/SoundDevice/blob/f4e071b06b6e319fda794d4f77250f052b9f8719/docs/development/STEP08/SH03_SOURCE_EXPORT_EOL_FIX_INDEPENDENT_REVIEW_KO.md)
 
 ```powershell
 & {
@@ -60,7 +58,7 @@ MSVC 시험기 빌드와 기존 산술 자체검사를 마쳤다. 기존 `sscanf
     $checkout = Join-Path $env:TEMP ('SoundDevice-SH03-' + [Guid]::NewGuid().ToString('N'))
     git init $checkout
     if ($LASTEXITCODE) { throw 'Git init failed' }
-    git -C $checkout fetch https://github.com/jjh212/SoundDevice.git $revision
+    git -C $checkout fetch --depth=5 https://github.com/jjh212/SoundDevice.git $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 fetch failed' }
     git -C $checkout checkout --detach $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 checkout failed' }

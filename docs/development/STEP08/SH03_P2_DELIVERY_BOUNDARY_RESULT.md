@@ -49,9 +49,7 @@ A fresh detached Windows checkout fetched the prior runner revision. With local 
 
 Run this block from Administrator PowerShell on the approved isolated Windows test host. It keeps the existing signer and recovery validation, runs one measurement and creates native 7-Zip Full and Review volumes with SHA-256 manifests and archive test logs. The default evidence root is `D:\SoundDeviceLab\SH03_DIAGNOSTIC_48000_32_30`.
 
-Fetch the pinned revision with its history. In a fresh checkout, the previous three-commit fetch stopped before the diagnostic product's parent. The builder reads that parent to check product ancestry and compare the source against `27757377`.
-
-The revised GitHub fetch and checkout were tested in a fresh Windows repository with `core.autocrlf=true`. The checkout resolved the exact product parent, returned the three expected product changes and matched all three runner script blobs. This check ended before invoking the field runner.
+The independent verifier approved the five-commit fetch below. In a fresh Windows checkout, the earlier three-commit fetch lacked the diagnostic product and its parent. With five commits, the verifier confirmed both source commits, the three runner script blobs and syntax, and all 62 product and 3 tester support blobs. [Independent review and approved command](https://github.com/jjh212/SoundDevice/blob/f4e071b06b6e319fda794d4f77250f052b9f8719/docs/development/STEP08/SH03_SOURCE_EXPORT_EOL_FIX_INDEPENDENT_REVIEW.md)
 
 ```powershell
 & {
@@ -60,7 +58,7 @@ The revised GitHub fetch and checkout were tested in a fresh Windows repository 
     $checkout = Join-Path $env:TEMP ('SoundDevice-SH03-' + [Guid]::NewGuid().ToString('N'))
     git init $checkout
     if ($LASTEXITCODE) { throw 'Git init failed' }
-    git -C $checkout fetch https://github.com/jjh212/SoundDevice.git $revision
+    git -C $checkout fetch --depth=5 https://github.com/jjh212/SoundDevice.git $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 fetch failed' }
     git -C $checkout checkout --detach $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 checkout failed' }
