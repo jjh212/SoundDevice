@@ -59,7 +59,7 @@ WDFDEVICE gD3Control;
 sd_d3::Ownership gD3;
 WDFFILEOBJECT gD3File;
 PKEVENT gD3Revocation;
-struct D3FileContext { ULONG pid; BOOLEAN closed; sd_d3::Token token; };
+struct D3FileContext { ULONG pid; BOOLEAN closed; sd_d3::Token token; WDFDEVICE powerDevice; };
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(D3FileContext, GetD3File);
 struct D3RequestContext { PKEVENT event; };
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(D3RequestContext, GetD3Request);
@@ -517,6 +517,9 @@ NTSTATUS CreateControl(WDFDRIVER driver, ControlContext** output) {
 // Unsigned operands avoid signed left shift and C4245 under WDK /WX.
 constexpr ULONG D3Acquire = CTL_CODE(0x8001u, 0x800u, METHOD_BUFFERED, FILE_READ_ACCESS);
 constexpr ULONG D3Query = CTL_CODE(0x8001u, 0x801u, METHOD_BUFFERED, FILE_READ_ACCESS);
+// Only the late-capture host requests this power-backed lease.
+constexpr ULONG D3AcquireWake = CTL_CODE(0x8001u, 0x802u, METHOD_BUFFERED, FILE_READ_ACCESS);
+static_assert(D3AcquireWake == 0x80016008u, "D3 power-backed acquire IOCTL identity");
 static_assert(D3Acquire == 0x80016000u && D3Query == 0x80016004u, "D3 IOCTL identity");
 // Read-only lifecycle receipt; independent of the PCM consumer and never acquires a lease.
 struct D3Snapshot { ULONG version, bytes; ULONGLONG active, last, qpc; ULONG running, online, devices, revoked; };
@@ -545,6 +548,7 @@ void D3Create(WDFDEVICE device, WDFREQUEST request, WDFFILEOBJECT file) {
 EVT_WDF_FILE_CLEANUP D3Cleanup;
 void D3Cleanup(WDFFILEOBJECT file) {
     PKEVENT event = nullptr;
+    WDFDEVICE powerDevice = nullptr;
     bool release = false;
     {
         Lock guard;
@@ -554,11 +558,17 @@ void D3Cleanup(WDFFILEOBJECT file) {
             event = gD3Revocation;
             gD3Revocation = nullptr;
             gD3File = nullptr;
+            powerDevice = f->powerDevice;
+            f->powerDevice = nullptr;
             D3_DIAG(4, STATUS_SUCCESS, f->pid, f->token);
             release = true;
         }
     }
     if (event) ObDereferenceObject(event);
+    if (powerDevice) {
+        WdfDeviceResumeIdle(powerDevice);
+        WdfObjectDereference(powerDevice);
+    }
     if (release) WdfObjectDereference(WdfFileObjectGetDevice(file));
 }
 EVT_WDF_OBJECT_CONTEXT_CLEANUP D3RequestCleanup;
@@ -584,7 +594,8 @@ void D3Caller(WDFDEVICE device, WDFREQUEST request) {
         return;
     }
     if (p.Type == WdfRequestTypeDeviceControl &&
-        p.Parameters.DeviceIoControl.IoControlCode == D3Acquire &&
+        (p.Parameters.DeviceIoControl.IoControlCode == D3Acquire ||
+         p.Parameters.DeviceIoControl.IoControlCode == D3AcquireWake) &&
         p.Parameters.DeviceIoControl.InputBufferLength == sizeof(ULONGLONG) &&
         p.Parameters.DeviceIoControl.OutputBufferLength == sizeof(ULONGLONG) &&
         WdfRequestGetRequestorMode(request) == UserMode && file &&
@@ -636,11 +647,40 @@ void D3Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes
         WdfRequestCompleteWithInformation(request,result,NT_SUCCESS(result)?sizeof(D3Snapshot):0);
         return;
     }
-    if (code == D3Acquire && inBytes == sizeof(ULONGLONG) && outBytes == sizeof(ULONGLONG) && file && r->event &&
+    if ((code == D3Acquire || code == D3AcquireWake) &&
+        inBytes == sizeof(ULONGLONG) && outBytes == sizeof(ULONGLONG) && file && r->event &&
         WdfRequestGetRequestorMode(request) == UserMode &&
         WdfRequestGetRequestorProcessId(request) == GetD3File(file)->pid) {
         result = WdfRequestRetrieveOutputBuffer(request, sizeof(*output), reinterpret_cast<PVOID*>(&output), nullptr);
         if (NT_SUCCESS(result)) {
+            WDFDEVICE powerDevice = nullptr;
+            if (code == D3AcquireWake) {
+                {
+                    Lock guard;
+                    const auto entry = SoleDevice();
+                    const auto f = GetD3File(file);
+                    result = STATUS_DEVICE_NOT_READY;
+                    if (device == gD3Control && entry && !f->closed) {
+                        result = STATUS_DEVICE_BUSY;
+                        if (!f->token && !gD3.active && !entry->running) {
+                            powerDevice = entry->device;
+                            WdfObjectReference(powerDevice);
+                        }
+                    }
+                }
+                if (!powerDevice) {
+                    WdfRequestComplete(request, result);
+                    return;
+                }
+                // This non-power-managed control queue runs at PASSIVE_LEVEL.
+                // Release gLock before waiting for the adapter's D0 callback.
+                result = WdfDeviceStopIdle(powerDevice, TRUE);
+                if (!NT_SUCCESS(result)) {
+                    WdfObjectDereference(powerDevice);
+                    WdfRequestComplete(request, result);
+                    return;
+                }
+            }
             // Pin the control device before publication of lease state. If
             // admission fails, drop the temporary reference outside gLock.
             WdfObjectReference(device);
@@ -649,13 +689,16 @@ void D3Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes
                 auto f = GetD3File(file);
                 auto entry = SoleDevice();
                 result = STATUS_DEVICE_BUSY;
-                if (device != gD3Control || !entry || !entry->online || f->closed)
+                if (device != gD3Control || !entry || !entry->online || f->closed ||
+                    (powerDevice && entry->device != powerDevice))
                     result = STATUS_DEVICE_NOT_READY;
                 else if (!f->token) {
                     const auto token = gD3.acquireAsio(true, entry->running);
                     if (token) {
                         f->token = token;
                         gD3File = file;
+                        f->powerDevice = powerDevice;
+                        powerDevice = nullptr;
                         gD3Revocation = r->event;
                         r->event = nullptr;
                         *output = token;
@@ -663,6 +706,10 @@ void D3Ioctl(WDFQUEUE queue, WDFREQUEST request, size_t outBytes, size_t inBytes
                     }
                 }
                 D3_DIAG(3, result, f->pid, f->token);
+            }
+            if (powerDevice) {
+                WdfDeviceResumeIdle(powerDevice);
+                WdfObjectDereference(powerDevice);
             }
             if (!NT_SUCCESS(result)) WdfObjectDereference(device);
         }
