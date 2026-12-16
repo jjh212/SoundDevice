@@ -57,6 +57,8 @@
     "SHA256": "EF00C741E5F70F6C59422CADDD885BECEB588D8892B6C1CF359BBAE5A2789CAA"
   },
   "ReviewPublication": "PASS_MOCK_GIT_REMOTE",
+  "BilingualPinnedCommand": "PASS_READ_ONLY_FROM_REMOTE",
+  "ExistingA06Preflight": "PASS",
   "ASIOTransportHeadersMatchPriorA04": [
     "CaptureCore.h",
     "AsioSharedQueue.h",

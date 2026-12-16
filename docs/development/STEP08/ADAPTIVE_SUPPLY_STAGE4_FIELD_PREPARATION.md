@@ -50,8 +50,9 @@ An empty case checks remote bytes, fixed transitions and all seven dispatch inpu
         if ($LASTEXITCODE -or $actual -cne $paths[$name]) { throw "Runner blob mismatch: $name" }
     }
     $script = Join-Path $package 'Invoke_STEP08_AdaptiveStage4Preflight.ps1'
-    if ($case) { & $script -FieldCase $case }
-    else { & $script -CheckTransitions -CheckFieldInputs }
+    if ($case) { powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -FieldCase $case }
+    else { powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -CheckTransitions -CheckFieldInputs }
+    if ($LASTEXITCODE) { throw "Stage 4 command exited with $LASTEXITCODE" }
 }
 ```
 
