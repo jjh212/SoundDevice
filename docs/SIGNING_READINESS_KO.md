@@ -44,6 +44,15 @@
 
 공개 저장소는 지원 신청 준비의 일부다. SoundDevice 자체의 라이선스 적용 범위, 공개 CI와 산출물 추적, 공개 릴리스를 신청 전에 확인하고 서명 대상과 비공개 연계 제품의 경계를 명시한다. 현재 확인 우선순위는 SSL.com 개인 EV의 한국 발급 및 Microsoft 가입 수용 여부다. OSSign은 접수 재개 및 WHCP 범위 확인 대상으로 유지한다.
 
+### 기관별 문의 상태 (2026-12-16 KST)
+
+| 기관 | 현재 상태 |
+|---|---|
+| SSL.com | 공식 검증 지원 채팅으로 EV 발급 자격 문의를 접수했다. 자동 안내가 왔으며 검증 담당자의 서면 확인을 요청했다. 담당자 답변 대기. [공식 지원](https://www.ssl.com/submit-a-ticket/) |
+| Microsoft | Partner Center에서 Hardware Program 가입 문의 항목을 확인했다. 문의 상세 제출 전 로그인 필요. 접수 전. [Hardware Program 지원](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/technical-support) |
+
+담당자의 답변이 도착하면 수신일, 적용 조건 및 공개 가능한 요지를 기록한다.
+
 ## 지원 후보 관리대장
 조사 후보이며 자격이나 지원 약속이 확인된 것은 아니다.
 
