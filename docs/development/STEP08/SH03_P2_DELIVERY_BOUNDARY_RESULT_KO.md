@@ -45,20 +45,32 @@ MSVC 시험기 빌드와 기존 산술 자체검사를 마쳤다. 기존 `sscanf
 
 **독립 검증 요청.** 빌더와 시험기의 원본 blob 일치, 고정 제품과 현장 시험 조건의 보존, 아래 명령에서 고정 실행기와 제품 기준 커밋을 모두 확보하는지 확인해 주십시오. 검수 결과에 따라 설계자 현장 재실행 여부를 판정해 주십시오.
 
-## 설계자 현장 실행 명령
+## StampInf 패키지 사전검사 수정
+
+현장 실행 `20261216-162500_bd836b53`은 고정 소스 62개로 진단 드라이버를 컴파일하고 링크했다. 빌드 출력과 패키지의 SYS 두 파일이 일치했고 INF 두 파일도 일치했다. INF에서 StampInf가 `12/16/2026,16.25.8.676`을 생성했지만 기존 고정 해시는 `12/16/2026,3.38.56.857`을 담은 파일의 값이었다. 기존 검사는 서명·설치·재생·복구 저널 생성 전에 중단됐다. [독립 실패 판정과 수정지시서](https://github.com/jjh212/SoundDevice/blob/ae5f18de56c7b7f56b5766ff0163c6104f535a58/docs/development/STEP08/SH03_STAMPINF_PREFLIGHT_INDEPENDENT_REVIEW.md)
+
+수정 빌더는 출력과 패키지의 SYS·INF 원본 해시를 그대로 대조한다. 기준 INF 비교에서만 `[Version]`의 유효한 단일 `DriverVer` 값을 메모리 복사본에서 치환하고, 나머지 바이트는 기존 기준 SHA-256으로 검사한다. 카탈로그 생성과 서명에는 실제 생성 INF를 사용하고 원본 해시와 버전을 기록한다. 컴파일·링크·패키지 검사 단계와 패키지 검사가 실패할 때의 기대·실제 해시를 각각 남긴다. [빌더 수정](https://github.com/jjh212/SoundDevice/commit/3f4e302211f601fc32043eaa5bcfa4d8b8ad4ef0)
+
+새 무서명 빌드는 컴파일·링크를 마치고 `12/16/2026,16.31.10.56`으로 패키지 사전검사를 통과했다. 실제 INF SHA-256은 `D702AC1EB00725DB31387E219815630B83942A306E1CBBF55C40FA4E346D9FC5`이다. MSBuild는 임시 출력 경로에 대해 MSB8029 경고를 기록했다. 동일 검사 함수는 이전 현장 출력도 통과시켰고 하드웨어 ID 변경, 출력·패키지 INF 불일치와 SYS 불일치, 중복 `DriverVer`를 각각 거부했다. [빌드 및 거부 검사 증거](SH03_STAMPINF_PREFLIGHT_EVIDENCE.json)
+
+Windows는 순위가 같은 패키지를 비교할 때 날짜와 버전을 사용한다. 새 시험 INF 날짜는 사전 준비된 복구 INF의 `12/10/2026`보다 이후다. 기존 현장 절차는 `devcon update`에 후보 또는 복구 INF를 직접 지정하고 설치된 파일 신원을 확인하므로 자동 선택 순서에 의존하지 않는다. 이 리비전의 실제 서명·설치·복구, P01·P2 실측은 검증 대기다. [Windows 드라이버 선택](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/how-windows-selects-a-driver-package-for-a-device) · [DevCon Update](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/devcon-update)
+
+**독립 검증 요청.** 단일 항목 예외 처리, 원본 INF 해시, 새 빌드 및 거부 검사 증거, 기존 서명·카탈로그·복구 검증의 보존을 확인해 주십시오. 제안 실행기 리비전은 `3f4e302211f601fc32043eaa5bcfa4d8b8ad4ef0`, 실행 스크립트 blob은 `5dcf241190c20ac961ff2620ab5ad653b1d2283e`, 빌더 blob은 `13a1f67ee0392a6379e3af49ccfb55e8ceec1a7b`입니다. 아래 현장 명령의 실행은 수정본 독립 검수 이후입니다.
+
+## 설계자 현장 재실행 제안 명령
 
 승인된 격리 Windows 시험 호스트의 관리자 PowerShell에서 아래 블록을 한 번 실행한다. 기존 서명자와 복구 확인 절차를 사용해 한 조건을 계측하고, native 7-Zip Full/Review 분할 볼륨과 SHA-256 목록, 압축 검사 로그를 만든다. 기본 증거 폴더는 `D:\SoundDeviceLab\SH03_DIAGNOSTIC_48000_32_30`이다.
 
-독립 검증자가 아래의 커밋 다섯 개 가져오기 명령으로 현장 재실행을 승인했다. 이전 명령으로 새 Windows 체크아웃에 커밋 세 개를 가져오면 진단 제품과 그 부모 커밋이 빠진다. 검증자는 커밋 다섯 개를 가져와 두 소스 커밋, 실행기 스크립트 세 개의 blob과 구문, 제품 62개와 시험기 지원 파일 3개의 원본 blob을 확인했다. [독립 검수 및 승인 명령](https://github.com/jjh212/SoundDevice/blob/f4e071b06b6e319fda794d4f77250f052b9f8719/docs/development/STEP08/SH03_SOURCE_EXPORT_EOL_FIX_INDEPENDENT_REVIEW_KO.md)
+이전 실행기의 커밋 다섯 개 가져오기 명령은 StampInf 실패를 확인하기 전에 승인됐다. 새 명령은 고정 실행기 리비전의 Git 이력을 함께 가져와 빌더가 진단 제품과 그 부모 커밋을 대조할 수 있게 한다. 새 리비전은 독립 검수 대기다. [이전 소스 반출 수정 검수](https://github.com/jjh212/SoundDevice/blob/f4e071b06b6e319fda794d4f77250f052b9f8719/docs/development/STEP08/SH03_SOURCE_EXPORT_EOL_FIX_INDEPENDENT_REVIEW_KO.md)
 
 ```powershell
 & {
-    $revision = 'a7ee55829019240ed38a9b166e3d98b7da9d3e90'
+    $revision = '3f4e302211f601fc32043eaa5bcfa4d8b8ad4ef0'
     $runnerBlob = '5dcf241190c20ac961ff2620ab5ad653b1d2283e'
     $checkout = Join-Path $env:TEMP ('SoundDevice-SH03-' + [Guid]::NewGuid().ToString('N'))
     git init $checkout
     if ($LASTEXITCODE) { throw 'Git init failed' }
-    git -C $checkout fetch --depth=5 https://github.com/jjh212/SoundDevice.git $revision
+    git -C $checkout fetch https://github.com/jjh212/SoundDevice.git $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 fetch failed' }
     git -C $checkout checkout --detach $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 checkout failed' }

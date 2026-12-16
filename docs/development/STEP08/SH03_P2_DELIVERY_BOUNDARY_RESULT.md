@@ -45,20 +45,32 @@ A fresh detached Windows checkout fetched the prior runner revision. With local 
 
 **Independent verification request.** Verify that both export paths preserve raw blob identity, that the pinned product and field-test conditions are preserved, and that the command below selects the revised runner with the product base in its Git history. Decide whether to approve the designer's field rerun.
 
-## Single field command
+## StampInf package preflight correction
+
+Field attempt `20261216-162500_bd836b53` compiled and linked the trace driver from all 62 pinned source blobs. The built and packaged SYS copies matched, as did the two INF copies. The INF kept the original content but StampInf wrote `12/16/2026,16.25.8.676`, while the pinned historical hash was for `12/16/2026,3.38.56.857`. The old check stopped before signing, installation, playback or a recovery journal. [Independent failure analysis and directive](https://github.com/jjh212/SoundDevice/blob/ae5f18de56c7b7f56b5766ff0163c6104f535a58/docs/development/STEP08/SH03_STAMPINF_PREFLIGHT_INDEPENDENT_REVIEW.md)
+
+The revised builder still compares the raw built and packaged SYS and INF hashes. To compare with the pinned historical INF, it verifies a single valid `DriverVer` in `[Version]`, substitutes only its value in a byte-preserving in-memory copy, and checks the resulting SHA-256 against the existing baseline. Catalog generation and signing use the actual generated INF, whose raw hash and stamp are recorded. The builder records compilation, link and package validation separately, including expected and actual hashes when package validation fails. [Builder correction](https://github.com/jjh212/SoundDevice/commit/3f4e302211f601fc32043eaa5bcfa4d8b8ad4ef0)
+
+The fresh unsigned build compiled and linked and passed package preflight with the new stamp `12/16/2026,16.31.10.56`. Its recorded raw INF SHA-256 is `D702AC1EB00725DB31387E219815630B83942A306E1CBBF55C40FA4E346D9FC5`. MSBuild issued MSB8029 for the temporary output path. The same validation function accepted the historical field output and rejected a change to the hardware ID, nonmatching output/package INF copies, nonmatching SYS copies and a duplicate `DriverVer`. [Build and rejection evidence](SH03_STAMPINF_PREFLIGHT_EVIDENCE.json)
+
+For equally ranked packages, Windows uses date and version as selection criteria. The new test INF date is later than the staged rollback date `12/10/2026`. The existing field procedure uses `devcon update` with the specific candidate or staged rollback INF and confirms installed identity, so it does not rely on the automatic ranking order. Actual signing, install, rollback, P01 and P2 timing remain unverified for this revision. [Windows driver selection](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/how-windows-selects-a-driver-package-for-a-device) · [DevCon Update](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/devcon-update)
+
+**Independent verification request.** Check the single-field exception, original INF hashes, positive and rejection evidence, and continued signer, catalog and rollback validation. The proposed runner revision is `3f4e302211f601fc32043eaa5bcfa4d8b8ad4ef0`, its runner script blob is `5dcf241190c20ac961ff2620ab5ad653b1d2283e`, and its builder blob is `13a1f67ee0392a6379e3af49ccfb55e8ceec1a7b`. Approve the new field rerun before executing the proposed command below.
+
+## Proposed field rerun command
 
 Run this block from Administrator PowerShell on the approved isolated Windows test host. It keeps the existing signer and recovery validation, runs one measurement and creates native 7-Zip Full and Review volumes with SHA-256 manifests and archive test logs. The default evidence root is `D:\SoundDeviceLab\SH03_DIAGNOSTIC_48000_32_30`.
 
-The independent verifier approved the five-commit fetch below. In a fresh Windows checkout, the earlier three-commit fetch lacked the diagnostic product and its parent. With five commits, the verifier confirmed both source commits, the three runner script blobs and syntax, and all 62 product and 3 tester support blobs. [Independent review and approved command](https://github.com/jjh212/SoundDevice/blob/f4e071b06b6e319fda794d4f77250f052b9f8719/docs/development/STEP08/SH03_SOURCE_EXPORT_EOL_FIX_INDEPENDENT_REVIEW.md)
+The previous runner's five-commit fetch was approved before the StampInf finding. The new command takes the pinned revision with its ancestry so the builder can reach both the diagnostic product and its checked parent. This revision is pending independent review. [Previous export correction review](https://github.com/jjh212/SoundDevice/blob/f4e071b06b6e319fda794d4f77250f052b9f8719/docs/development/STEP08/SH03_SOURCE_EXPORT_EOL_FIX_INDEPENDENT_REVIEW.md)
 
 ```powershell
 & {
-    $revision = 'a7ee55829019240ed38a9b166e3d98b7da9d3e90'
+    $revision = '3f4e302211f601fc32043eaa5bcfa4d8b8ad4ef0'
     $runnerBlob = '5dcf241190c20ac961ff2620ab5ad653b1d2283e'
     $checkout = Join-Path $env:TEMP ('SoundDevice-SH03-' + [Guid]::NewGuid().ToString('N'))
     git init $checkout
     if ($LASTEXITCODE) { throw 'Git init failed' }
-    git -C $checkout fetch --depth=5 https://github.com/jjh212/SoundDevice.git $revision
+    git -C $checkout fetch https://github.com/jjh212/SoundDevice.git $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 fetch failed' }
     git -C $checkout checkout --detach $revision
     if ($LASTEXITCODE) { throw 'Pinned SH03 checkout failed' }
