@@ -813,7 +813,12 @@ CStreamEngine::ScheduleNextPass()
         // No debt: preserve rc.5 T/8. No change to repayment or guard logic.
         const ULONGLONG slack=nextPacketTime>max(safe,arm)?nextPacketTime-max(safe,arm):0;
         const ULONGLONG cap=min(period/2,5000ull);
-        const ULONGLONG leadLimit=m_GlitchAdjust?cap:period/8;
+        // SH02-R2: retain debt-only wider lead only for negotiated 384 kHz / H256.
+        // All other H32 contracts and zero-debt cycles retain SH01 T/8.
+        // RAW is not a shared/exclusive discriminator; this is isolated from Golden.
+        const bool selective384=m_H32Source->format.sampleRate==384000 &&
+            m_PacketSize==256ull*m_H32Source->format.blockAlign;
+        const ULONGLONG leadLimit=(selective384 && m_GlitchAdjust)?cap:period/8;
         const ULONGLONG lead=returned && !overdue && m_H32LeadEnabled && m_H32NotifyHealthy?
             min(min(min(m_R5WakeLeadHns,cap),leadLimit),slack/2):0;
         const ULONGLONG target=nextPacketTime-lead;
