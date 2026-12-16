@@ -3,7 +3,7 @@
 param(
     [string]$OutputRoot = (Join-Path $env:TEMP ('SoundDevice-Stage4-' + [guid]::NewGuid().ToString('N'))),
     [switch]$CheckTransitions,
-    [ValidateSet('ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','Shared-App','Shared-Windows','Recover')]
+    [ValidateSet('ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','D0-Diagnostic','Shared-App','Shared-Windows','Recover')]
     [string]$FieldCase,
     [string]$FieldRoot = 'D:\SoundDeviceLab\STEP08_AdaptiveStage4_Field',
     [switch]$CheckFieldInputs,
@@ -275,6 +275,7 @@ function Invoke-FieldCase([string]$FieldCase) {
     $case = switch -Wildcard ($FieldCase) {
         'ASIO*' {'A06-03'}
         'Exclusive*' {'Adaptive-Exclusive'}
+        'D0-Diagnostic' {'Adaptive-D0-Diagnostic'}
         default {$FieldCase}
     }
     $options = @{Case=$case;AdaptiveStage4Tree=$tree;OutputRoot=$FieldRoot}
@@ -309,7 +310,7 @@ if ($FieldCase) {
     Invoke-FieldCase $FieldCase
     if ($CheckFieldInputs) { $preflight.CheckedFieldCases += $FieldCase }
 } elseif ($CheckFieldInputs) {
-    foreach ($mode in 'ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','Shared-App','Shared-Windows','Recover') {
+    foreach ($mode in 'ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','D0-Diagnostic','Shared-App','Shared-Windows','Recover') {
         Invoke-FieldCase $mode
         $preflight.CheckedFieldCases += $mode
     }

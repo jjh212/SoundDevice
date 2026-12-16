@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true)]
- [ValidateSet('Preflight','A06-03','A06-04','A06-05','A06-06-ASIO-first','A06-06-WASAPI-first','Shared-App','Shared-Windows','Adaptive-Exclusive','Recover','RecoveryAudit')]
+ [ValidateSet('Preflight','A06-03','A06-04','A06-05','A06-06-ASIO-first','A06-06-WASAPI-first','Shared-App','Shared-Windows','Adaptive-Exclusive','Adaptive-D0-Diagnostic','Recover','RecoveryAudit')]
  [string]$Case,
  [string]$OutputRoot='D:\SoundDeviceLab\STEP08_A06_Field',
  [string]$RecoveryReceipt,
@@ -66,7 +66,7 @@ function Binding([string]$id){
  return [pscustomobject]@{Instance=$id;PublishedInf=$p;Store=$dir;SYS=$sys;INF=$inf;CAT=$cat;ServicePath=$path;Evidence='installed file identity, not loaded-memory attestation'}
 }
 function Same-Binding($a,$b){return $a.Instance -ieq $b.Instance -and $a.SYS -ieq $b.SYS -and $a.INF -ieq $b.INF -and $a.CAT -ieq $b.CAT}
-function Wait-Binding($want,[string]$label){$last='';for($i=0;$i -lt 20;$i++){try{$got=Binding $want.Instance;if(Same-Binding $got $want){$got|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $ev "$label.json") -Encoding UTF8;return $got}}catch{$last=$_.Exception.Message};Start-Sleep -Seconds 1};throw "Binding not confirmed: $label $last"}
+function Wait-Binding($want,[string]$label,[switch]$ObserveD0){$last='';for($i=0;$i -lt 20;$i++){if($ObserveD0){Assert-D0Budget};try{$got=Binding $want.Instance;if(Same-Binding $got $want){$got|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $ev "$label.json") -Encoding UTF8;return $got}}catch{$last=$_.Exception.Message};Start-Sleep -Seconds 1};throw "Binding not confirmed: $label $last"}
 function Verify-Package([string]$dir,$want,[string]$label){foreach($k in @('SYS','INF','CAT')){Check-Hash (Join-Path $dir ('AudioCodec.'+$k.ToLowerInvariant())) $want.$k};foreach($ext in @('sys','cat')){$p=Join-Path $dir ('AudioCodec.'+$ext);$s=Get-AuthenticodeSignature -LiteralPath $p;if($s.Status -ne 'Valid' -or $s.SignerCertificate.Thumbprint -ine $signer){throw "Signer mismatch: $label $ext"};$null=Run $signtool @('verify','/pa','/v',$p) (Join-Path $ev "$label-$ext.verify.log")};foreach($ext in @('sys','inf')){$null=Run $signtool @('verify','/pa','/v','/c',(Join-Path $dir 'AudioCodec.cat'),(Join-Path $dir ('AudioCodec.'+$ext))) (Join-Path $ev "$label-$ext.catalog.log")}}
 function Read-D3Snapshot { [SdD3Query]::Read() }
 function Query-D3([string]$EvidencePath) {
@@ -655,10 +655,11 @@ $hw='ROOT\AudioCodec';$clsid='{81482BB3-3A83-46DF-92E9-39D0526A6FA1}';$name='DSD
 $cls="HKLM:\SOFTWARE\Classes\CLSID\$clsid";$asio="HKLM:\SOFTWARE\ASIO\$name"
 $freq=[Diagnostics.Stopwatch]::Frequency
 $adaptive=[bool]$AdaptiveStage4Tree
+$d0Diagnostic=$Case -ceq 'Adaptive-D0-Diagnostic'
 $adaptiveShared=$adaptive -and $Case -in 'Shared-App','Shared-Windows'
-if(($Case -ceq 'Adaptive-Exclusive' -or $AdaptiveFixedControl -or $AdaptiveCheckOnly) -and -not $adaptive){throw 'Stage 4 inputs required'}
+if(($Case -ceq 'Adaptive-Exclusive' -or $d0Diagnostic -or $AdaptiveFixedControl -or $AdaptiveCheckOnly) -and -not $adaptive){throw 'Stage 4 inputs required'}
 if($adaptive){
- if($OrdinaryShared -or $Case -notin 'A06-03','Adaptive-Exclusive','Shared-App','Shared-Windows','Recover'){throw 'Unsupported Stage 4 case'}
+ if($OrdinaryShared -or $Case -notin 'A06-03','Adaptive-Exclusive','Adaptive-D0-Diagnostic','Shared-App','Shared-Windows','Recover'){throw 'Unsupported Stage 4 case'}
  if($AdaptiveFixedControl -and $Case -notin 'Adaptive-Exclusive','A06-03'){throw 'Stage 4 fixed control unavailable for this case'}
  $helpers=Join-Path $AdaptiveStage4Tree 'helpers'
  $inputs=Join-Path $AdaptiveStage4Tree 'inputs'
@@ -666,7 +667,7 @@ if($adaptive){
  $inputBlob=& git.exe hash-object --no-filters -- $inputManifest
  if($LASTEXITCODE -or $inputBlob -cne '012b9d8c65a933a6bca181a8b81476c4ae5c5ca9'){throw 'Stage 4 input manifest blob mismatch'}
  $artifacts=Get-Content -LiteralPath $inputManifest -Raw|ConvertFrom-Json
- $kernel=if($adaptiveShared){'SharedAdaptive'}elseif($Case -ceq 'Adaptive-Exclusive' -and -not $AdaptiveFixedControl){'ExclusiveAdaptive'}else{'ExclusiveFixed'}
+ $kernel=if($adaptiveShared){'SharedAdaptive'}elseif($d0Diagnostic -or ($Case -ceq 'Adaptive-Exclusive' -and -not $AdaptiveFixedControl)){'ExclusiveAdaptive'}else{'ExclusiveFixed'}
  $asioVariant=if($AdaptiveFixedControl){'ASIO-OFF'}else{'ASIO-ON'}
  $ordinary=Join-Path $inputs $kernel
  $ordinaryHashes=@{}
@@ -684,6 +685,14 @@ if($adaptive){
 if($OrdinaryShared -and $Case -notin 'Shared-App','Shared-Windows'){throw '-OrdinaryShared applies only to the two shared cases'}
 $useOrdinary=$adaptive -or $Case -ceq 'A06-03' -or $OrdinaryShared
 Check-Inputs
+if($d0Diagnostic){
+ if(-not $AdaptiveCheckOnly -and -not $AdaptiveReceiptPointer){throw 'Stage 4 Full publication pointer required for Power observation'}
+ . (Join-Path $PSScriptRoot 'Stage4PowerObservation.ps1')
+ $wpr=Join-Path $env:windir 'System32\wpr.exe'
+ $logman=Join-Path $env:windir 'System32\logman.exe'
+ $xperf=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\Windows Performance Toolkit\xperf.exe'
+ foreach($tool in @($wpr,$logman,$xperf)){if(-not(Test-Path -LiteralPath $tool -PathType Leaf)){throw "Missing Power observation tool: $tool"}}
+}
 if($AdaptiveCheckOnly){Write-Host "PASS: Stage 4 $Case runtime inputs pinned";return}
 if($Case -ceq 'Preflight'){Write-Host 'PASS: pinned ordinary SYS/INF, signed trace SYS/INF/CAT, ASIO DLL, three observers, and rollback tester.';return}
 if(-not [Environment]::Is64BitProcess){throw '64-bit PowerShell required'}
@@ -703,6 +712,7 @@ $lock=[IO.File]::Open((Join-Path $baselineLab 'AudioCodecFieldUpdate.lock'),[IO.
 $script:j=$null;$script:madeAsio=$false;$script:madeCls=$false;$script:madeParent=$false
 $script:wProcess=$null;$script:aProcess=$null;$script:d3Process=$null;$traceDir=''
 $run=$null;$ev=$null;$failure=$null;$finish='NOT_STARTED'
+$script:d0Trace=$null
 try{
  $instance=Adapter
  if($Case -ceq 'Recover'){
@@ -794,35 +804,69 @@ try{
     Copy-Item -LiteralPath $AdaptiveFixture -Destination (Join-Path $ev 'Stage4-48k-stereo.wav')
     @{SHA256=(Hash $AdaptiveFixture);Rate=48000;Channels=2;Encoding='PCM16'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'PlaybackFixture.json') -Encoding UTF8
    }
+   if($d0Diagnostic){Start-D0Observation;Assert-D0Budget}
    $script:j=[pscustomobject]@{Run=$run;Original=$original;Before=$before;Rollback=$rollback;CandidateEndpoint=$endpoint;ExerciseCase=$Case;
     KernelVariant=$variant;ActivationEnabled=$false;
     madeAsio=$false;madeCls=$false;madeParent=$false}
    Save-Journal
+   if($d0Diagnostic){Write-D0Phase 'InstallRequest';$script:d0Trace.InstallAttempted=$true}
    $null=Run $devcon @('update',(Join-Path $candidate.Path 'AudioCodec.inf'),$hw) (Join-Path $ev 'CandidateUpdate.log')
+   if($d0Diagnostic){Write-D0Phase 'InstallReturned';Assert-D0Budget}
    $want=[pscustomobject]@{Instance=$instance;SYS=$candidate.SYS;INF=$candidate.INF;CAT=$candidate.CAT}
-   $null=Wait-Binding $want 'InstalledCandidate'
+   if($d0Diagnostic){$script:d0Trace.Target='BINDING_UNVERIFIED'}
+   $null=Wait-Binding $want 'InstalledCandidate' -ObserveD0:$d0Diagnostic
+   if($d0Diagnostic){Write-D0Phase 'BindingVerified';Assert-D0Budget;$script:d0Trace.Target='ENDPOINT_UNVERIFIED'}
    $endpoint=Probe 'CandidateEndpoint'
+   if($d0Diagnostic){
+    $script:d0Trace.Target='MATCHED'
+    $script:d0Trace.Adapter=$instance
+    $script:d0Trace.Endpoint=$endpoint
+    Write-D0Phase 'EndpointVerified' $endpoint.Id
+    Assert-D0Budget
+   }
    $script:j.CandidateEndpoint=$endpoint
    Save-Journal
    if($adaptiveShared){
     if((Read-Settings 'SharedCandidateBeforePlayback' $endpoint).ActiveTarget.Count -or (Owner-Present)){throw 'Shared candidate endpoint is active'}
    }else{
-    $state=Query-D3 -EvidencePath (Join-Path $ev 'PostInstallD3.json')
-    if($state.Active -or $state.Running -or $state.Revoked){throw 'Candidate not idle before ASIO registration'}
+    if($d0Diagnostic){Write-D0Phase 'D3Query' $endpoint.Id}
+    try{
+     $state=Query-D3 -EvidencePath (Join-Path $ev 'PostInstallD3.json')
+     if($state.Active -or $state.Running -or $state.Revoked){throw 'Candidate not idle before ASIO registration'}
+     if($d0Diagnostic){$script:d0Trace.Gate='PASS'}
+    }catch{
+     if($d0Diagnostic){$script:d0Trace.Gate='REJECTED_OR_QUERY_ERROR'}
+     throw
+    }finally{
+     if($d0Diagnostic){Write-D0Phase 'D3Decision' $endpoint.Id}
+    }
    }
-   if($Case -notin 'Shared-App','Shared-Windows','Adaptive-Exclusive'){Register-Candidate}
-   $script:j.ActivationEnabled=$true
-   Save-Journal
-   Capture-Trial
-   $finish='WINDOW_OBSERVED_REVIEW_REQUIRED'
+   if($d0Diagnostic){
+    Assert-D0Budget
+    $finish='POWER_OBSERVATION_ONLY'
+   }else{
+    if($Case -notin 'Shared-App','Shared-Windows','Adaptive-Exclusive'){Register-Candidate}
+    $script:j.ActivationEnabled=$true
+    Save-Journal
+    Capture-Trial
+    $finish='WINDOW_OBSERVED_REVIEW_REQUIRED'
+   }
   }
  }
 }catch{
  $failure=$_.Exception.Message
  Write-Warning $failure
 }finally{
+ if($script:d0Trace){
+  try{Stop-D0Observation}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
+ }
  if($script:j -and $Case -cne 'Recover'){
+  if($script:d0Trace){try{Write-D0Phase 'RollbackBegin'}catch{$script:d0Trace.Issues+='ROLLBACK_BEGIN_MARK_FAILED'}}
   try{Restore-Field}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
+  if($script:d0Trace){try{Write-D0Phase 'RollbackAttemptFinished'}catch{$script:d0Trace.Issues+='ROLLBACK_END_MARK_FAILED'}}
+ }
+ if($script:d0Trace){
+  try{Complete-D0Observation}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
  }
  try{Stop-Observers $Case;Stop-Trace}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
  try{
