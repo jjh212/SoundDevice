@@ -9,6 +9,7 @@ param(
  [switch]$OrdinaryShared,
  [string]$AdaptiveStage4Tree,
  [string]$OrdinaryA0603Tree,
+ [switch]$A0603PlaybackInstall,
  [switch]$AdaptiveFixedControl,
  [switch]$AdaptiveCheckOnly,
  [switch]$OrdinaryA0603RecoveryPeriod,
@@ -85,7 +86,7 @@ function Assert-CandidateInstallReady([string]$Label,$Original,$Before,$Endpoint
 function Wait-Binding($want,[string]$label,[switch]$ObserveD0){$last='';for($i=0;$i -lt 20;$i++){if($ObserveD0){Assert-D0Budget};try{$got=Binding $want.Instance;if(Same-Binding $got $want){$got|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $ev "$label.json") -Encoding UTF8;return $got}}catch{$last=$_.Exception.Message};Start-Sleep -Seconds 1};throw "Binding not confirmed: $label $last"}
 function Verify-Package([string]$dir,$want,[string]$label){foreach($k in @('SYS','INF','CAT')){Check-Hash (Join-Path $dir ('AudioCodec.'+$k.ToLowerInvariant())) $want.$k};foreach($ext in @('sys','cat')){$p=Join-Path $dir ('AudioCodec.'+$ext);$s=Get-AuthenticodeSignature -LiteralPath $p;if($s.Status -ne 'Valid' -or $s.SignerCertificate.Thumbprint -ine $signer){throw "Signer mismatch: $label $ext"};$null=Run $signtool @('verify','/pa','/v',$p) (Join-Path $ev "$label-$ext.verify.log")};foreach($ext in @('sys','inf')){$null=Run $signtool @('verify','/pa','/v','/c',(Join-Path $dir 'AudioCodec.cat'),(Join-Path $dir ('AudioCodec.'+$ext))) (Join-Path $ev "$label-$ext.catalog.log")}}
 function Read-D3Snapshot { [SdD3Query]::Read() }
-function Query-D3([string]$EvidencePath,[string]$Stage='POST_INSTALL_PRE_ACTIVATION',[switch]$OrdinaryAppWait) {
+function Query-D3([string]$EvidencePath,[string]$Stage='POST_INSTALL_PRE_ACTIVATION',[Alias('OrdinaryAppWait')][switch]$AllowOfflineSnapshot) {
  if($EvidencePath){
   $observation=[ordered]@{Stage=$Stage;StartedUtc=[DateTime]::UtcNow.ToString('o');
    StartQpc=(Qpc);QpcFrequency=[Diagnostics.Stopwatch]::Frequency}
@@ -111,7 +112,7 @@ function Query-D3([string]$EvidencePath,[string]$Stage='POST_INSTALL_PRE_ACTIVAT
    Active=$s.Active;LastGeneration=$s.Generation;Revoked=$s.Revoked}
   Atomic $EvidencePath ($observation|ConvertTo-Json -Depth 4)
  }
- if($s.Devices -ne 1 -or ($s.Online -ne 1 -and (-not $OrdinaryAppWait -or $s.Online -ne 0))){
+ if($s.Devices -ne 1 -or ($s.Online -ne 1 -and (-not $AllowOfflineSnapshot -or $s.Online -ne 0))){
   throw 'D3 sole online device unavailable'
  }
  return $s
@@ -137,6 +138,12 @@ function Save-A0603EndpointPeriod([string]$EndpointId,[string]$EvidencePath,[str
  Atomic $EvidencePath ($observation|ConvertTo-Json -Depth 4)
  return ($observation.Status -ceq 'READ')
 }
+function Get-A0603DllHash {
+ if($A0603PlaybackInstall -or ($script:j -and $script:j.A0603Recovery.PlaybackOnly)){
+  return 'BE9E4C79EF35BE33B32BA37EB7736F44F93C02B64D00254291BF68C1719EC8CA'
+ }
+ return '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'
+}
 function Assert-A0603RecoveryIdle($endpoint,[switch]$NewRun) {
  $processes=@('AppObserver','PcmA06Natural30Test','D3Watch','PcmA06ExclusiveMatrixTest')
  if(-not $NewRun){$processes+='foobar2000'}
@@ -151,7 +158,7 @@ function Assert-A0603RecoveryIdle($endpoint,[switch]$NewRun) {
  }
  if($registered -and ((Get-ItemProperty -LiteralPath $asio).CLSID -ine $clsid -or
     (Get-Item -LiteralPath "$cls\InprocServer32").GetValue('') -ine $dll -or
-    (Hash $dll) -cne '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD')){
+    (Hash $dll) -cne (Get-A0603DllHash))){
   throw 'Recovery hold: original staged ASIO registration identity changed'
  }
  $periodRead=Save-A0603EndpointPeriod $endpoint.Id (Join-Path $ev 'RecoveryEndpointPeriod.json') 'RECOVERY_BEFORE_D3'
@@ -509,7 +516,7 @@ function Check-Inputs {
  Check-Hash $recoveryTester '0E39F701AEC16EF161861D4BC9F2A27BF4C0D2E00FA5AEA5B99BA31CD98A30D1'
  if($ordinaryA0603){
   if($Case -ceq 'Recover'){return}
-  Check-Hash $dll '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'
+  Check-Hash $dll (Get-A0603DllHash)
   foreach($k in $ordinaryHashes.Keys){Check-Hash (Join-Path $ordinary ('AudioCodec.'+$k.ToLowerInvariant())) $ordinaryHashes[$k]}
   return
  }
@@ -558,7 +565,7 @@ function Confirm-SignedImage([string]$before,[string]$after){
 }
 function New-OrdinaryPackage {
  $cache=Join-Path $OutputRoot 'SignedOrdinary'
- if($adaptive){$cache=Join-Path $OutputRoot ('Signed-'+$ordinaryHashes.SYS)}
+ if($adaptive -or $A0603PlaybackInstall){$cache=Join-Path $OutputRoot ('Signed-'+$ordinaryHashes.SYS)}
  $unsigned=Join-Path $ordinary 'AudioCodec.sys'
  if(Test-Path -LiteralPath $cache){
   $receipt=Get-Content -LiteralPath (Join-Path $cache 'PackageIdentity.json') -Raw|ConvertFrom-Json
@@ -921,6 +928,9 @@ $cls="HKLM:\SOFTWARE\Classes\CLSID\$clsid";$asio="HKLM:\SOFTWARE\ASIO\$name"
 $freq=[Diagnostics.Stopwatch]::Frequency
 $adaptive=[bool]$AdaptiveStage4Tree
 $ordinaryA0603=[bool]$OrdinaryA0603Tree
+if($A0603PlaybackInstall -and (-not $ordinaryA0603 -or $Case -cne 'A06-03' -or $A0603AutoControl)){
+ throw 'Playback installation is restricted to a new ordinary A06-03'
+}
 if($A0603AutoControl -and (-not $ordinaryA0603 -or $Case -cne 'A06-03' -or $OrdinaryA0603RecoveryPeriod)){
  throw 'Automatic controller is restricted to a new ordinary A06-03 run'
 }
@@ -939,6 +949,9 @@ if($ordinaryA0603){
  $wasObserver=Join-Path $ordinary 'PcmA06Natural30Test.exe'
  $asObserver=Join-Path $ordinary 'AppObserver.exe'
  $recoveryTester=Join-Path $ordinary 'RecoveryStep04Test.exe'
+ if($A0603PlaybackInstall){
+  $ordinaryHashes=@{SYS='4A766596493F84611DB9478E5455458C4C508D3ED0B1D9C804F85D648EC76075';INF='6FDE0D52EC0B9A53EADC63673CD8B8C0E8F820330E1CF84D8040F90D2DB0584A'}
+ }
 }
 if($adaptive){
  if($OrdinaryShared -or $Case -notin 'A06-03','Adaptive-Exclusive','Adaptive-D0-Diagnostic','Shared-App','Shared-Windows','Recover'){throw 'Unsupported Stage 4 case'}
@@ -1026,7 +1039,7 @@ try{
     throw 'Recovery journal has an unexpected ordinary A06-03 identity'
    }
    $dll=[string]$recovery.A0603Recovery.RegisteredDll
-   if($script:madeCls -or $script:madeAsio){Check-Hash $dll '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'}
+   if($script:madeCls -or $script:madeAsio){Check-Hash $dll (Get-A0603DllHash)}
   }
   if(Get-Process -Name AppObserver,PcmA06Natural30Test,D3Watch,PcmA06ExclusiveMatrixTest -ErrorAction SilentlyContinue){throw 'Recovery hold: close the previous run observers through their stop files before retrying'}
   Restore-Field
@@ -1043,7 +1056,7 @@ try{
   $run=Join-Path $runs ($Case+'_'+$stamp)
   $ev=Join-Path $run 'Evidence'
   $null=New-Item -ItemType Directory -Path $ev
-  if($ordinaryA0603){
+  if($ordinaryA0603 -and -not $A0603PlaybackInstall){
    if(-not(Test-Path -LiteralPath $ordinaryPlayer -PathType Leaf)){throw 'The designated foobar2000-DarkOne executable is unavailable'}
    if($A0603AutoControl){
     Check-Hash $ordinaryPlayer $ordinaryPlayerHash
@@ -1103,7 +1116,8 @@ try{
       ReferenceAt48000=32;WindowsRoute=$Case -eq 'Shared-Windows'}|
      ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $ev 'AdaptiveInputIdentity.json') -Encoding UTF8
    }elseif($ordinaryA0603){
-    @{Case=$Case;KernelSource='40c1af2506a141348081195d11a6f4a7741f7967';UnsignedSYS=$ordinaryHashes.SYS;
+    $kernelSource=if($A0603PlaybackInstall){'a26e9b6316d9adaa42a2628d2e94cf67ffe2aa43'}else{'40c1af2506a141348081195d11a6f4a7741f7967'}
+    @{Case=$Case;KernelSource=$kernelSource;UnsignedSYS=$ordinaryHashes.SYS;
       INF=$ordinaryHashes.INF;AsioDLL=(Hash $dll);InputManifestSHA256=(Hash (Join-Path $ordinary 'Manifest.json'));
       QpcFrequency=$freq;ReferenceAt48000=32}|
      ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $ev 'OrdinaryA0603InputIdentity.json') -Encoding UTF8
@@ -1113,7 +1127,7 @@ try{
    Verify-Package $candidate.Path $candidate 'Candidate'
    $candidate|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'CandidatePackage.json') -Encoding UTF8
    Assert-CandidateInstallReady 'BeforeCandidateUpdate' $original $before $endpoint $instance
-   if($adaptiveShared -or $ordinaryA0603){
+   if($adaptiveShared -or ($ordinaryA0603 -and -not $A0603PlaybackInstall)){
     if(-not $AdaptiveFixture -or -not(Test-Path -LiteralPath $AdaptiveFixture -PathType Leaf)){throw 'Generated Stage 4 PCM fixture required'}
     Copy-Item -LiteralPath $AdaptiveFixture -Destination (Join-Path $ev 'Stage4-48k-stereo.wav')
     @{SHA256=(Hash $AdaptiveFixture);Rate=48000;Channels=2;Encoding='PCM16'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'PlaybackFixture.json') -Encoding UTF8
@@ -1148,7 +1162,13 @@ try{
     Assert-D0Budget
    }
    $script:j.CandidateEndpoint=$endpoint
-   if($ordinaryA0603){$script:j.A0603Recovery=[pscustomobject]@{Candidate=$want;RegisteredDll=$dll}}
+   if($A0603PlaybackInstall){
+    $packageDll=Join-Path $run 'SoundDeviceAsio.dll'
+    Copy-Item -LiteralPath $dll -Destination $packageDll
+    Check-Hash $packageDll (Get-A0603DllHash)
+    $dll=$packageDll
+   }
+   if($ordinaryA0603){$script:j.A0603Recovery=[pscustomobject]@{Candidate=$want;RegisteredDll=$dll;PlaybackOnly=[bool]$A0603PlaybackInstall}}
    Save-Journal
    if($adaptiveShared){
     if((Read-Settings 'SharedCandidateBeforePlayback' $endpoint).ActiveTarget.Count -or (Owner-Present)){throw 'Shared candidate endpoint is active'}
@@ -1159,7 +1179,7 @@ try{
      if($ordinaryA0603 -and $Case -ceq 'A06-03'){
       $periodRead=Save-A0603EndpointPeriod $endpoint.Id (Join-Path $ev 'PostInstallEndpointPeriod.json')
      }
-     $state=Query-D3 -EvidencePath (Join-Path $ev 'PostInstallD3.json')
+     $state=Query-D3 -EvidencePath (Join-Path $ev 'PostInstallD3.json') -AllowOfflineSnapshot:$A0603PlaybackInstall
      if($state.Active -or $state.Running -or $state.Revoked){throw 'Candidate not idle before ASIO registration'}
      if(-not $periodRead){throw 'Candidate endpoint period query failed before ASIO registration'}
      if($d0Diagnostic){$script:d0Trace.Gate='PASS'}
@@ -1177,8 +1197,19 @@ try{
     if($Case -notin 'Shared-App','Shared-Windows','Adaptive-Exclusive'){Register-Candidate}
     $script:j.ActivationEnabled=$true
     Save-Journal
-    Capture-Trial
-    $finish='WINDOW_OBSERVED_REVIEW_REQUIRED'
+    if($A0603PlaybackInstall){
+     if((Get-ItemProperty -LiteralPath $asio).CLSID -ine $clsid -or
+        (Get-Item -LiteralPath "$cls\InprocServer32").GetValue('') -ine $dll){
+      throw 'Installed ASIO registration identity differs'
+     }
+     [ordered]@{RunId=(Split-Path -Leaf $run);Binding=$want;AsioOutput="ASIO+DSD : $name";DllSHA256=(Hash $dll);
+      Playback='NOT_RUN';Capture='NOT_RUN'}|ConvertTo-Json -Depth 5|
+      Set-Content -LiteralPath (Join-Path $ev 'PlaybackInstallReceipt.json') -Encoding UTF8
+     $finish='INSTALLED_FOR_PLAYBACK'
+    }else{
+     Capture-Trial
+     $finish='WINDOW_OBSERVED_REVIEW_REQUIRED'
+    }
    }
   }
  }
@@ -1187,13 +1218,13 @@ try{
  if($script:a0603WindowStarted -and -not $script:a0603WindowComplete){$finish='WINDOW_INCOMPLETE'}
  Write-Warning $failure
 }finally{
- if($ordinaryA0603 -and $Case -ceq 'A06-03' -and $script:j -and $script:j.ActivationEnabled){
+ if($ordinaryA0603 -and -not $A0603PlaybackInstall -and $Case -ceq 'A06-03' -and $script:j -and $script:j.ActivationEnabled){
   try{Stop-A0603TestPlayback}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
  }
  if($script:d0Trace){
   try{Stop-D0Observation}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
  }
- if($script:j -and $Case -cne 'Recover'){
+ if($script:j -and $Case -cne 'Recover' -and $finish -cne 'INSTALLED_FOR_PLAYBACK'){
   if($script:d0Trace){try{Write-D0Phase 'RollbackBegin'}catch{$script:d0Trace.Issues+='ROLLBACK_BEGIN_MARK_FAILED'}}
   try{Restore-Field}catch{$failure=(@($failure,$_.Exception.Message)|Where-Object {$_}) -join ' / ';Write-Warning $failure}
   if($script:d0Trace){try{Write-D0Phase 'RollbackAttemptFinished'}catch{$script:d0Trace.Issues+='ROLLBACK_END_MARK_FAILED'}}
@@ -1206,8 +1237,12 @@ try{
   if($ev){
    @{Case=$Case;Disposition=$finish;Error=$failure;ActiveRecoveryJournal=(Test-Path -LiteralPath $journal)}|
     ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'RunStatus.json') -Encoding UTF8
-   Archive-Field
+   if(-not $A0603PlaybackInstall){Archive-Field}
   }
  }finally{$lock.Dispose()}
 }
 if($failure){throw ('{0} incomplete: {1}' -f $Case,$failure)}
+if($A0603PlaybackInstall -and $finish -ceq 'INSTALLED_FOR_PLAYBACK'){
+ Write-Host "INSTALL=PASS RUN_ID=$(Split-Path -Leaf $run) OUTPUT=ASIO+DSD : $name"
+ Write-Host "INSTALL_RECEIPT=$(Join-Path $ev 'PlaybackInstallReceipt.json')"
+}

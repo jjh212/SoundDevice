@@ -14,7 +14,7 @@ $interop=$tree.Find({
  $node.GetCommandName() -ceq 'Add-Type' -and $node.Extent.Text.Contains('class SdD3Query')
 },$true)
 . ([scriptblock]::Create($interop.Extent.Text))
-foreach($name in 'Query-D3','Save-A0603EndpointPeriod','Assert-A0603RecoveryIdle','Initialize-RoleQuery','Qpc','Atomic','Hash','Same-Binding','Restore-Field','Archive-Field'){
+foreach($name in 'Query-D3','Save-A0603EndpointPeriod','Get-A0603DllHash','Assert-A0603RecoveryIdle','Initialize-RoleQuery','Qpc','Atomic','Hash','Same-Binding','Restore-Field','Archive-Field'){
  $definition=$tree.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name},$true)
  . ([scriptblock]::Create($definition.Extent.Text))
 }

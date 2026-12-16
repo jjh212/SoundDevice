@@ -8,6 +8,7 @@ param(
     [string]$FieldRoot = 'D:\SoundDeviceLab\STEP08_AdaptiveStage4_Field',
     [switch]$CheckFieldInputs,
     [switch]$OrdinaryA0603,
+    [switch]$A0603PlaybackInstall,
     [string]$A0603AutoControl,
     [ValidatePattern('^[A-Za-z0-9-]+_\d{8}-\d{6}_[a-f0-9]{8}$')]
     [string]$PublishRun
@@ -21,6 +22,9 @@ $helperRoot = 'step08/adaptive-stage4/helpers'
 $helperManifestBlob = '59374964fdb0a24066eda3ecbf77d1cb67ff7170'
 $evidenceRoot = 'step08/adaptive-stage4'
 $evidenceBranch = 'codex/step08-adaptive-stage4-field'
+if ($A0603PlaybackInstall -and (-not $OrdinaryA0603 -or $FieldCase -cne 'A06-03' -or $A0603AutoControl -or $PublishRun)) {
+    throw 'The A06-03 playback installer is an ordinary install-only operation'
+}
 if ($A0603AutoControl -and (-not $OrdinaryA0603 -or $FieldCase -cne 'A06-03' -or $PublishRun)) {
     throw 'Automatic controller is only for a new ordinary A06-03'
 }
@@ -36,6 +40,12 @@ if ($OrdinaryA0603) {
     $helperManifestBlob = $inputManifestBlob
     $evidenceRoot = 'step08/a06-03'
     $evidenceBranch = 'codex/step08-a06-03-field'
+    if ($A0603PlaybackInstall) {
+        $inputRevision = 'f549f034963bb02ddcfa2778322354f17d13aab2'
+        $inputRoot = 'step08/a06-03/playback-install/inputs'
+        $inputManifestBlob = 'a29e942bebacbac2044d62f38bf0ca3f858c5480'
+        $helperManifestBlob = $inputManifestBlob
+    }
 } elseif ($FieldCase -ceq 'A06-03') { throw 'Select -OrdinaryA0603 for the fixed ordinary case' }
 $expectedHelpers = @('AppObserver.exe','D3Watch.exe','MeasureHost.exe','MeasureConsumer.exe','PcmA06ExclusiveMatrixTest.exe','PcmA06Natural30Test.exe','PcmSH02H32Test.exe','RecoveryStep04Test.exe')
 $publicRepo = 'https://github.com/jjh212/SoundDevice.git'
@@ -236,6 +246,11 @@ if ($PublishRun) {
 if ($OrdinaryA0603) {
     $binaryNames = @('AudioCodec.sys','AudioCodec.inf','SoundDeviceAsio.dll')
     $helperNames = @('PcmA06Natural30Test.exe','AppObserver.exe','RecoveryStep04Test.exe','D3Watch.exe','PcmSH02H32Test.exe')
+    $expectedVariant = 'ORDINARY_FIXED'
+    if ($A0603PlaybackInstall) {
+        $helperNames = @('PcmA06Natural30Test.exe','AppObserver.exe','RecoveryStep04Test.exe')
+        $expectedVariant = 'PLAYBACK_INSTALL_ONLY'
+    }
     $names = $binaryNames + $helperNames
     $paths = @("$inputRoot/Manifest.json") + @($names | ForEach-Object {"$inputRoot/$_"})
     $inputTree = Export-Tree $repo $inputRevision 'OrdinaryInputs' $paths
@@ -243,7 +258,7 @@ if ($OrdinaryA0603) {
     $manifest = Join-Path $ordinaryTree 'Manifest.json'
     if ((Invoke-Git hash-object --no-filters -- $manifest) -cne $inputManifestBlob) { throw 'Ordinary A06-03 manifest blob mismatch' }
     $ordinaryManifest = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
-    if ($ordinaryManifest.Case -cne 'A06-03' -or $ordinaryManifest.Variant -cne 'ORDINARY_FIXED' -or
+    if ($ordinaryManifest.Case -cne 'A06-03' -or $ordinaryManifest.Variant -cne $expectedVariant -or
         $ordinaryManifest.Files.Count -ne $names.Count -or @(Compare-Object $names @($ordinaryManifest.Files.Path) -CaseSensitive).Count) {
         throw 'Unexpected fixed ordinary manifest'
     }
@@ -324,10 +339,11 @@ function Invoke-FieldCase([string]$FieldCase) {
         $options.Remove('AdaptiveStage4Tree')
         $options.OrdinaryA0603Tree=$ordinaryTree
         if ($A0603AutoControl) { $options.A0603AutoControl=$A0603AutoControl }
+        if ($A0603PlaybackInstall) { $options.A0603PlaybackInstall=$true }
     }
     if ($FieldCase.EndsWith('-Fixed')) { $options.AdaptiveFixedControl=$true }
-    if (($OrdinaryA0603 -and $FieldCase -ceq 'A06-03') -or
-        (-not $CheckFieldInputs -and $FieldCase -in 'Shared-App','Shared-Windows','A06-03')) {
+    if (-not $A0603PlaybackInstall -and (($OrdinaryA0603 -and $FieldCase -ceq 'A06-03') -or
+        (-not $CheckFieldInputs -and $FieldCase -in 'Shared-App','Shared-Windows','A06-03'))) {
         $fixture = Join-Path $out 'Stage4-48k-stereo.wav'
         New-PlaybackFixture $fixture
         Write-Host "PLAYBACK_FIXTURE=$fixture SHA256=$((Get-FileHash -LiteralPath $fixture).Hash)"
@@ -358,7 +374,7 @@ function Invoke-FieldCase([string]$FieldCase) {
     $options.AdaptiveReceiptPointer=$pointer
     $fieldError = $null
     try { & $fieldPath @options } catch { $fieldError = $_ }
-    if (Test-Path -LiteralPath $pointer -PathType Leaf) {
+    if (-not $A0603PlaybackInstall -and (Test-Path -LiteralPath $pointer -PathType Leaf)) {
         $publishedRun = (Get-Content -Raw -LiteralPath $pointer | ConvertFrom-Json).RunId
         try { Publish-FieldReceipt $publishedRun }
         catch {
