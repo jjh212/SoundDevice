@@ -51,6 +51,10 @@ if ((Get-FileHash -LiteralPath $script -ErrorAction Stop).Hash -cne '0C9F2D918E8
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -RunRoot $run
 ```
 
+## 현장 판정
+
+실행 `A06-03_20261216-212517_dc0bd594`에서 준비 명령은 `CAPTURE_SUPPORT=READY`를 반환했다. 설계자 화면에서 지정 ASIO+DSD 출력, 48 kHz WAV 재생 진행과 피크미터를 확인했다. 2번은 `CAPTURE=FAIL FRAMES=0 FILE=NONE REASON=CAPTURE_CAPABLE_ASIO_MODULE_NOT_LOADED`로 종료했다. 실행기에서 이 분기는 지정 푸바 PID의 모듈 이름과 경로를 검사한 직후이며 수신기를 시작하기 전이다. 교체 영수증과 HKLM 64비트 ASIO 등록의 InprocServer32 경로를 확인했다. 실패 시 실제 모듈 목록은 기록되지 않았고 사후 확인 시 푸바 프로세스는 없었다. DLL이 당시 어디에 로드됐는지는 미확정이다. 1번 재생 확인을 유지하며 2번은 HOLD다.
+
 ## English summary
 
-One playback-install-bound capture DLL update and one separate live PCM capture are approved. The user starts WAV playback before the capture command. The actual foobar2000 capture result has yet to be measured.
+One playback-install-bound capture DLL update and one separate live PCM capture are approved. The user starts WAV playback before the capture command. The live capture command was blocked before the receiver started. Capture remains on hold.
