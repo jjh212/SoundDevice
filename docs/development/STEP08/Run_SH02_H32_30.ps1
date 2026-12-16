@@ -1,9 +1,9 @@
-# SH02: one candidate, common H32 debt-only lead plus exact H29 FIFO contract; eight rates.
+# SH02-R2: selective 384 kHz H32 debt-only lead, exact H29 FIFO, eight rates.
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision,
  [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$ExpectedRunnerBlob,
- [string]$ExperimentRoot='D:\SoundDeviceLab\SH02_H32_30'
+ [string]$ExperimentRoot='D:\SoundDeviceLab\SH02_R2_H32_30'
 )
 $ErrorActionPreference='Stop'
 $git=(Get-Command git.exe -CommandType Application).Source
@@ -21,8 +21,8 @@ $null=New-Item -ItemType Directory -Force -Path $work
 $journal=Join-Path $experiment 'ActiveRecovery.json'
 $contractFile=Join-Path $experiment 'ExperimentContract.json'
 $testerReceipt=Join-Path $experiment 'TesterContract.json'
-$authority='95b5bd3304c5706e671082658f1de0d90502761a'
-$sourceSha='07b8a3128e0ce5f5ae4cf8d93751779ede11f31b'
+$authority='2ad23afd46989015ff35888e49f3370c0a37fc59'
+$sourceSha='ce4635901ed3ca9a9a0f64b36d9e86b8909491a3'
 $rc5='0ba791e890bb8932166fc3f109b17d88a3dcabab'
 $rc5Sys='58286A47AFF78C5A9AD9E79C7AF1CEC2873C940A82F98D4A5D995DE4B4AC6D98'
 $rc4='757582f1b3dd83a229ba0eeaa9d5ce2af3f0b12d'
@@ -34,11 +34,11 @@ $rc2Sys='4D984456C2D9D7AB6BE3CF48FAA227D7D48207FB9D6B8D25D8C885D530103833'
 $rc1Sys='A57CC21B1F025682B8E870BF32F5352847D6E45DD9B8D117F1393C41FC851FD4'
 $r3='40c1af2506a141348081195d11a6f4a7741f7967'
 $golden='3f0e864c160ef55df78dc6bc2cd0c86dd001ec16'
-$builderRevision='c0d4e38ca9a7e4246d9cc3da24c87609ffcd6864'
+$builderRevision='4dcec9b7f2091ebc6dd88c7eead9986756143422'
 $testerRevision='98848c7bf8ab9500b8dbf582ac237365bc418a7d'
 $sharedGoldenSys='5DC6A71D9835FF886391C4A820DF06D9E656107305D06E9E3CB887E29F03CFEC'
 $oldD3Sys='95483C66298BEDA06B45C2FA3AD903390149F11E0A4E3B2E5E46D05599D9D6F8'
-$buildBlob='6cd50fa60309930ba17de05e2fc386a15452a79c'
+$buildBlob='1c1b3064036cc550b4bd0d06cd065250b91e5a0d'
 $oldR1Sys='9526059A772CB137F1935D7E20A79B7CD5E20344308F087E62907F04804B4CD9'
 $oldR2Sys='32C489CEB632C940C585A9E00EC3F2B8F66DA3BCDC95511019B6C5412294C9FB'
 $driverBuildPerformed=$false;$driverSigningPerformed=$false
@@ -758,7 +758,7 @@ function Prepare-Candidate {
  if($r.CandidateDriver -cne $sourceSha -or $b.CandidateDriver -cne $sourceSha -or $r.BaseDriver -cne $rc5 -or $b.TesterSourceBlob -cne $testerBlob -or $b.ContractMinimumHns -ne 5000 -or -not $r.SignedImageEquivalent -or $r.SignerThumbprint -ine $thumb -or $r.BuildIdentitySHA256 -cne (Hash (Join-Path $candidateOrigin 'BuildEvidence\BuildIdentity.json')) -or $r.SourceMapSHA256 -cne (Hash $map) -or $r.UnsignedSysSHA256 -cne $b.UnsignedSysSHA256){throw 'Candidate build/sign identity mismatch'}
  $rows=@(Import-Csv -LiteralPath $map);$changed=@($rows|Where-Object {$_.Frozen -cne $_.Candidate})
  $expectedChanged=@{
- 'product/e02/audio/Acx/Samples/Common/StreamEngine.cpp'='3db2d1fd4c6a95cd6e04fa241489d07b9287b59c:be3bdabe4204c143848335da1ce1d1b3a692094a'
+ 'product/e02/audio/Acx/Samples/Common/StreamEngine.cpp'='3db2d1fd4c6a95cd6e04fa241489d07b9287b59c:c2db899fbf843640530cd75e7196348a91adfcf8'
  'product/e02/audio/Acx/Samples/Common/StreamEngine.h'='78665a39fdf6ab3dbdd0ff31cbc546861a8bdd6e:e159808ba7428b909a3656dd29af4918d7e09add'
  'product/e02/audio/Acx/Samples/Common/RenderCircuit.cpp'='a28ce0ad00d40baf6d3d27ba553c5eddfd5a68b9:3f38cd8c6c4149da45708261569cad3fb7ed09cd'
  }
