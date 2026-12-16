@@ -27,7 +27,7 @@
 ## 진단 소스와 해석 범위
 
 - 기준 제품은 `277573779fe0a0fab1560ccfd28f4319241c65ad`, 진단 제품과 계측 판독 소스는 `738b55692537c565b2b4f29f31c242e8235dc2e9`다. [고정 기준 소스](https://github.com/jjh212/SoundDevice/commit/277573779fe0a0fab1560ccfd28f4319241c65ad) · [실제 소스 diff](https://github.com/jjh212/SoundDevice/compare/277573779fe0a0fab1560ccfd28f4319241c65ad...738b55692537c565b2b4f29f31c242e8235dc2e9)
-- 실행기 리비전은 `089c1fb8fd9e52c17c2ef9142aea90e49564ea09`, 실행기 blob은 `96b58388840585df984f6eacaf7e1b20c7a013e8`이다. SH02 시험기의 credit 7개, Pro Audio MMCSS NORMAL, PCM 검증 및 복구 절차를 재사용한다. [고정 실행기](https://github.com/jjh212/SoundDevice/blob/089c1fb8fd9e52c17c2ef9142aea90e49564ea09/docs/development/STEP08/Run_SH03_Diagnostic.ps1) · [재사용한 SH02 시험기](https://github.com/jjh212/SoundDevice/blob/ce4635901ed3ca9a9a0f64b36d9e86b8909491a3/product/e02/tools/PcmSH02H32Test.cpp)
+- 실행기 리비전은 `a7ee55829019240ed38a9b166e3d98b7da9d3e90`, 실행기 blob은 `5dcf241190c20ac961ff2620ab5ad653b1d2283e`이다. SH02 시험기의 credit 7개, Pro Audio MMCSS NORMAL, PCM 검증 및 복구 절차를 재사용한다. [고정 실행기](https://github.com/jjh212/SoundDevice/blob/a7ee55829019240ed38a9b166e3d98b7da9d3e90/docs/development/STEP08/Run_SH03_Diagnostic.ps1) · [재사용한 SH02 시험기](https://github.com/jjh212/SoundDevice/blob/ce4635901ed3ca9a9a0f64b36d9e86b8909491a3/product/e02/tools/PcmSH02H32Test.cpp)
 - 성공한 WDF 완료 호출 직전에 QPC를 잡는다. 기존 완료 처리가 끝나면 시험용 ETW 공급자가 세션·레코드 번호·QPC를 기록한다. 시험기는 기존 ETL의 표식을 읽어 동일 세션·레코드 번호의 IOCP 시각과 대응한다. 기존 P2 관측은 같은 IOCP 반환 직후 QPC이므로 두 이름에 동일한 값을 기록한다. 공개 PCM 레코드 필드는 그대로 사용한다.
 - 동일 인접 레코드 쌍에서 P1→WDF 호출 직전과 WDF 호출 직전→IOCP 반환 직후의 간격 변화량을 대조하고, 어느 구간 변화량으로 기존 `2T` 보고 기준을 넘는지 기록한다. 후자는 WDF 완료·IOCP 대기열 및 디스패치·수신 스레드 스케줄링을 포함한다. 이 구간 내부의 원인은 후속 근거가 필요하다. 단일 진단 결과는 해당 실행에서 간격이 벌어난 구간을 보여 준다. 스케줄러 수정이나 개선 제안은 그 근거에 따라 판정한다.
 - 레코드 대응률, 표식 누락·형식 오류, ETW 유실, 지연 분포와 짧은 간격을 기록한다. 1,024레코드마다 첫 표식 쓰기 비용을 표본 측정한다. 계측 실행은 후속 스케줄링에 영향을 줄 수 있다. 표본은 시계 읽기를 포함한 첫 표식 쓰기 호출 비용이며, 비용 표본을 기록하는 두 번째 쓰기·다른 추적 활동·비계측 드라이버 대비 전체 실행 비용은 별도 근거가 필요하다. 기존 수신기·렌더러 CPU와 메모리는 비교값이다.
@@ -35,14 +35,22 @@
 
 MSVC 시험기 빌드와 기존 산술 자체검사를 마쳤다. 기존 `sscanf`의 C4996 경고 1건이 있었다. PowerShell 파서 검사 및 오프라인 표본으로 레코드 대응, 간격 분류, 비용 표본, 레코드 누락 처리를 확인했다. 드라이버 빌드·서명·설치, 실제 계측 패키지 해시, 실측 및 자동 복구는 현장 실행 대기다.
 
+## 소스 반출 오류 수정
+
+현장 실행 `20261216-160859_86f01f8f`는 Windows Git archive가 `product/e02/Directory.Build.props`의 바이트를 변환해 사전검사에서 종료했다. 추출본은 1,358바이트, blob ID는 `d330f394a0f0ed6ddcdfef293b6078b6da0776d3`이었다. 고정 원본은 1,351바이트, blob ID는 `7687e392c1f72c2c94fc8edf59ebb6470cdfdddb`다. 당시 드라이버 빌드·서명·설치·실측은 실행되지 않았고 복구 저널도 생성되지 않았다. [독립 실패 판정과 수정지시서](https://github.com/jjh212/SoundDevice/blob/9b3bd1ed2e6297bbdd4dbfd3d84c357ffbd2cfe1/docs/development/STEP08/SH03_SOURCE_EXPORT_EOL_FIX_DIRECTIVE_KO.md)
+
+빌더와 시험기의 두 반출 명령에 해당 Git 호출에서만 적용되는 `core.autocrlf=false`와 `core.eol=lf`를 지정했다. 추출 파일은 기존과 동일하게 `git hash-object --no-filters`로 원본 바이트를 검증한다. 제품 SHA와 시험·서명·복구 조건을 유지했다. [실행기와 빌더 실제 diff](https://github.com/jjh212/SoundDevice/compare/94d6364cf44c8d261cea8f39ebf12cfe83cd5717...a7ee55829019240ed38a9b166e3d98b7da9d3e90)
+
+깨끗한 Windows 임시 체크아웃에 종전 실행기 리비전을 가져와 Windows PowerShell 5.1에서 확인했다. 로컬 `core.autocrlf=true` 조건에서 종전 명령은 제품 파일 62개 중 61개와 시험기 지원 파일 3개 중 3개가 불일치했다. 수정 명령은 고정 blob과 제품 **62/62개**, 시험기 지원 파일 **3/3개**가 일치했다. 로컬 `core.eol=crlf`를 추가한 조건에서도 모두 일치했고, 반출 뒤 저장소 설정은 유지됐다. 수정한 두 PowerShell 스크립트는 구문 검사를 통과했다. 이번 확인 범위는 소스 반출이며 드라이버 빌드·서명·설치·실측·복구는 현장 실행 대기다.
+
 ## 설계자 현장 실행 명령
 
 승인된 격리 Windows 시험 호스트의 관리자 PowerShell에서 아래 블록을 한 번 실행한다. 기존 서명자와 복구 확인 절차를 사용해 한 조건을 계측하고, native 7-Zip Full/Review 분할 볼륨과 SHA-256 목록, 압축 검사 로그를 만든다. 기본 증거 폴더는 `D:\SoundDeviceLab\SH03_DIAGNOSTIC_48000_32_30`이다.
 
 ```powershell
 & {
-    $revision = '089c1fb8fd9e52c17c2ef9142aea90e49564ea09'
-    $runnerBlob = '96b58388840585df984f6eacaf7e1b20c7a013e8'
+    $revision = 'a7ee55829019240ed38a9b166e3d98b7da9d3e90'
+    $runnerBlob = '5dcf241190c20ac961ff2620ab5ad653b1d2283e'
     $checkout = Join-Path $env:TEMP ('SoundDevice-SH03-' + [Guid]::NewGuid().ToString('N'))
     git init $checkout
     if ($LASTEXITCODE) { throw 'Git init failed' }
