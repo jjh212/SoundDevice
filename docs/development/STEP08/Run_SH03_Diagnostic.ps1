@@ -760,7 +760,8 @@ function Build-Tester {
   'product/e02/audio/Acx/Samples/Shared/PcmContract.h'
  )
  $archive=Join-Path $work 'TesterDiagnosticSource.zip'
- & $git -C $checkout archive --format=zip "--output=$archive" $sourceSha @testerPaths
+ # Keep the support sources byte-identical to their pinned Git blobs.
+ & $git -C $checkout -c core.autocrlf=false -c core.eol=lf archive --format=zip "--output=$archive" $sourceSha @testerPaths
  if($LASTEXITCODE -ne 0){throw 'Could not export SH03 tester audit source'}
  $destination=Join-Path $work 'Source'
  Expand-Archive -LiteralPath $archive -DestinationPath $destination

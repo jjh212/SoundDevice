@@ -37,7 +37,8 @@ if ($LASTEXITCODE -or -not $vs) { throw 'Existing x64 Visual Studio tools unavai
 $msbuild = Join-Path $vs 'MSBuild\Current\Bin\amd64\MSBuild.exe'
 $null = New-Item -ItemType Directory -Path $run, $evidence
 $archive = Join-Path $run 'ProductSource.zip'
-& $git -C $checkout archive --format=zip "--output=$archive" $candidate product/e02
+# Windows Git can apply checkout line endings when creating an archive.
+& $git -C $checkout -c core.autocrlf=false -c core.eol=lf archive --format=zip "--output=$archive" $candidate product/e02
 if ($LASTEXITCODE) { throw 'Could not export the pinned driver tree' }
 Expand-Archive -LiteralPath $archive -DestinationPath $source
 
