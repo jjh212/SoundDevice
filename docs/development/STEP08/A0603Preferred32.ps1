@@ -54,10 +54,17 @@ function Get-A0603Preferred32Result([string]$resultDir,$capture,[long]$frames) {
  [long]$generation=[long]$p2[0].generation
  [long]$first=[long]$p2[0].first_frame
  [long]$next=$first
+ [long]$firstP1=$p2[0].p1_qpc
+ [long]$firstP2=$p2[0].p2_qpc
  [long]$prevP1=0
  [long]$prevP2=0
  [long]$maxP1Gap=0
  [long]$maxP2Gap=0
+ $p1Over2T=0
+ $p2Over2T=0
+ # Compare QPC ticks with 2H/rate before converting to milliseconds.
+ $nominalScaled=[decimal]$h*$frequency
+ $twoPeriodsScaled=2*$nominalScaled
  foreach($row in $p2){
   $p1=[long]$row.p1_qpc
   $qpc=[long]$row.p2_qpc
@@ -66,7 +73,14 @@ function Get-A0603Preferred32Result([string]$resultDir,$capture,[long]$frames) {
      [long]$row.H -ne $h -or [long]$row.S -ne $h -or $p1 -le $prevP1 -or $qpc -lt $prevP2 -or $qpc -lt $p1){
    throw 'P2_CONTINUITY_OR_TIMING_VIOLATION'
   }
-  if($prevP1){$maxP1Gap=[Math]::Max($maxP1Gap,$p1-$prevP1);$maxP2Gap=[Math]::Max($maxP2Gap,$qpc-$prevP2)}
+  if($prevP1){
+   $p1Gap=$p1-$prevP1
+   $p2Gap=$qpc-$prevP2
+   $maxP1Gap=[Math]::Max($maxP1Gap,$p1Gap)
+   $maxP2Gap=[Math]::Max($maxP2Gap,$p2Gap)
+   if([decimal]$p1Gap*48000 -gt $twoPeriodsScaled){$p1Over2T++}
+   if([decimal]$p2Gap*48000 -gt $twoPeriodsScaled){$p2Over2T++}
+  }
   $prevP1=$p1
   $prevP2=$qpc
   $sequence++
@@ -74,17 +88,49 @@ function Get-A0603Preferred32Result([string]$resultDir,$capture,[long]$frames) {
   $next+=$h
  }
  if($next-$first -ne $frames -or $p2.Count -ne [long]$capture.records){throw 'P2_FRAME_COUNT_MISMATCH'}
- $status='INCOMPLETE_WINDOW'
- if($capture.result -cne 'PASS'){$status='CAPTURE_FAILED'}
- elseif($capture.reason -ceq 'COMPLETE_WINDOW' -and $frames -ge 1440000){
-  if($h -ne 32){$status='HOST_SELECTED_OTHER_H'}
-  elseif($frames -eq 1440000 -and $p2.Count -eq 45000){$status='PASS_32F_WINDOW'}
+ $connection=if($h -eq 32){'CONNECTED_32F'}else{'HOST_SELECTED_OTHER_H'}
+ $captureStatus=if($capture.result -cne 'PASS'){'CAPTURE_FAILED'}
+ elseif($capture.reason -ceq 'COMPLETE_WINDOW' -and $frames -ge 1440000 -and
+        ($h -ne 32 -or ($frames -eq 1440000 -and $p2.Count -eq 45000))){'COMPLETE_WINDOW'}
+ else{'INCOMPLETE_WINDOW'}
+ $nominalSpanScaled=($p2.Count-1)*$nominalScaled
+ $p1OffsetScaled=[decimal]($prevP1-$firstP1)*48000-$nominalSpanScaled
+ $p2OffsetScaled=[decimal]($prevP2-$firstP2)*48000-$nominalSpanScaled
+ $gapScreen=if($p2.Count -lt 2){'NOT_MEASURED'}
+ elseif($p1Over2T -or $p2Over2T){'EXCEEDED'}
+ else{'WITHIN'}
+ $stabilityReason='FULL_WINDOW_REQUIRED'
+ if($capture.reason -ceq 'ABNORMAL_CAPTURE_TERMINAL'){
+  $stability='UNSTABLE'
+  $stabilityReason='ABNORMAL_CAPTURE_TERMINAL'
+ }elseif($captureStatus -cne 'COMPLETE_WINDOW'){
+  $stability='NOT_ESTABLISHED'
+ }elseif($p1OffsetScaled -gt $twoPeriodsScaled -or $p2OffsetScaled -gt $twoPeriodsScaled){
+  $stability='UNSTABLE'
+  $stabilityReason='WINDOW_END_LAG_OVER_2T'
+ }elseif($gapScreen -ceq 'EXCEEDED' -or $p1OffsetScaled -lt -$twoPeriodsScaled -or $p2OffsetScaled -lt -$twoPeriodsScaled){
+  $stability='REVIEW_REQUIRED'
+  $stabilityReason='INTERVAL_OR_CLOCK_SCREEN_EXCEEDED'
+ }else{
+  $stability='STABLE_WINDOW'
+  $stabilityReason='WITHIN_INTERVAL_AND_CLOCK_SCREEN'
  }
+ $largerHReview=$connection -ceq 'CONNECTED_32F' -and $stability -ceq 'UNSTABLE'
+ $status=if($connection -cne 'CONNECTED_32F'){$connection}
+ elseif($largerHReview){'UNSTABLE_32F_WINDOW'}
+ elseif($stability -ceq 'REVIEW_REQUIRED'){'REVIEW_32F_TIMING'}
+ elseif($stability -ceq 'STABLE_WINDOW'){'PASS_32F_WINDOW'}
+ else{$captureStatus}
  return [ordered]@{
-  Status=$status;ProducerPid=[int]$start.pid;Rate=48000;Minimum=[int]$limits.arg0;Preferred=[int]$limits.arg2
+  Status=$status;ConnectionStatus=$connection;CaptureStatus=$captureStatus;SupplyStability=$stability
+  StabilityReason=$stabilityReason;LargerHostPeriodReview=$largerHReview
+  ProducerPid=[int]$start.pid;Rate=48000;Minimum=[int]$limits.arg0;Preferred=[int]$limits.arg2
   RequestedH=[int]$accepted.arg0;CreateResult=[int]$accepted.status_u32;Epoch=$epoch;H=$h;S=$h
-  Frames=$frames;Records=$p2.Count;Continuous=$true;CaptureReason=$capture.reason
+  Frames=$frames;Records=$p2.Count;SequenceContinuous=$true;CaptureReason=$capture.reason
   MaxP1GapMs=1000.0*$maxP1Gap/$frequency;MaxP2GapMs=1000.0*$maxP2Gap/$frequency
+  GapScreen=$gapScreen;GapLimitMs=2000.0*$h/48000;GapsOver2T=[ordered]@{P1=$p1Over2T;P2=$p2Over2T}
+  ClockFrequency=$frequency;FirstQpc=[ordered]@{P1=$firstP1;P2=$firstP2};LastQpc=[ordered]@{P1=$prevP1;P2=$prevP2}
+  EndTimingOffsetMs=[ordered]@{P1=1000.0*$p1OffsetScaled/(48000.0*$frequency);P2=1000.0*$p2OffsetScaled/(48000.0*$frequency)}
   Renegotiation='NOT_REQUESTED'
  }
 }

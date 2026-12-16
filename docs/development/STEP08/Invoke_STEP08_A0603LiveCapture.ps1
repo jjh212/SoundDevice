@@ -191,8 +191,9 @@ try{
   $traceProcess=Start-Process @traceArgs
   if($traceProcess.ExitCode -ne 0){throw "NEGOTIATION_TRACE_UNVERIFIED_$($traceProcess.ExitCode)"}
   $measurement=Get-A0603Preferred32Result $resultDir $result $frames
-  $measurement|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $resultDir 'Preferred32Result.json') -Encoding UTF8
+  $measurement|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $resultDir 'Preferred32Result.json') -Encoding UTF8
   Write-Host "PREFERRED32=$($measurement.Status) MIN=$($measurement.Minimum) PREFERRED=$($measurement.Preferred) REQUESTED_H=$($measurement.RequestedH) CREATE_RESULT=$($measurement.CreateResult)"
+  Write-Host "CONNECTION=$($measurement.ConnectionStatus) CAPTURE_WINDOW=$($measurement.CaptureStatus) SUPPLY_STABILITY=$($measurement.SupplyStability) TIMING_SCREEN=$($measurement.GapScreen) STABILITY_REASON=$($measurement.StabilityReason) LARGER_H_REVIEW=$($measurement.LargerHostPeriodReview) RENEGOTIATION=$($measurement.Renegotiation)"
  }
  if($code -ne 0 -or $result.result -cne 'PASS' -or $result.producer_pid -cne [string]$producer.Pid -or
     $frames -le 0 -or $wav -eq 'NONE'){throw "RECEIVER_FAILED $($result.reason)"}
