@@ -6,7 +6,9 @@ param(
     [ValidateSet('ASIO','ASIO-Fixed','Exclusive','Exclusive-Fixed','Shared-App','Shared-Windows','Recover')]
     [string]$FieldCase,
     [string]$FieldRoot = 'D:\SoundDeviceLab\STEP08_AdaptiveStage4_Field',
-    [switch]$CheckFieldInputs
+    [switch]$CheckFieldInputs,
+    [ValidatePattern('^[A-Za-z0-9-]+_\d{8}-\d{6}_[a-f0-9]{8}$')]
+    [string]$PublishRun
 )
 $ErrorActionPreference = 'Stop'
 $repo = 'https://github.com/jjh212/SoundDevice-Evidence.git'
@@ -110,47 +112,107 @@ public static class Stage4Fixture {
     [Stage4Fixture]::Write($Path)
 }
 
-function Publish-FieldReceipt([string]$Pointer) {
-    $receipt = Get-Content -Raw -LiteralPath $Pointer | ConvertFrom-Json
-    $runName = Split-Path $receipt.Run -Leaf
-    if ($runName -cnotmatch '^[A-Za-z0-9-]+_\d{8}-\d{6}_[a-f0-9]{8}$') { throw 'Invalid run receipt name' }
-    $checkout = Join-Path $out 'FieldResultsGit'
+function Assert-EvidenceBytes([string]$Path, $File) {
+    $item = Get-Item -LiteralPath $Path
+    if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        $item.Length -ne $File.Bytes -or (Get-FileHash -LiteralPath $Path).Hash -cne $File.SHA256) {
+        throw "Evidence bytes differ: $($File.Name)"
+    }
+}
+
+function Publish-FieldReceipt([string]$RunId) {
+    if ($RunId -cnotmatch '^[A-Za-z0-9-]+_\d{8}-\d{6}_[a-f0-9]{8}$') { throw 'Invalid publication run ID' }
+    Write-Host "PUBLISH_RUN=$RunId"
+    $runs = Join-Path ([IO.Path]::GetFullPath($FieldRoot)) 'Runs'
+    $runPath = Join-Path $runs $RunId
+    if ((Get-Item -LiteralPath $runPath).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Publication run directory is a reparse point' }
+    $ready = Join-Path $runPath 'PublishReady.json'
+    $publication = Get-Content -Raw -LiteralPath $ready | ConvertFrom-Json
+    $readyHash = (Get-FileHash -LiteralPath $ready).Hash
+    $archive = $publication.Archive
+    if ($publication.Schema -ne 1 -or $publication.RunId -cne $RunId -or $archive -cne 'Full.7z' -or
+        $publication.BundleDirectory -cnotmatch '^Full-[a-f0-9]{8}$') {
+        throw 'Unexpected Full archive publication receipt'
+    }
+    $source = Join-Path $runPath $publication.BundleDirectory
+    if ((Get-Item -LiteralPath $source).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Full archive directory is a reparse point' }
+    $files = @($publication.Files)
+    $volumePattern = '^'+[regex]::Escape($archive)+'\.(\d{3,})$'
+    $volumes = @($files | Where-Object {$_.Name -cmatch $volumePattern})
+    $sidecars = @("$archive.SHA256.txt","$archive.Files.csv","$archive.RunStatus.json")
+    if (-not $volumes.Count -or $files.Count -ne $volumes.Count + $sidecars.Count -or
+        @($files.Name | Sort-Object -Unique).Count -ne $files.Count -or
+        @($sidecars | Where-Object {$_ -cnotin $files.Name}).Count) { throw 'Missing or duplicate publication members' }
+    for ($i=1; $i -le $volumes.Count; $i++) {
+        if ($volumes[$i-1].Name -cne ("$archive.{0:D3}" -f $i)) { throw 'Full archive has a missing or out-of-order volume' }
+    }
+    foreach ($file in $files) {
+        if ($file.SHA256 -cnotmatch '^[A-F0-9]{64}$' -or $file.Bytes -le 0 -or $file.Bytes -gt 48MB) { throw 'Invalid Full publication member identity' }
+        Assert-EvidenceBytes (Join-Path $source $file.Name) $file
+    }
+    $hashLines = @(Get-Content -LiteralPath (Join-Path $source "$archive.SHA256.txt"))
+    if ($hashLines.Count -ne $volumes.Count) { throw 'Archive hash file volume count differs' }
+    for ($i=0; $i -lt $volumes.Count; $i++) {
+        if ($hashLines[$i] -cne "$($volumes[$i].SHA256)  $($volumes[$i].Name)") { throw 'Archive hash file differs from publication receipt' }
+    }
+
+    $bundle = $readyHash.Substring(0,16).ToLowerInvariant()
+    $publicationRef = "refs/heads/codex/step08-adaptive-stage4-field-$RunId-$bundle"
+    $relative = "step08/adaptive-stage4/results/$RunId/$bundle"
+    $checkout = Join-Path $out 'pub'
     Invoke-Git init --quiet $checkout
-    Invoke-Git -C $checkout fetch --quiet --no-tags --depth=1 $repo $inputRevision
-    if ((Invoke-Git -C $checkout rev-parse FETCH_HEAD) -cne $inputRevision) { throw 'Remote evidence base differs' }
-    Invoke-Git -C $checkout checkout --quiet --detach $inputRevision
-    $relative = "step08/adaptive-stage4/results/$runName"
+    $remoteHead = Invoke-Git -C $checkout ls-remote --refs $repo $publicationRef
+    $base = if ($remoteHead) { ($remoteHead -split '\s+')[0] } else { $inputRevision }
+    $fetch = if ($remoteHead) { $publicationRef } else { $base }
+    Invoke-Git -C $checkout fetch --quiet --no-tags --depth=1 $repo $fetch
+    if ((Invoke-Git -C $checkout rev-parse FETCH_HEAD) -cne $base) { throw 'Remote evidence head changed during publication; retry the same run ID' }
+    Invoke-Git -C $checkout checkout --quiet --detach $base
     $destination = Join-Path $checkout $relative
-    $null = New-Item -ItemType Directory -Path $destination
-    $parts = @($receipt.ReviewParts)
-    $hashes = @{}
-    foreach ($line in Get-Content -LiteralPath $receipt.ReviewHashList) {
-        if ($line -cnotmatch '^([A-F0-9]{64})  ([^\\/:]+)$') { throw 'Invalid review archive hash row' }
-        $hashes.Add($Matches[2],$Matches[1])
+    $destReady = Join-Path $destination 'PublishReady.json'
+    if (-not $remoteHead) {
+        $null = New-Item -ItemType Directory -Path $destination
+        '* -text -filter' | Set-Content -LiteralPath (Join-Path $destination '.gitattributes') -Encoding ascii
+        Copy-Item -LiteralPath $ready -Destination $destReady
     }
-    if ($parts.Count -ne $hashes.Count) { throw 'Review archive part count mismatch' }
-    foreach ($part in $parts) {
-        if ((Get-FileHash -LiteralPath $part).Hash -cne $hashes[(Split-Path -Leaf $part)]) { throw 'Review archive hash mismatch' }
+    if ((Get-FileHash -LiteralPath $destReady).Hash -cne $readyHash) { throw 'Published receipt changed; refusing to replace its bytes' }
+    $remaining = @(foreach ($file in $files) {
+        $target = Join-Path $destination $file.Name
+        if (Test-Path -LiteralPath $target) { Assert-EvidenceBytes $target $file }
+        else { $file }
+    })
+    for ($offset=0; $offset -lt $remaining.Count; $offset+=8) {
+        $last = [Math]::Min($offset+7,$remaining.Count-1)
+        foreach ($file in $remaining[$offset..$last]) {
+            $target = Join-Path $destination $file.Name
+            Copy-Item -LiteralPath (Join-Path $source $file.Name) -Destination $target
+            Assert-EvidenceBytes $target $file
+        }
+        Invoke-Git -C $checkout add -- $relative
+        Invoke-Git -C $checkout commit --quiet -m "Publish Full Stage 4 evidence for $RunId"
+        Invoke-Git -C $checkout push --quiet $repo "HEAD:$publicationRef"
     }
-    $publishable = $parts.Count -gt 0 -and @($parts | Where-Object {(Get-Item -LiteralPath $_).Length -ge 95MB}).Count -eq 0
-    foreach ($name in 'RunStatus.json','FrameEvidence.json','RecoveryReceipt.json','CandidatePackage.json','AdaptiveInputIdentity.json','PlaybackFixture.json','FileHashes.csv') {
-        $file = Join-Path $receipt.Evidence $name
-        if (Test-Path -LiteralPath $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $destination }
-    }
-    Copy-Item -LiteralPath $receipt.ReviewHashList,$receipt.FullHashList -Destination $destination
-    if ($publishable) { Copy-Item -LiteralPath $parts -Destination $destination }
-    [ordered]@{Case=$FieldCase;Inputs=$inputRevision;ReviewPartsUploaded=$publishable;RawFileHashes='FileHashes.csv'} |
-        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $destination 'RemoteReceipt.json') -Encoding utf8
-    Invoke-Git -C $checkout add -- $relative
-    Invoke-Git -C $checkout commit --quiet -m "Record adaptive Stage 4 field evidence $runName"
     $revision = Invoke-Git -C $checkout rev-parse HEAD
-    Invoke-Git -C $checkout push --quiet $repo "HEAD:refs/heads/codex/step08-adaptive-stage4-field-$runName"
+    $verification = Join-Path $out 'readback'
+    Invoke-Git init --quiet $verification
+    Invoke-Git -C $verification fetch --quiet --no-tags --depth=1 $repo $publicationRef
+    if ((Invoke-Git -C $verification rev-parse FETCH_HEAD) -cne $revision) { throw 'Remote publication commit differs' }
+    Invoke-Git -C $verification -c core.autocrlf=true checkout --quiet --detach $revision
+    $remote = Join-Path $verification $relative
+    if ((Get-FileHash -LiteralPath (Join-Path $remote 'PublishReady.json')).Hash -cne $readyHash) { throw 'Remote publication receipt bytes differ' }
+    foreach ($file in $files) {
+        Assert-EvidenceBytes (Join-Path $remote $file.Name) $file
+    }
     Write-Host "REMOTE_EVIDENCE=https://github.com/jjh212/SoundDevice-Evidence/tree/$revision/$relative"
-    if (-not $publishable) { Write-Warning 'Review archives exceeded the Git size limit. The remote receipt contains their hashes and the run status.' }
+    Write-Host "REMOTE_FULL_VERIFIED=$($volumes.Count) volume(s), recovery pending=$($publication.RecoveryPending)"
 }
 
 $out = [IO.Path]::GetFullPath($OutputRoot)
 $null = New-Item -ItemType Directory -Path $out -ErrorAction Stop
+if ($PublishRun) {
+    if ($FieldCase -or $CheckTransitions -or $CheckFieldInputs) { throw 'PublishRun is a standalone evidence operation' }
+    Publish-FieldReceipt $PublishRun
+    return
+}
 $paths = @("$inputRoot/Manifest.json","$helperRoot/Manifest.json") +
     @($expectedPaths | ForEach-Object {"$inputRoot/$_"}) +
     @($expectedHelpers | ForEach-Object {"$helperRoot/$_"})
@@ -233,10 +295,12 @@ function Invoke-FieldCase([string]$FieldCase) {
     $fieldError = $null
     try { & $fieldPath @options } catch { $fieldError = $_ }
     if (Test-Path -LiteralPath $pointer -PathType Leaf) {
-        try { Publish-FieldReceipt $pointer }
+        $publishedRun = (Get-Content -Raw -LiteralPath $pointer | ConvertFrom-Json).RunId
+        try { Publish-FieldReceipt $publishedRun }
         catch {
-            if (-not $fieldError) { throw }
-            Write-Warning "Field evidence publication also failed: $($_.Exception.Message)"
+            $publicationError = "Evidence publication failed. Re-run with -PublishRun $publishedRun. $($_.Exception.Message)"
+            if (-not $fieldError) { throw $publicationError }
+            Write-Warning $publicationError
         }
     }
     if ($fieldError) { throw $fieldError }

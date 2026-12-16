@@ -565,23 +565,41 @@ function Restore-Field {
 }
 function Archive-Field {
  $manifest=Join-Path $ev 'FileHashes.csv'
- $fullHashList=$null
  Get-ChildItem -LiteralPath $ev -File -Recurse | Where-Object {$_.FullName -ne $manifest} | Sort-Object FullName | ForEach-Object {
   [pscustomobject]@{Path=$_.FullName.Substring($ev.Length+1);Bytes=$_.Length;SHA256=(Hash $_.FullName)}
  }|Export-Csv -LiteralPath $manifest -NoTypeInformation
- foreach($kind in 'Full','Review'){
-  $archive=$run+'_'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'_'+$kind+'.7z'
+ $kinds=if($AdaptiveReceiptPointer){'Full'}else{@('Full','Review')}
+ foreach($kind in $kinds){
+  if($AdaptiveReceiptPointer){
+   $bundleDirectory='Full-'+[guid]::NewGuid().ToString('N').Substring(0,8)
+   $bundlePath=Join-Path $run $bundleDirectory
+   $null=New-Item -ItemType Directory -Path $bundlePath
+   $archive=Join-Path $bundlePath 'Full.7z'
+  }else{$archive=$run+'_'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'_'+$kind+'.7z'}
   $args7=@('a','-t7z','-mx=1','-v400m')
+  if($AdaptiveReceiptPointer){$args7[-1]='-v48m'}
   if($kind -ceq 'Review'){$args7+=@('-xr!*.etl','-xr!*.bin','-xr!*.wav','-xr!*.raw')}
   $null=Run $seven ($args7+@($archive,$ev)) ($archive+'.create.log')
   $null=Run $seven @('t',($archive+'.001')) ($archive+'.test.log')
   $volumes=@(Get-ChildItem -LiteralPath (Split-Path -Parent $archive) -File -Filter ((Split-Path -Leaf $archive)+'.*')|
-    Where-Object {$_.Name -match '\.7z\.\d{3,}$'}|Sort-Object Name)
+    Where-Object {$_.Name -match '\.7z\.\d{3,}$'}|Sort-Object {[int]$_.Extension.TrimStart('.')})
   if(-not $volumes.Count){throw 'Expected native 7z volumes'}
   $volumes|ForEach-Object {"$(Hash $_.FullName)  $($_.Name)"}|Set-Content -LiteralPath ($archive+'.SHA256.txt') -Encoding ASCII
-  if($kind -ceq 'Full'){$fullHashList=$archive+'.SHA256.txt'}
-  if($kind -ceq 'Review' -and $AdaptiveReceiptPointer){
-   Atomic $AdaptiveReceiptPointer (([ordered]@{Run=$run;Evidence=$ev;ReviewParts=@($volumes.FullName);ReviewHashList=$archive+'.SHA256.txt';FullHashList=$fullHashList})|ConvertTo-Json -Depth 3)
+  if($AdaptiveReceiptPointer){
+   $fileList=$archive+'.Files.csv'
+   $status=$archive+'.RunStatus.json'
+   Copy-Item -LiteralPath $manifest -Destination $fileList
+   Copy-Item -LiteralPath (Join-Path $ev 'RunStatus.json') -Destination $status
+   $members=@($volumes.FullName)+@(($archive+'.SHA256.txt'),$fileList,$status)
+   $files=@(foreach($member in $members){
+    [ordered]@{Name=(Split-Path -Leaf $member);Bytes=(Get-Item -LiteralPath $member).Length;SHA256=(Hash $member)}
+   })
+   $runId=Split-Path -Leaf $run
+   $publication=[ordered]@{Schema=1;RunId=$runId;BundleDirectory=$bundleDirectory;Archive='Full.7z';
+    RecoveryPending=(Test-Path -LiteralPath $journal);Files=$files}
+   Atomic (Join-Path $run 'PublishReady.json') ($publication|ConvertTo-Json -Depth 4)
+   Atomic $AdaptiveReceiptPointer (([ordered]@{RunId=$runId})|ConvertTo-Json)
+   Write-Host "PUBLISH_RUN=$runId"
   }
   Write-Host "EVIDENCE=$archive SHA256=$archive.SHA256.txt"
  }
@@ -743,6 +761,7 @@ try{
    }
    if($adaptiveShared){
     if(-not $AdaptiveFixture -or -not(Test-Path -LiteralPath $AdaptiveFixture -PathType Leaf)){throw 'Generated Stage 4 PCM fixture required'}
+    Copy-Item -LiteralPath $AdaptiveFixture -Destination (Join-Path $ev 'Stage4-48k-stereo.wav')
     @{SHA256=(Hash $AdaptiveFixture);Rate=48000;Channels=2;Encoding='PCM16'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ev 'PlaybackFixture.json') -Encoding UTF8
    }
    $script:j=[pscustomobject]@{Run=$run;Original=$original;Before=$before;Rollback=$rollback;CandidateEndpoint=$endpoint;ExerciseCase=$Case;
