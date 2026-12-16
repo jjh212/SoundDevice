@@ -1,0 +1,9 @@
+# STEP 08 pre-playback WPR observation result
+
+English | [한국어](ADAPTIVE_SUPPLY_STAGE4_POWER_FIELD_RESULT_KO.md)
+
+The one approved run, `Adaptive-D0-Diagnostic_20261216-192524_037b94af`, stopped at the existing ETW-session check with exit 1, `Existing ETW session state is unverified`, and `PREFLIGHT_UNVERIFIED / NOT_STARTED`. No trace, candidate install attempt, active recovery journal, D3 query or candidate playback occurred. Restoration was unnecessary. Candidate power-state causality remains `INCONCLUSIVE`. [One-run approval](https://github.com/jjh212/SoundDevice/blob/e44bcd3b7fa2b49e6900c904e949e836f0ed6222/docs/development/STEP08/ADAPTIVE_SUPPLY_STAGE4_POWER_OBSERVATION_RECHECK_KO.md) · [Private Full evidence](https://github.com/jjh212/SoundDevice-Evidence/tree/75393294d2b8316b6769a604340b34ff3989e676/step08/adaptive-stage4/results/Adaptive-D0-Diagnostic_20261216-192524_037b94af/c74723d296215331)
+
+The archived WPR output reported no recording and the ETW listing reported command success. The run did not persist the per-tool exit codes. A subsequent status-only reproduction in the same Windows PowerShell 5.1 returned null from the pinned `Invoke-D0Tool` for three WPR and three logman calls. The same native calls directly, and child processes with their `Process.Handle` retained before waiting, all returned 0. This reproduces an exit-code collection defect consistent with the stopping point. The field command was not retried. [Pinned tool invocation](https://github.com/jjh212/SoundDevice/blob/e70b293af2d6c1bb205dc82795d9e9c2e521ffa5/docs/development/STEP08/Stage4PowerObservation.ps1#L2)
+
+A fresh private-remote checkout verified the sizes and SHA-256 hashes of four published members and 25 extracted original files. The pre-start outcome produced no ETL or D3 files. [Readback and status-only reproduction](ADAPTIVE_SUPPLY_STAGE4_POWER_FIELD_EVIDENCE.json)
