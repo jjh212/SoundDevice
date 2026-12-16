@@ -1,0 +1,68 @@
+{
+  "RunnerCommit": "1fd4ad678ffa2a356c8efac8310d44d7bb3e5927",
+  "Stage4RunnerBlob": "ba6c87290cef8201e0bb1280f2ea264b2dbfb2b9",
+  "A06RunnerBlob": "5a5fb9ae3998c1897b57c3b854186085f5a268c0",
+  "Preflight": {
+    "InputRevision": "dcf3300d6d791474522d2e4afff045d2a89553af",
+    "ManifestBlob": "012b9d8c65a933a6bca181a8b81476c4ae5c5ca9",
+    "VerifiedFiles": 13,
+    "VerifiedHelpers": 8,
+    "HelperManifestBlob": "59374964fdb0a24066eda3ecbf77d1cb67ff7170",
+    "Checks": [
+      {
+        "Scenario": "Shared",
+        "Output": [
+          "PASS: 1000 epoch resets, warm-up, fallback and fixed-cap bounds"
+        ],
+        "LogSHA256": "5A6E4F2AF1DB0AD11C2DF504CDC666FA054C8E6B2C516B32A9E2A6B4E3B6D45F"
+      },
+      {
+        "Scenario": "Exclusive",
+        "Output": [
+          "PASS: 1000 epoch resets, warm-up, fallback and fixed-cap bounds"
+        ],
+        "LogSHA256": "5A6E4F2AF1DB0AD11C2DF504CDC666FA054C8E6B2C516B32A9E2A6B4E3B6D45F"
+      },
+      {
+        "Scenario": "ASIO",
+        "Output": [
+          "PASS: actual ASIO T/8 and T/4 candidates, fixed floor, debt, fallback and epoch resets"
+        ],
+        "LogSHA256": "BE365D87C11B5DB3DF8E2E7E6DF09A96A37D51A9971FEA0C2B3AF9BF491D8A98"
+      }
+    ],
+    "CheckedFieldCases": [
+      "ASIO",
+      "ASIO-Fixed",
+      "Exclusive",
+      "Exclusive-Fixed",
+      "Shared-App",
+      "Shared-Windows",
+      "Recover"
+    ],
+    "Sign": "NOT_RUN",
+    "Install": "NOT_RUN",
+    "Playback": "NOT_RUN"
+  },
+  "TamperedInputsRejected": [
+    "SharedAdaptive/AudioCodec.sys",
+    "PcmSH02H32Test.exe",
+    "MeasureHost.exe"
+  ],
+  "PlaybackFixture": {
+    "Rate": 48000,
+    "Channels": 2,
+    "PCMbits": 16,
+    "Seconds": 60,
+    "SHA256": "EF00C741E5F70F6C59422CADDD885BECEB588D8892B6C1CF359BBAE5A2789CAA"
+  },
+  "ReviewPublication": "PASS_MOCK_GIT_REMOTE",
+  "ASIOTransportHeadersMatchPriorA04": [
+    "CaptureCore.h",
+    "AsioSharedQueue.h",
+    "WinTransport.h",
+    "AsioSupply.h"
+  ],
+  "Field": "NOT_RUN",
+  "RuntimeVerdict": "PENDING_INDEPENDENT_PREFLIGHT"
+}
