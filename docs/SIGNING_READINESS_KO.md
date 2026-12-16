@@ -53,6 +53,19 @@
 
 담당자의 답변이 도착하면 수신일, 적용 조건 및 공개 가능한 요지를 기록한다.
 
+### WHCP 제출용 비용 비교 (2026-12-16 KST)
+
+다음 금액은 공개 USD 가격의 단순 합산이다. 실제 국내 청구액에는 적용되는 세금, 환율·결제 수수료, 배송·통관 및 별도 확인이 필요한 검증·공증·서명 도구 비용이 있을 수 있다. 개인 발급 자격과 Microsoft 가입·제출 허용 여부는 기관의 답변을 기다리고 있다. WHCP 제출 시 Partner Center에 연결된 유효한 EV가 필요하다. [Microsoft 제출 요건](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-reqs)
+
+| 경로 | 공개 가격과 확인 상태 |
+|---|---|
+| SSL.com 개인 EV 1년 + eSigner EV | **$359**는 첫 30일 무료 기간이 이 상품에 적용되고 그 안에 서명할 수 있을 때의 최소 비용 후보다. 무료 기간 이후 유료 1개월은 **$459**, 연간 구독 포함 시 **$1,259**이다. SSL.com은 eSigner CKA와 HLKSignTool을 통한 `.hlkx` 서명을 문서화했다. 무료 기간 개시일, 가입용 서명, 구독 종료 후 키 접근·인증서 상태는 견적 문의에 포함했다. [인증서 가격](https://www.ssl.com/products/software-integrity/code-signing/ev-sole-proprietor/) · [eSigner 요금](https://www.ssl.com/guide/esigner-pricing/#ev-code-signing) · [HLK 서명 안내](https://www.ssl.com/how-to/how-to-digitally-sign-a-hardware-lab-kit-hlk-file-using-esigner-cka/) |
+| SSL.com 개인 EV + 물리 토큰 | 표시된 YubiKey를 더하면 **$738**이지만 SSL.com은 해당 토큰의 Microsoft HLK 호환성을 보장하지 않는다. 호환 토큰의 정확한 모델과 한국 배송 포함 견적을 요청했다. [토큰 옵션](https://www.ssl.com/products/software-integrity/code-signing/ev-sole-proprietor/) |
+| SSL.com 개인 EV + Azure Key Vault Premium | Korea Central RSA-HSM 고급 키 공개 요금은 활성 키 1개 **월 $5**, 고급 작업 **1만 회당 $0.15**다. SSL.com 제품 페이지의 키 증명 **$75**와 지원 가이드 **$500**이 달라, 인증서와 사용 월 1개월 합계는 어느 요금이 적용되는지에 따라 **$439 또는 $864**다. 이 주문에서의 적용 요금, Microsoft 가입용 파일 및 `.hlkx` 서명 도구는 서면 확인 대상이다. [Azure 한국 중부 소매 요금 API](https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=serviceName%20eq%20%27Key%20Vault%27%20and%20armRegionName%20eq%20%27koreacentral%27) · [키 사용 과금](https://azure.microsoft.com/ko-kr/pricing/details/key-vault/) · [SSL.com 상품](https://www.ssl.com/products/software-integrity/code-signing/ev-sole-proprietor/) · [SSL.com Cloud HSM 가이드](https://www.ssl.com/guide/supported-cloud-hsms-document-signing-ev-code-signing/) |
+| SSL.com 개인 EV + Google Cloud HSM | RSA 3072/4096 키 **월 $2.50**. SSL.com 키 증명 안내는 같은 **$75/$500** 차이가 있어 인증서와 키 1개월 합계는 **$436.50 또는 $861.50**다. `.hlkx` 서명 구성과 실제 적용 수수료가 확인되기 전에는 확정 비교 대상에 포함하지 않는다. [Google 요금](https://cloud.google.com/kms/pricing) · [SSL.com 상품](https://www.ssl.com/products/software-integrity/code-signing/ev-sole-proprietor/) · [SSL.com Cloud HSM 가이드](https://www.ssl.com/guide/supported-cloud-hsms-document-signing-ev-code-signing/) |
+
+**Azure Artifact Signing(구 Trusted Signing)** Basic은 월 **$9.99**인 사용자 모드 서명 서비스다. Microsoft는 커널 모드 서명에 Partner Center를 안내하며, Artifact Signing의 Public Trust 개인 신원 검증은 미국·캐나다만 지원한다. 이 상품은 Sound Device의 EV·WHCP 경로 비용 비교에서 제외한다. [Azure 상품 가격](https://azure.microsoft.com/en-us/products/artifact-signing/) · [커널 서명 범위](https://learn.microsoft.com/en-us/azure/artifact-signing/faq#how-is-artifact-signing-different-from-the-signing-that-partners-do-with-partner-center) · [개인 지원 지역](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart#prerequisites)
+
 ## 지원 후보 관리대장
 조사 후보이며 자격이나 지원 약속이 확인된 것은 아니다.
 
