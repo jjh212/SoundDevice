@@ -1,6 +1,10 @@
 # Capture only. The active foobar2000 session is neither started nor stopped here.
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$RunRoot)
+param(
+ [Parameter(Mandatory=$true)][string]$RunRoot,
+ [switch]$Preferred32,
+ [switch]$PlaybackFailed
+)
 
 function Read-A0603ParentMap {
  if(-not ('A0603ProcessTree' -as [type])){
@@ -80,8 +84,11 @@ $ErrorActionPreference='Stop'
 [long]$frames=0
 $wav='NONE'
 $resultDir=$null
+$traceReceipt=$null
+$traceStopAttempted=$false
 try{
  if(-not [Environment]::Is64BitProcess){throw '64_BIT_POWERSHELL_REQUIRED'}
+ if($PlaybackFailed -and !$Preferred32){throw 'PLAYBACK_FAILURE_TRACE_REQUIRES_PREFERRED32'}
  $runId='A06-03_20261216-212517_dc0bd594'
  $lab='D:\SoundDeviceLab\STEP08_A06_Field'
  $expectedRun=Join-Path $lab "Runs\$runId"
@@ -90,9 +97,16 @@ try{
  $journalHash='DD0D19E51E0B68427B75F38516F118D4CA63D8FDA0E44BF93A28DDDC144F0A15'
  if((Get-FileHash -LiteralPath $journal).Hash -cne $journalHash){throw 'INSTALL_JOURNAL_UNVERIFIED'}
  $support=Join-Path $expectedRun 'CaptureSupport'
- $receipt=Get-Content -Raw -LiteralPath (Join-Path $support 'CaptureSupportReceipt.json')|ConvertFrom-Json
  $dllHash='C8D21F03033558619D9CE0A6A8E7CBB40B3364D8346470489D2C44D338B576C2'
  $exeHash='8FBF7A3EF32177F502A4769A877881BFBE109F365E5953CCA63B5245CAC7E04C'
+ if($Preferred32){
+  $support=Join-Path $expectedRun 'Preferred32Support'
+  . (Join-Path $support 'A0603Preferred32.ps1')
+  $dllHash=$A0603Preferred32Input.Dll
+  $decoder=Join-Path $support 'Read_A0603StartupTrace.exe'
+  if((Get-FileHash -LiteralPath $decoder).Hash -cne $A0603Preferred32Input.Decoder){throw 'TRACE_DECODER_UNVERIFIED'}
+ }
+ $receipt=Get-Content -Raw -LiteralPath (Join-Path $support 'CaptureSupportReceipt.json')|ConvertFrom-Json
  if($receipt.RunId -cne $runId -or $receipt.JournalSHA256 -cne $journalHash -or
     $receipt.InstalledDllSHA256 -cne $dllHash -or $receipt.CollectorSHA256 -cne $exeHash){throw 'CAPTURE_SUPPORT_UNVERIFIED'}
  $dll=Join-Path $expectedRun 'SoundDeviceAsio.dll'
@@ -103,6 +117,16 @@ try{
  $name=(Get-Date -Format 'yyyyMMdd-HHmmss')+'_'+[guid]::NewGuid().ToString('N').Substring(0,8)
  $resultDir=Join-Path $env:USERPROFILE "Downloads\SoundDevice-A06-03-Capture\$name"
  $null=New-Item -ItemType Directory -Path $resultDir
+ if($Preferred32){
+  $traceReceipt=Read-A0603Preferred32Trace $support
+  if($PlaybackFailed){
+   $traceStopAttempted=$true
+   $null=Stop-A0603Preferred32Trace $support $traceReceipt $resultDir
+   Write-Host 'PLAYBACK=FAIL CAPTURE=NOT_RUN'
+   Write-Host "RESULT_DIR=$resultDir"
+   return
+  }
+ }
  $playerPath='D:\11.Music\foobar2000-DarkOne\foobar2000.exe'
  $helperPath=Join-Path (Split-Path -Parent $playerPath) 'profile\user-components-x64\foo_out_asio+dsd\ASIOhost64.exe'
  $session=[Diagnostics.Process]::GetCurrentProcess().SessionId
@@ -158,11 +182,27 @@ try{
   if($file.Length -ne 44+8*$frames){throw 'WAV_LENGTH_MISMATCH'}
   $wav=$file.FullName
  }
+ if($Preferred32){
+  $traceStopAttempted=$true
+  $etl=Stop-A0603Preferred32Trace $support $traceReceipt $resultDir
+  $traceArgs=@{FilePath=$decoder;ArgumentList=@(('"' + $etl + '"'),[string]$producer.Pid);NoNewWindow=$true;
+   PassThru=$true;Wait=$true;RedirectStandardOutput=(Join-Path $resultDir 'Negotiation.csv');
+   RedirectStandardError=(Join-Path $resultDir 'TraceDecode.log')}
+  $traceProcess=Start-Process @traceArgs
+  if($traceProcess.ExitCode -ne 0){throw "NEGOTIATION_TRACE_UNVERIFIED_$($traceProcess.ExitCode)"}
+  $measurement=Get-A0603Preferred32Result $resultDir $result $frames
+  $measurement|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $resultDir 'Preferred32Result.json') -Encoding UTF8
+  Write-Host "PREFERRED32=$($measurement.Status) MIN=$($measurement.Minimum) PREFERRED=$($measurement.Preferred) REQUESTED_H=$($measurement.RequestedH) CREATE_RESULT=$($measurement.CreateResult)"
+ }
  if($code -ne 0 -or $result.result -cne 'PASS' -or $result.producer_pid -cne [string]$producer.Pid -or
     $frames -le 0 -or $wav -eq 'NONE'){throw "RECEIVER_FAILED $($result.reason)"}
  Write-Host "CAPTURE=PASS FRAMES=$frames FILE=$wav REASON=$($result.reason) H=$($result.H) S=$($result.S) PRODUCER_PID=$($producer.Pid)"
  Write-Host "RESULT_DIR=$resultDir"
 }catch{
+ if($traceReceipt -and !$traceStopAttempted){
+  try{$null=Stop-A0603Preferred32Trace $support $traceReceipt $resultDir}
+  catch{Write-Host "NEGOTIATION_TRACE=$($_.Exception.Message)"}
+ }
  Write-Host "CAPTURE=FAIL FRAMES=$frames FILE=$wav REASON=$($_.Exception.Message)"
  if($resultDir){Write-Host "RESULT_DIR=$resultDir"}
  throw

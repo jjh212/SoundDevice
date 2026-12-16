@@ -16,9 +16,14 @@ param(
  [string]$AdaptiveReceiptPointer,
  [string]$AdaptiveFixture,
  [string]$A0603AutoControl,
- [string]$A0603CaptureSupportTree
+ [string]$A0603CaptureSupportTree,
+ [switch]$A0603Preferred32
 )
 $ErrorActionPreference='Stop'
+$preferred32Helper=Join-Path $PSScriptRoot 'A0603Preferred32.ps1'
+if($A0603Preferred32 -or ($Case -ceq 'Recover' -and (Test-Path -LiteralPath $preferred32Helper))){
+ . $preferred32Helper
+}
 Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
@@ -142,14 +147,19 @@ function Save-A0603EndpointPeriod([string]$EndpointId,[string]$EvidencePath,[str
 function Get-A0603DllHash {
  if($A0603PlaybackInstall -or ($script:j -and $script:j.A0603Recovery.PlaybackOnly)){
   if($Case -ceq 'Recover' -and $script:j.Run -ieq (Join-Path $fixedCaptureRoot "Runs\$fixedCaptureRunId") -and
-     (Hash $journal) -ceq $fixedCaptureJournalHash -and $dll -ieq (Join-Path $script:j.Run 'SoundDeviceAsio.dll') -and
-     (Hash $dll) -ceq $fixedCaptureDllHash){return $fixedCaptureDllHash}
+     (Hash $journal) -ceq $fixedCaptureJournalHash -and $dll -ieq (Join-Path $script:j.Run 'SoundDeviceAsio.dll')){
+   $registeredHash=Hash $dll
+   if($registeredHash -ceq $fixedCaptureDllHash -or
+      ($A0603Preferred32Input -and $registeredHash -ceq $A0603Preferred32Input.Dll)){return $registeredHash}
+  }
   return $playbackOnlyDllHash
  }
  return '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'
 }
 function Assert-A0603CaptureUpgradeIdle($recovery,[string]$registration,[string]$support) {
- if(Get-Process -Name foobar2000,AppObserver,PcmA06Natural30Test,D3Watch,PcmA06ExclusiveMatrixTest -ErrorAction SilentlyContinue){
+ $players=@('foobar2000','ASIOhost64','ASIOhost32')
+ $observers=@('AppObserver','PcmA06Natural30Test','D3Watch','PcmA06ExclusiveMatrixTest')
+ if(Get-Process -Name ($players+$observers) -ErrorAction SilentlyContinue){
   throw 'Close the player and observers before the DLL update'
  }
  $r=Routes $support
@@ -164,7 +174,7 @@ function Assert-A0603CaptureUpgradeIdle($recovery,[string]$registration,[string]
   throw 'ASIO registration or reservation changed'
  }
  $state=Query-D3 -EvidencePath (Join-Path $support 'UpgradeD3.json') -Stage 'CAPTURE_DLL_ONLY_BEFORE_REPLACE' -AllowOfflineSnapshot
- if($state.Active -or $state.Running -or $state.Revoked -or (Owner-Present) -or (Get-Process -Name foobar2000 -ErrorAction SilentlyContinue)){
+ if($state.Active -or $state.Running -or $state.Revoked -or (Owner-Present) -or (Get-Process -Name $players -ErrorAction SilentlyContinue)){
   throw 'Ownership changed before the DLL update'
  }
 }
@@ -177,36 +187,57 @@ function Install-A0603CaptureSupport([string]$entrySource) {
   throw 'Capture DLL update does not match the approved playback installation'
  }
  $support=Join-Path $run 'CaptureSupport'
+ $candidateHash=$fixedCaptureDllHash
+ $priorHash=$playbackOnlyDllHash
+ $backup=Join-Path $run 'SoundDeviceAsio.PlaybackOnly.dll'
+ if($A0603Preferred32){
+  $support=Join-Path $run 'Preferred32Support'
+  $candidateHash=$A0603Preferred32Input.Dll
+  $priorHash=$A0603Preferred32Input.BaselineDll
+  Check-Hash $backup $playbackOnlyDllHash
+  $backup=Join-Path $run 'SoundDeviceAsio.Capture128.dll'
+ }
  $receiver=Join-Path $support 'A0603Capture.exe'
  $entry=Join-Path $support 'Invoke_STEP08_A0603LiveCapture.ps1'
- $backup=Join-Path $run 'SoundDeviceAsio.PlaybackOnly.dll'
  $receipt=Join-Path $support 'CaptureSupportReceipt.json'
- foreach($path in @($OutputRoot,$runs,$run,$journal,$registration,$support,$backup,$receiver,$entry,$receipt,(Join-Path $support 'UpgradeD3.json'))){
+ $paths=@($OutputRoot,$runs,$run,$journal,$registration,$support,$backup,$receiver,$entry,$receipt,(Join-Path $support 'UpgradeD3.json'))
+ if($A0603Preferred32){
+  $decoder=Join-Path $support 'Read_A0603StartupTrace.exe'
+  $helper=Join-Path $support 'A0603Preferred32.ps1'
+  $paths+=@($decoder,$helper)
+ }
+ foreach($path in $paths){
   if((Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){
    throw "Unexpected reparse point: $path"
   }
  }
  $previous=Hash $registration
- if($previous -ceq $fixedCaptureDllHash){Check-Hash $backup $playbackOnlyDllHash}
- elseif($previous -cne $playbackOnlyDllHash -or (Test-Path -LiteralPath $backup)){throw 'Unexpected current DLL or existing backup'}
+ if($previous -ceq $candidateHash){Check-Hash $backup $priorHash}
+ elseif($previous -cne $priorHash -or (Test-Path -LiteralPath $backup)){throw 'Unexpected current DLL or existing backup'}
  Assert-A0603CaptureUpgradeIdle $recovery $registration $support
  $null=New-Item -ItemType Directory -Path $support -Force
  $pending=Join-Path $run ("CaptureDll."+[guid]::NewGuid().ToString('N')+'.tmp')
  try{
   Copy-Item -LiteralPath (Join-Path $A0603CaptureSupportTree 'SoundDeviceAsio.dll') -Destination $pending
-  Check-Hash $pending $fixedCaptureDllHash
+  Check-Hash $pending $candidateHash
   Copy-Item -LiteralPath (Join-Path $A0603CaptureSupportTree 'A0603Capture.exe') -Destination $receiver -Force
   Check-Hash $receiver $fixedCaptureExeHash
   Copy-Item -LiteralPath $entrySource -Destination $entry -Force
   Check-Hash $entry (Hash $entrySource)
+  if($A0603Preferred32){
+   Copy-Item -LiteralPath (Join-Path $A0603CaptureSupportTree 'Read_A0603StartupTrace.exe') -Destination $decoder -Force
+   Check-Hash $decoder $A0603Preferred32Input.Decoder
+   Copy-Item -LiteralPath $preferred32Helper -Destination $helper -Force
+   Check-Hash $helper (Hash $preferred32Helper)
+  }
   Assert-A0603CaptureUpgradeIdle $recovery $registration $support
   Check-Hash $registration $previous
-  if($previous -ceq $playbackOnlyDllHash){[IO.File]::Replace($pending,$registration,$backup)}
-  Check-Hash $registration $fixedCaptureDllHash
-  Check-Hash $backup $playbackOnlyDllHash
+  if($previous -ceq $priorHash){[IO.File]::Replace($pending,$registration,$backup)}
+  Check-Hash $registration $candidateHash
+  Check-Hash $backup $priorHash
   Check-Hash $journal $fixedCaptureJournalHash
   Atomic $receipt (([ordered]@{RunId=$fixedCaptureRunId;JournalSHA256=$fixedCaptureJournalHash;
-    InstalledDllSHA256=$fixedCaptureDllHash;PreviousDllSHA256=$playbackOnlyDllHash;CollectorSHA256=$fixedCaptureExeHash;
+    InstalledDllSHA256=$candidateHash;PreviousDllSHA256=$priorHash;CollectorSHA256=$fixedCaptureExeHash;
     LauncherSHA256=(Hash $entry);Utc=[DateTime]::UtcNow.ToString('o')})|ConvertTo-Json)
   Write-Host "CAPTURE_SUPPORT=READY RECEIPT=$receipt"
  }finally{if(Test-Path -LiteralPath $pending){Remove-Item -LiteralPath $pending -Force}}
@@ -584,8 +615,10 @@ function Check-Inputs {
  if($ordinaryA0603){
   if($Case -ceq 'Recover'){return}
   if($Case -ceq 'A06-03-CaptureDll'){
-   Check-Hash (Join-Path $A0603CaptureSupportTree 'SoundDeviceAsio.dll') $fixedCaptureDllHash
+   $candidate=if($A0603Preferred32){$A0603Preferred32Input.Dll}else{$fixedCaptureDllHash}
+   Check-Hash (Join-Path $A0603CaptureSupportTree 'SoundDeviceAsio.dll') $candidate
    Check-Hash (Join-Path $A0603CaptureSupportTree 'A0603Capture.exe') $fixedCaptureExeHash
+   if($A0603Preferred32){Check-Hash (Join-Path $A0603CaptureSupportTree 'Read_A0603StartupTrace.exe') $A0603Preferred32Input.Decoder}
    if(-not(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Invoke_STEP08_A0603LiveCapture.ps1') -PathType Leaf)){throw 'Missing capture launcher'}
    return
   }
@@ -1007,6 +1040,7 @@ $cls="HKLM:\SOFTWARE\Classes\CLSID\$clsid";$asio="HKLM:\SOFTWARE\ASIO\$name"
 $freq=[Diagnostics.Stopwatch]::Frequency
 $adaptive=[bool]$AdaptiveStage4Tree
 $ordinaryA0603=[bool]$OrdinaryA0603Tree
+if($A0603Preferred32 -and $Case -cne 'A06-03-CaptureDll'){throw 'Preferred32 is only available for the existing capture DLL binding'}
 if($Case -ceq 'A06-03-CaptureDll'){
  if(-not $ordinaryA0603 -or -not $A0603CaptureSupportTree -or [IO.Path]::GetFullPath($OutputRoot) -ine $fixedCaptureRoot){
   throw 'The capture DLL update requires the pinned ordinary playback installation'

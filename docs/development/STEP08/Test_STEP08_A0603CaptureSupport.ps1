@@ -1,6 +1,10 @@
 # Exercise the actual upgrade functions against temporary files and mocked host queries.
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$VerifiedCaptureTree)
+param(
+ [Parameter(Mandatory=$true)][string]$VerifiedCaptureTree,
+ [switch]$Preferred32,
+ [string]$BaselineCaptureDll
+)
 $ErrorActionPreference='Stop'
 $tokens=$null
 $parseErrors=$null
@@ -14,6 +18,9 @@ foreach($name in $functions){
  . ([scriptblock]::Create($astFunction.Extent.Text))
 }
 $A0603CaptureSupportTree=$VerifiedCaptureTree
+$A0603Preferred32=$Preferred32
+$preferred32Helper=Join-Path $PSScriptRoot 'A0603Preferred32.ps1'
+if($Preferred32){. $preferred32Helper;Check-Hash $BaselineCaptureDll $A0603Preferred32Input.BaselineDll}
 $fixedCaptureDllHash='C8D21F03033558619D9CE0A6A8E7CBB40B3364D8346470489D2C44D338B576C2'
 $fixedCaptureExeHash='8FBF7A3EF32177F502A4769A877881BFBE109F365E5953CCA63B5245CAC7E04C'
 $fixedCaptureRunId='A06-03_MOCK'
@@ -61,6 +68,16 @@ foreach($scenario in 'PLAYER_OPEN','ROUTE_CONFLICT','RESERVATION_AT_RECHECK','AC
  $receipt=Join-Path $run 'CaptureSupport/CaptureSupportReceipt.json'
  [IO.File]::WriteAllText($registration,'old playback fixture')
  $playbackOnlyDllHash=Hash $registration
+ $priorHash=$playbackOnlyDllHash
+ $candidateHash=$fixedCaptureDllHash
+ if($Preferred32){
+  Copy-Item -LiteralPath $registration -Destination $backup
+  Copy-Item -LiteralPath $BaselineCaptureDll -Destination $registration -Force
+  $backup=Join-Path $run 'SoundDeviceAsio.Capture128.dll'
+  $receipt=Join-Path $run 'Preferred32Support/CaptureSupportReceipt.json'
+  $priorHash=$A0603Preferred32Input.BaselineDll
+  $candidateHash=$A0603Preferred32Input.Dll
+ }
  $script:j=[pscustomobject]@{Run=$run;ActivationEnabled=$true;madeAsio=$true;madeCls=$true;Original=$candidate;
   CandidateEndpoint=@{Id='mock-target'};A0603Recovery=@{PlaybackOnly=$true;Candidate=$candidate;RegisteredDll=$registration}}
  Atomic $journal ($script:j|ConvertTo-Json -Depth 5)
@@ -81,19 +98,20 @@ foreach($scenario in 'PLAYER_OPEN','ROUTE_CONFLICT','RESERVATION_AT_RECHECK','AC
   if($errorText -notlike "*$expectedError*" -or (Test-Path -LiteralPath $backup) -or (Test-Path -LiteralPath $receipt)){
    throw "Unexpected upgrade result for $scenario : $errorText"
   }
-  Check-Hash $registration $playbackOnlyDllHash
+  Check-Hash $registration $priorHash
   [pscustomobject]@{Scenario=$scenario;Replacement='BLOCKED';Journal='UNCHANGED'}
   continue
  }
  if($errorText){throw $errorText}
  Install-A0603CaptureSupport $entry
- Check-Hash $registration $fixedCaptureDllHash
- Check-Hash $backup $playbackOnlyDllHash
+ Check-Hash $registration $candidateHash
+ Check-Hash $backup $priorHash
+ if($Preferred32){Check-Hash (Join-Path $run 'SoundDeviceAsio.PlaybackOnly.dll') $playbackOnlyDllHash}
  Check-Hash $journal $before
  if(-not(Test-Path -LiteralPath $receipt)){throw 'Missing verified upgrade receipt'}
  $fixedCaptureRoot=$OutputRoot
  $Case='Recover'
  $dll=$registration
- if((Get-A0603DllHash) -cne $fixedCaptureDllHash){throw 'New DLL was not recognized for this exact journal'}
+ if((Get-A0603DllHash) -cne $candidateHash){throw 'New DLL was not recognized for this exact journal'}
  [pscustomobject]@{Scenario=$scenario;Replacement='VERIFIED_AND_IDEMPOTENT';Journal='UNCHANGED';RecoveryDllIdentity='VERIFIED'}
 }
