@@ -14,7 +14,7 @@ $interop=$tree.Find({
  $node.GetCommandName() -ceq 'Add-Type' -and $node.Extent.Text.Contains('class SdD3Query')
 },$true)
 . ([scriptblock]::Create($interop.Extent.Text))
-foreach($name in 'Query-D3','Save-A0603EndpointPeriod','Initialize-RoleQuery','Qpc','Atomic','Hash','Same-Binding','Restore-Field','Archive-Field'){
+foreach($name in 'Query-D3','Save-A0603EndpointPeriod','Assert-A0603RecoveryIdle','Initialize-RoleQuery','Qpc','Atomic','Hash','Same-Binding','Restore-Field','Archive-Field'){
  $definition=$tree.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name},$true)
  . ([scriptblock]::Create($definition.Extent.Text))
 }
@@ -213,6 +213,65 @@ Assert ($listed.SHA256 -ceq $d3Hash -and (Hash (Join-Path $raw 'Evidence/PostIns
 $listed=Import-Csv -LiteralPath (Join-Path $bundle 'Full.7z.Files.csv')|Where-Object Path -CEQ 'PostInstallEndpointPeriod.json'
 Assert ($listed.SHA256 -ceq $periodHash -and (Hash (Join-Path $raw 'Evidence/PostInstallEndpointPeriod.json')) -ceq $periodHash) 'Archived and listed period evidence differs'
 $checks.FullLosslessArchive='PASS'
-$report=[ordered]@{Checks=$checks;D3SnapshotSHA256=$d3Hash;EndpointPeriodSHA256=$periodHash;RunnerSHA256=(Hash $runner);Field='NOT_RUN'}
+$runnerHash=Hash $runner
+
+# Recovery-only ownership checks use fixture processes, registration and D3 values.
+$ordinaryA0603=$true
+$script:madeAsio=$true
+$script:madeCls=$true
+$script:reservation=$false
+$script:process=$false
+$script:periodError=$null
+$script:fakeState.Online=1
+$cls=Join-Path $root 'fixture-cls'
+$asio=Join-Path $root 'fixture-asio'
+$null=New-Item -ItemType Directory -Path $asio,"$cls\InprocServer32"
+$clsid='fixture-clsid'
+$dll='fixture-dll'
+$script:registrationPath=$dll
+function Get-Process { if($script:process){'fixture-process'} }
+function Owner-Present { $script:reservation }
+function Get-ItemProperty { @{CLSID=$clsid} }
+function Get-Item {
+ $item=New-Object PSObject
+ $item|Add-Member ScriptMethod GetValue {param([string]$name) $script:registrationPath}
+ return $item
+}
+function Hash { '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD' }
+$script:order=@()
+Assert-A0603RecoveryIdle $endpoint
+Assert (($script:order -join ',') -ceq 'PERIOD,D3') 'Recovery period read must immediately precede D3'
+$checks.RecoveryPeriodOnlineIdle='PASS_MOCK'
+foreach($row in @(
+ @{Field='Online';Value=0;Reset=1;Message='D3 sole online device unavailable'}
+ @{Field='Devices';Value=2;Reset=1;Message='D3 sole online device unavailable'}
+ @{Field='Active';Value=15;Reset=0;Message='Recovery hold: endpoint period or D3 idle ownership unverified'}
+ @{Field='Running';Value=1;Reset=0;Message='Recovery hold: endpoint period or D3 idle ownership unverified'}
+ @{Field='Revoked';Value=1;Reset=0;Message='Recovery hold: endpoint period or D3 idle ownership unverified'}
+)){
+ $script:fakeState.($row.Field)=$row.Value
+ try{Assert-A0603RecoveryIdle $endpoint;throw 'Unexpected recovery admission'}
+ catch{Assert ($_.Exception.Message -ceq $row.Message) "Recovery did not reject $($row.Field)"}
+ $receipt=Get-Content -Raw -LiteralPath (Join-Path $ev 'RecoveryD3.json')|ConvertFrom-Json
+ Assert ($receipt.Stage -ceq 'RECOVERY_BEFORE_DRIVER_UPDATE' -and $receipt.Snapshot.($row.Field) -eq $row.Value) 'Recovery D3 record missing'
+ $script:fakeState.($row.Field)=$row.Reset
+ $checks["RecoveryRejects$($row.Field)"]='PASS_MOCK'
+}
+$script:periodError=[InvalidOperationException]::new('fixture period failure')
+try{Assert-A0603RecoveryIdle $endpoint;throw 'Unexpected recovery admission after failed period read'}
+catch{Assert ($_.Exception.Message -ceq 'Recovery hold: endpoint period or D3 idle ownership unverified') 'Period error was ignored'}
+$checks.RecoveryRejectsPeriodError='PASS_MOCK'
+$script:periodError=$null
+foreach($check in 'RecoveryRejectsProcess','RecoveryRejectsReservation','RecoveryRejectsChangedDllPath'){
+ $script:process=$check -ceq 'RecoveryRejectsProcess'
+ $script:reservation=$check -ceq 'RecoveryRejectsReservation'
+ $script:registrationPath=if($check -ceq 'RecoveryRejectsChangedDllPath'){'other-dll'}else{$dll}
+ $script:order=@()
+ try{Assert-A0603RecoveryIdle $endpoint;throw 'Unexpected recovery admission before D3'}
+ catch{Assert ($_.Exception.Message.StartsWith('Recovery hold:')) "Expected $check"}
+ Assert ($script:order.Count -eq 0) 'The endpoint must not be opened on a rejected registration or process'
+ $checks[$check]='PASS_MOCK'
+}
+$report=[ordered]@{Checks=$checks;D3SnapshotSHA256=$d3Hash;EndpointPeriodSHA256=$periodHash;RunnerSHA256=$runnerHash;Field='NOT_RUN'}
 $report|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $root 'OfflineResult.json') -Encoding UTF8
 $report|ConvertTo-Json -Depth 4

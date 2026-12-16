@@ -11,6 +11,7 @@ param(
  [string]$OrdinaryA0603Tree,
  [switch]$AdaptiveFixedControl,
  [switch]$AdaptiveCheckOnly,
+ [switch]$OrdinaryA0603RecoveryPeriod,
  [string]$AdaptiveReceiptPointer,
  [string]$AdaptiveFixture
 )
@@ -83,9 +84,9 @@ function Assert-CandidateInstallReady([string]$Label,$Original,$Before,$Endpoint
 function Wait-Binding($want,[string]$label,[switch]$ObserveD0){$last='';for($i=0;$i -lt 20;$i++){if($ObserveD0){Assert-D0Budget};try{$got=Binding $want.Instance;if(Same-Binding $got $want){$got|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $ev "$label.json") -Encoding UTF8;return $got}}catch{$last=$_.Exception.Message};Start-Sleep -Seconds 1};throw "Binding not confirmed: $label $last"}
 function Verify-Package([string]$dir,$want,[string]$label){foreach($k in @('SYS','INF','CAT')){Check-Hash (Join-Path $dir ('AudioCodec.'+$k.ToLowerInvariant())) $want.$k};foreach($ext in @('sys','cat')){$p=Join-Path $dir ('AudioCodec.'+$ext);$s=Get-AuthenticodeSignature -LiteralPath $p;if($s.Status -ne 'Valid' -or $s.SignerCertificate.Thumbprint -ine $signer){throw "Signer mismatch: $label $ext"};$null=Run $signtool @('verify','/pa','/v',$p) (Join-Path $ev "$label-$ext.verify.log")};foreach($ext in @('sys','inf')){$null=Run $signtool @('verify','/pa','/v','/c',(Join-Path $dir 'AudioCodec.cat'),(Join-Path $dir ('AudioCodec.'+$ext))) (Join-Path $ev "$label-$ext.catalog.log")}}
 function Read-D3Snapshot { [SdD3Query]::Read() }
-function Query-D3([string]$EvidencePath) {
+function Query-D3([string]$EvidencePath,[string]$Stage='POST_INSTALL_PRE_ACTIVATION') {
  if($EvidencePath){
-  $observation=[ordered]@{Stage='POST_INSTALL_PRE_ACTIVATION';StartedUtc=[DateTime]::UtcNow.ToString('o');
+  $observation=[ordered]@{Stage=$Stage;StartedUtc=[DateTime]::UtcNow.ToString('o');
    StartQpc=(Qpc);QpcFrequency=[Diagnostics.Stopwatch]::Frequency}
  }
  try{$s=Read-D3Snapshot}catch{
@@ -115,8 +116,8 @@ function Query-D3([string]$EvidencePath) {
 function Read-A0603DevicePeriod([string]$EndpointId) {
  [SdpcmDefaultRoles]::ReadPeriod($EndpointId)
 }
-function Save-A0603EndpointPeriod([string]$EndpointId,[string]$EvidencePath) {
- $observation=[ordered]@{Stage='POST_INSTALL_BEFORE_D3';EndpointId=$EndpointId;
+function Save-A0603EndpointPeriod([string]$EndpointId,[string]$EvidencePath,[string]$Stage='POST_INSTALL_BEFORE_D3') {
+ $observation=[ordered]@{Stage=$Stage;EndpointId=$EndpointId;
   StartedUtc=[DateTime]::UtcNow.ToString('o');StartQpc=(Qpc);QpcFrequency=[Diagnostics.Stopwatch]::Frequency}
  try{
   $period=Read-A0603DevicePeriod $EndpointId
@@ -132,6 +133,25 @@ function Save-A0603EndpointPeriod([string]$EndpointId,[string]$EvidencePath) {
  $observation['CompletedUtc']=[DateTime]::UtcNow.ToString('o')
  Atomic $EvidencePath ($observation|ConvertTo-Json -Depth 4)
  return ($observation.Status -ceq 'READ')
+}
+function Assert-A0603RecoveryIdle($endpoint) {
+ if(Get-Process -Name foobar2000,AppObserver,PcmA06Natural30Test,D3Watch,PcmA06ExclusiveMatrixTest -ErrorAction SilentlyContinue){
+  throw 'Recovery hold: close foobar2000 and previous observers normally'
+ }
+ if((Owner-Present) -or -not $script:madeAsio -or -not $script:madeCls -or
+    -not(Test-Path -LiteralPath $asio) -or -not(Test-Path -LiteralPath "$cls\InprocServer32")){
+  throw 'Recovery hold: ASIO reservation or registration is unverified'
+ }
+ if((Get-ItemProperty -LiteralPath $asio).CLSID -ine $clsid -or
+    (Get-Item -LiteralPath "$cls\InprocServer32").GetValue('') -ine $dll -or
+    (Hash $dll) -cne '43E30F61CB283E137FF319AF5121081687BA3BC512042BC423F512CCB83DAADD'){
+  throw 'Recovery hold: original staged ASIO registration identity changed'
+ }
+ $periodRead=Save-A0603EndpointPeriod $endpoint.Id (Join-Path $ev 'RecoveryEndpointPeriod.json') 'RECOVERY_BEFORE_D3'
+ $state=Query-D3 -EvidencePath (Join-Path $ev 'RecoveryD3.json') -Stage 'RECOVERY_BEFORE_DRIVER_UPDATE'
+ if(-not $periodRead -or $state.Active -or $state.Running -or $state.Revoked -or (Owner-Present)){
+  throw 'Recovery hold: endpoint period or D3 idle ownership unverified'
+ }
 }
 function Probe([string]$label){
  $out=Join-Path $ev $label;$null=Run $wasObserver @($out,'--identify-only',$instance) (Join-Path $ev "$label.log")
@@ -585,9 +605,20 @@ function Restore-Field {
  Verify-Package $script:j.Rollback $original 'RecoveryPackage'
  $current=$null
  try{$current=Binding $instance}catch{Write-Warning $_.Exception.Message}
+ if($OrdinaryA0603RecoveryPeriod){
+  $candidate=[pscustomobject]@{Instance='ROOT\MEDIA\0002';SYS='8A98390095820415D6158C33691E04C8459417F9AB3CE2C344B3787D98BC0706';
+   INF='BA4AFE7A344234001CCE210E7447C4B398213E3178D4F84CF83869C98F9C1AFA';
+   CAT='4F51DEAB9FAD643C7A15D17326534CE5ADA29BC0AB8FCDE170AD1EA3DC386228'}
+  if(-not $current -or -not(Same-Binding $candidate $current)){
+   throw 'Recovery hold: installed candidate differs from the fixed recovery run'
+  }
+ }
  if($null -eq $current -or -not(Same-Binding $original $current)){
   $state=$null
-  if($script:j.KernelVariant -ceq 'AdaptiveShared'){
+  if($OrdinaryA0603RecoveryPeriod){
+   $endpoint=Probe 'RecoveryCandidateEndpoint'
+   if($endpoint.Id -ine $script:j.CandidateEndpoint.Id){throw 'Recovery hold: journal candidate endpoint changed'}
+  }elseif($script:j.KernelVariant -ceq 'AdaptiveShared'){
    Ask 'Stop the shared playback normally and restore the saved default and app routing before driver rollback.'
    do{
     $r=Routes (Join-Path $ev 'IdleShared')
@@ -604,8 +635,9 @@ function Restore-Field {
   Stop-Observers $Case
   $r=Routes (Join-Path $ev 'BeforeRollbackRoutes')
   $possible=@($script:j.Before.Endpoint.Id,$script:j.CandidateEndpoint.Id)
-  if(-not $state){$possible+=(Probe 'PartialInstallEndpoint').Id}
+  if(-not $state -and -not $OrdinaryA0603RecoveryPeriod){$possible+=(Probe 'PartialInstallEndpoint').Id}
   if(-not $r.Valid -or @($r.Sessions|Where-Object {$_.State -eq 1 -and $_.Endpoint -in $possible}).Count){throw 'Recovery hold: Sound Device sessions active or unverified'}
+  if($OrdinaryA0603RecoveryPeriod){Assert-A0603RecoveryIdle $endpoint}
   Remove-OwnRegistration
   $null=Run $devcon @('update',(Join-Path $script:j.Rollback 'AudioCodec.inf'),$hw) (Join-Path $ev 'RollbackUpdate.log')
   $null=Wait-Binding $original 'RestoredBinding'
@@ -705,6 +737,9 @@ $cls="HKLM:\SOFTWARE\Classes\CLSID\$clsid";$asio="HKLM:\SOFTWARE\ASIO\$name"
 $freq=[Diagnostics.Stopwatch]::Frequency
 $adaptive=[bool]$AdaptiveStage4Tree
 $ordinaryA0603=[bool]$OrdinaryA0603Tree
+if($OrdinaryA0603RecoveryPeriod -and (-not $ordinaryA0603 -or $Case -cne 'Recover')){
+ throw 'The endpoint-period recovery switch is restricted to ordinary Recover'
+}
 $d0Diagnostic=$Case -ceq 'Adaptive-D0-Diagnostic'
 $adaptiveShared=$adaptive -and $Case -in 'Shared-App','Shared-Windows'
 if(($Case -ceq 'Adaptive-Exclusive' -or $d0Diagnostic -or $AdaptiveFixedControl) -and -not $adaptive){throw 'Stage 4 inputs required'}
@@ -784,6 +819,12 @@ try{
   $run=[IO.Path]::GetFullPath([string]$recovery.Run)
   if(-not $run.StartsWith($runs.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase) -or
      $recovery.Rollback -ine (Join-Path $run 'Rollback') -or $recovery.Original.Instance -ine $instance){throw 'Recovery journal has an unexpected run path or adapter'}
+  if($OrdinaryA0603RecoveryPeriod -and
+     ((Split-Path -Leaf $run) -cne 'A06-03_20261216-195417_650f8656' -or
+      $recovery.ExerciseCase -cne 'A06-03' -or $recovery.KernelVariant -cne 'Ordinary' -or -not $recovery.ActivationEnabled -or
+      (Hash $journal) -cne '0C4F0703F90BA982ED1B0D9907AD3FD465722C30C087DD3084C84DDFA773128B')){
+   throw 'Recovery hold: journal differs from the fixed recovery run'
+  }
   $ev=Join-Path $run 'Evidence'
   $script:j=$recovery
   $script:madeAsio=[bool]$recovery.madeAsio;$script:madeCls=[bool]$recovery.madeCls;$script:madeParent=[bool]$recovery.madeParent
