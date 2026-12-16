@@ -4,7 +4,7 @@
 
 **통합 준비 증거 통과. 실제 통합 및 현장 실행 승인은 대기.** R3 일반 x64 SYS와 비공개 ASIO v1.1.0/D3 DLL의 신원·정책·오프라인 검사 범위를 확인했다. 서명, 설치, ASIO 등록, 실제 A06 및 복구 후 라우팅·독점 우선순위 검증은 열린 상태다. [구현 제출 근거](https://github.com/jjh212/SoundDevice/blob/bf9218539ee97df4a4ca987c6d1cf54d9239c397/docs/development/STEP08/STEP08_INTEGRATION_PREPARATION_KO.md)
 
-**설계자 확정 정책.** ASIO, WASAPI 독점, 앱 공유, Windows 공유 모두 48 kHz 최소 32f, 주파수별 비례 증감, S=H를 적용한다. 완료된 시험과 승인 결과를 계승한다. 검증자의 H32 승격 보류와 68f 시험 배포 제안, 기존 합격 재입증 요구를 철회한다. 68f 자료는 개발 이력으로 보존한다.
+**설계자 확정 정책.** ASIO, WASAPI 독점, 앱 공유, Windows 공유 모두 48 kHz 최소 32f, 주파수별 비례 증감, S=H를 적용한다. 완료된 시험과 승인 결과를 계승한다. 별도 승격 승인이나 기존 합격의 재입증을 요구하지 않는다.
 
 ## 독립 확인
 
@@ -21,4 +21,4 @@
 
 ## English handoff
 
-The preparation evidence passed independent checks. All 66 public Git blobs, all 23 private listed files, 11 published artifact hashes and eight offline test programs were verified. Installation and integrated runtime remain pending. ASIO, WASAPI exclusive, app shared and Windows shared use a 32-frame minimum at 48 kHz, proportional scaling with sample rate, and S=H. Carry forward completed tests and approvals. The prior suggestion to reconsider H32 or select 68f for distribution is withdrawn. The general SYS disables kernel D3 diagnostic ETW. Provide an equivalent evidence path or pin a separate traced candidate and preserve runtime verification on the general package. Pin the private source and SDK inputs, then submit the field preflight, commands and recovery plan for independent review.
+The preparation evidence passed independent checks. All 66 public Git blobs, all 23 private listed files, 11 published artifact hashes and eight offline test programs were verified. Installation and integrated runtime remain pending. ASIO, WASAPI exclusive, app shared and Windows shared use a 32-frame minimum at 48 kHz, proportional scaling with sample rate, and S=H. Carry forward completed tests and approvals. Completed approvals carry forward under the confirmed policy. The general SYS disables kernel D3 diagnostic ETW. Provide an equivalent evidence path or pin a separate traced candidate and preserve runtime verification on the general package. Pin the private source and SDK inputs, then submit the field preflight, commands and recovery plan for independent review.
