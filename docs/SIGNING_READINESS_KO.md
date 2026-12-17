@@ -2,7 +2,36 @@
 
 [English](SIGNING_READINESS.md) | 한국어
 
-상태: 신청 전 자격 문의 접수. 기관 승인, 인증서 발급, Microsoft 드라이버 제출 및 서명된 릴리스는 대기 상태.
+상태: 자격 회신 및 후원 후보 조사 반영. WHCP 제출 주체 확정, 인증서 발급, Microsoft 드라이버 제출 및 정식 서명 릴리스는 대기 상태.
+
+## 2026-12-17 갱신 · 미등록 개인의 WHCP 경로
+
+**사업자등록 없이 갈 수 있는 제출 주체를 먼저 확인합니다.** Sound Device는 격리 환경에서 RC1 검증을 이어갑니다. 일반 Windows 사용자용 패키지는 WHCP 서명본을 확보하고 기본 보안 설정에서 설치·로드·제거를 확인한 뒤 공개합니다. Attestation은 시험 경로이며, Windows Driver Policy가 강제 적용되는 장치까지 로드를 보장할 수 없습니다. [Microsoft 드라이버 서명 옵션](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings) · [Windows Driver Policy](https://support.microsoft.com/en-us/windows/hardware/drivers/the-windows-driver-policy)
+
+| 확인 항목 | 현재 상태 |
+| --- | --- |
+| SSL.com Sole Proprietor EV | 12월 17일 회신에서 한국 개인사업자 등록증이 필요하다고 확인했습니다. 이 상품은 미등록 개인 경로에서 제외합니다. HLK용 물리 토큰 모델은 Thales SafeNet eToken 5110입니다. |
+| Azure Key Vault Premium | RSA-HSM 3072 키 보관이 가능하며 공개 키 증명 요금은 $75입니다. 한국 중부에서 활성 키 1개 월 $5, 고급 작업 1만 건당 $0.15입니다. 공개 인증서 가격 $359 기준, 한 달 사용 시 **$439**, 12개월 사용 시 **$494**에 작업료가 추가됩니다. 한국 세금·외부 비용은 별도입니다. 이 금액은 발급 자격을 충족한 경우의 추정입니다. SSL.com은 Key Vault에 저장한 키로 `SignableFile.bin`과 `.hlkx`를 서명하는 도구를 제공하지 않는다고 회신했습니다. Partner Center 등록과 WHCP 제출은 미검증입니다. [SSL.com 공개 가격](https://www.ssl.com/products/software-integrity/code-signing/ev/) · [Azure Key Vault 요금](https://azure.microsoft.com/ko-kr/pricing/details/key-vault/) |
+| eSigner | SSL.com은 무료 30일의 시작이 인증서 발급일이고 eSigner 전용 주문의 구독을 취소하면 EV도 폐기된다고 확인했습니다. 제출 경로가 확정되면 Microsoft 처리 완료 및 서명본 확보까지 유효한 EV와 키 접근을 유지하는 비용을 반영합니다. [취소 안내](https://www.ssl.com/how-to/how-to-cancel-esigner-subscription/) |
+| Microsoft 및 Azure 문의 | Microsoft Hardware Program 문의는 접수를 확인했으며 가입 자격에 대한 답변은 미확인입니다. Azure의 별도 회신은 확인되지 않았습니다. Azure Artifact Signing Public Trust의 개인 자격은 미국·캐나다에 한정되며, 이 서비스는 Device의 Partner Center 커널 서명 경로와 별개입니다. [개인 지원 지역](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart#prerequisites) · [제출 요건](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-reqs) |
+
+### 후원기관과 협력사 조사 · 2026-12-17 KST
+
+한국 미등록 개인이 유지보수하는 독립 오픈소스 가상 오디오 드라이버를 대상으로 **기관이 적법한 제출 주체로 WHCP에 접수하고 Microsoft 서명본을 돌려줄 수 있는지**를 확인한다. 공개 자료만으로 이 조건을 모두 충족한 후보는 아직 없다. 신규 문의·신청·계약은 이번 조사에서 진행하지 않았다.
+
+| 후보 | 공개 확인 범위 | Sound Device에서 확인할 항목 |
+| --- | --- | --- |
+| **Allion Labs 한국 창구** | 소프트웨어·드라이버 WHQL 시험, 로그 및 컨설팅을 제공하며 한국 연락 창구가 있다. [WHQL 서비스](https://www.allion.com/certification/whql/) · [한국 창구](https://event.allion.com.tw/news/news_pdf/Wi-Fi%28EN%29.pdf#page=2) | 우선 문의 후보. Windows 11 x64의 소프트웨어 전용 가상 오디오 장치 분류, 기관 명의 실제 제출·재제출 또는 적격 게시자 연결, 견적 범위. |
+| **Radixweb** | WHQL 시험과 Microsoft 제출 지원을 명시하지만 공개 시험 환경 설명은 이전 Windows 버전 중심이다. [WHQL 서비스](https://radixweb.com/services/whql-testing-certification) | 현재 Windows 11 HLK 지원, 자체 계정 제출 가능 여부와 개인 계약 가능 여부. |
+| **SignPath Foundation** | 조건을 충족한 공개 프로젝트에 재단 명의 서명을 제공한다. 이미 배포한 형태와 공개 소스·라이선스 요건이 있다. [지원 조건](https://signpath.org/terms) · [신청 페이지](https://signpath.org/apply) | 일반 코드 서명 외에 Microsoft WHCP 제출 주체도 맡는지 문의 후보. 비공개 ASIO 구성품을 공개 배포 대상으로 가정하지 않는다. |
+| **OSSign** | 신규 무료 접수가 중단됐고 공개 빌드와 최소 6개월 활동을 요구한다. 일부 프로젝트의 Attestation 지원 사례가 있다. [신청 상태와 조건](https://ossign.org/) · [서명 사례](https://github.com/OSSign/#signed-projects) | 접수 재개 시 다시 검토. HLK/WHCP 제출 지원 범위는 미확인. |
+| **Apriorit** | HLK 시험과 제출 자료 준비를 제공하며, 최종 제출은 드라이버 소유자의 등록 계정에서 한다고 명시한다. [서비스 및 FAQ](https://www.apriorit.com/our-expertise/windows-driver-testing-services) | 별도 제출 주체를 확보한 뒤 시험·보완 지원이 필요할 때 비교한다. |
+
+협력 조건은 **개인사업자 등록 요구 여부, 실제 Partner Center 제출자와 표시 명의, 가상 오디오 장치의 HLK 분류, GitHub에서 Microsoft 서명본을 재배포할 권리, 최초 시험·보완·연간 재제출 비용 및 계약 종료 후 처리**를 서면으로 확인한다. 최초 제출자의 권한은 이후 공유 및 DUA에도 영향을 줄 수 있으므로 제출 계정과 업데이트 권한을 계약에서 확인한다. [Microsoft 파트너 간 드라이버 공유](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/sharing-drivers-with-your-partners)
+
+## 2026-12-16 조사 원본
+
+아래는 회신 전 조사 기록입니다. 변경된 자격과 비용은 위의 12월 17일 갱신을 적용합니다.
 
 ## 절대조건
 개인 유지보수자의 사업자등록을 요구하지 않아야 한다. 충족 경로만 초기 및 지속 비용 총액 비교 대상이다. 서명 지원은 수단이며 PCM 정확성 또는 지연 품질을 타협할 이유가 아니다.

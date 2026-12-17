@@ -2,7 +2,36 @@
 
 English | [한국어](SIGNING_READINESS_KO.md)
 
-Status: pre-application inquiries submitted. Provider approval, certificate issuance, driver submission, and signed release remain pending.
+Status: eligibility replies and partner research recorded. A WHCP submitter, certificate issuance, Microsoft driver submission, and production-signed release remain pending.
+
+## December 17, 2026 update · WHCP without maintainer business registration
+
+**Identify an eligible submitting party before buying a certificate.** Continue RC1 verification in an isolated environment. Release to general Windows users after obtaining a WHCP-signed package and checking installation, driver load, and removal under default security settings. Attestation is a testing route. Driver load cannot be guaranteed across systems enforcing the Windows Driver Policy. [Microsoft driver signing options](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings) · [Windows Driver Policy](https://support.microsoft.com/en-us/windows/hardware/drivers/the-windows-driver-policy)
+
+| Item | Current status |
+| --- | --- |
+| SSL.com Sole Proprietor EV | In its December 17 reply, SSL.com confirmed that applicants in South Korea need a sole-proprietor business registration certificate. This product is excluded from the unregistered individual route. The physical token model for HLK is the Thales SafeNet eToken 5110. |
+| Azure Key Vault Premium | RSA-HSM 3072 key storage is available and the public key-attestation fee is $75. Korea Central charges $5 per active key per month and $0.15 per 10,000 advanced operations. At the public $359 certificate price, estimated totals are **$439** for one billed month and **$494** for 12, plus operations. Korean taxes and external costs are separate. These estimates assume the applicant meets issuance requirements. SSL.com said it supplies no tool for signing `SignableFile.bin` or `.hlkx` with the Key Vault key. Partner Center enrollment and WHCP submission remain unverified. [SSL.com public pricing](https://www.ssl.com/products/software-integrity/code-signing/ev/) · [Azure Key Vault pricing](https://azure.microsoft.com/en-us/pricing/details/key-vault/) |
+| eSigner | SSL.com confirmed that the first 30 days start at issuance and cancellation of an eSigner-only order revokes the EV certificate. If this route becomes eligible, budget for a valid EV and continued key access until Microsoft completes processing and the signed payload is obtained. [Cancellation policy](https://www.ssl.com/how-to/how-to-cancel-esigner-subscription/) |
+| Microsoft and Azure inquiries | Microsoft acknowledged the Hardware Program case. No eligibility answer has been verified. No separate Azure reply has been found. Azure Artifact Signing Public Trust eligibility for individuals is limited to the US and Canada. It is separate from the device's Partner Center kernel-signing route. [Individual eligibility](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart#prerequisites) · [Submission requirements](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-reqs) |
+
+### Sponsor and partner research · December 17, 2026 KST
+
+The question is whether a qualified organization can act as the legitimate submitter for an independent, open-source virtual audio driver maintained by an unregistered South Korean individual, complete WHCP submission, and deliver Microsoft's signed package. Public evidence has yet to establish a candidate meeting all conditions. This research involved no new inquiries, applications, or contracts.
+
+| Candidate | Publicly documented scope | What to confirm for Sound Device |
+| --- | --- | --- |
+| **Allion Labs Korea contact** | Offers WHQL testing, logs and consulting for software and drivers, with a Korean contact. [WHQL service](https://www.allion.com/certification/whql/) · [Korean contact](https://event.allion.com.tw/news/news_pdf/Wi-Fi%28EN%29.pdf#page=2) | First inquiry candidate. Windows 11 x64 software-only virtual audio classification, actual filing and resubmission under its own account or referral to an eligible publisher, and quote scope. |
+| **Radixweb** | Lists WHQL testing and Microsoft submission assistance. Its public lab description primarily names older Windows versions. [WHQL service](https://radixweb.com/services/whql-testing-certification) | Current Windows 11 HLK support, filing under its own account and ability to contract with an individual. |
+| **SignPath Foundation** | Offers foundation-issued signing for qualifying open-source projects. Its terms cover the existing release form, public source and licensing. [Terms](https://signpath.org/terms) · [Application page](https://signpath.org/apply) | Ask whether it can act as submitter for Microsoft WHCP in addition to providing code signing. Privately maintained ASIO components are outside the assumed public release scope. |
+| **OSSign** | New free applications are suspended. It requires public build automation and at least six months of activity and lists Attestation examples. [Intake and criteria](https://ossign.org/) · [Signing examples](https://github.com/OSSign/#signed-projects) | Revisit when intake reopens. HLK and WHCP submission support remains unconfirmed. |
+| **Apriorit** | Provides HLK testing and prepares submission material. It states that final filing must use the driver owner's registered account. [Service and FAQ](https://www.apriorit.com/our-expertise/windows-driver-testing-services) | Compare for testing and remediation once a submitter has been secured. |
+
+Confirm the following in writing before choosing a collaborator: business-registration requirements for the maintainer, the actual Partner Center submitter and display identity, the virtual audio HLK classification, rights to redistribute the Microsoft-signed package on GitHub, first-run and annual resubmission costs, and handling after termination. The original submitter can affect later sharing and DUA, so confirm submission and update rights in the agreement. [Microsoft partner driver sharing](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/sharing-drivers-with-your-partners)
+
+## December 16, 2026 research record
+
+The sections below preserve the pre-reply research. Use the December 17 update for revised eligibility and costs.
 
 ## Non-negotiable criteria
 The individual maintainer must not be required to register a business. Compare total initial and recurring costs only among routes meeting that criterion. Signing assistance is a means, not a justification to relax PCM fidelity or latency quality.
