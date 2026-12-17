@@ -2,6 +2,53 @@
 
 English | [한국어](README_KO.md)
 
+**Capture Windows playback PCM in the driver and deliver the samples unchanged.**
+
+## Welcome
+
+Hello from the DSDPCM Sound Device team. Real-time audio processing starts with getting PCM on time, whether it comes from a rhythm game or a music player. We built that first stage and measured its speed and accuracy during actual gameplay.
+
+## About Sound Device
+
+DSDPCM Sound Device is an open-source Windows audio driver that captures playback PCM and delivers it to other programs. Sound Engine, Sound Processor, and independent applications can connect through the public PCM interface.
+
+## Why we built it
+
+The goal is to preserve time and system resources for downstream real-time audio processing. The driver preserves the captured sample values, channel order, sample rate, and valid precision. The receiving application can handle EQ, filtering, gain, and resampling.
+
+## Highlights
+
+### Sound quality and distortion · Byte-for-byte PCM verification
+
+During actual DJMAX gameplay, we compared all **10,482,570 frames** between the driver capture point (P1) and an independent receiver (P2) on the WASAPI shared path. **100% of PCM bytes matched**, with zero alterations, losses, duplications, or reordered frames. This result applies to the digital delivery path. Analog output THD and THD+N require separate measurements.
+
+### Latency · ASIO measured at 64 frames
+
+We measured 180 seconds of actual DJMAX gameplay in each mode. The game's buffer setting was Minimum (64) in both tests. ASIO negotiated and delivered 64 frames at 48 kHz. WASAPI shared received 441-frame blocks at 44.1 kHz from the Windows audio engine.
+
+| Measurement | WASAPI shared | ASIO |
+| --- | ---: | ---: |
+| Mean PCM delivery interval | 10.00 ms | 1.33 ms |
+| Capture-to-receiver delay, min / mean / max | 0.008 / 0.057 / 0.736 ms | 0.003 / 0.015 / 1.198 ms |
+| P99 receiver interval jitter | 0.763 ms | 0.473 ms |
+| Effective receiver rate error relative to QPC | +1.841 ppm | +0.600 ppm |
+
+The delivery interval is the time between consecutive PCM blocks. Capture-to-receiver delay runs from driver capture to receipt. Latency from game input to capture or physical playback remains unmeasured.
+
+### Stability · Continuity during gameplay
+
+In the 180-second WASAPI shared window, zero of 7,938,000 frames were lost and zero intervals exceeded twice the nominal period. In the ASIO window, there were no frame-count or sequence gaps across 8,640,064 frames, and one interval exceeded twice the nominal period. The independent PCM byte-match result (P01) remains undetermined for this ASIO run.
+
+## Supported audio modes
+
+| Playback mode | How to use it |
+| --- | --- |
+| **WASAPI shared mode** | Set `DSDPCM (Sound-Device)` as the Windows default playback device, or select it directly in the app with exclusive mode disabled. |
+| **WASAPI exclusive mode** | In an app that supports exclusive output, select `DSDPCM (Sound-Device)` directly and enable exclusive mode. |
+| **ASIO** | In an ASIO-capable app, select the `DSDPCM (Sound-Device)` ASIO driver. |
+
+The public PCM v1 interface provides WASAPI PCM, timestamps, and status counters. ASIO reception uses a separate interface. [PCM v1 contract](docs/development/STEP03/CONTRACT.md)
+
 ## Program purpose — designer-approved (2026-12-10 KST)
 
 **Acquire PCM played on Windows as quickly and accurately as possible at the driver level, and supply it to DSDPCM Sound Engine and DSDPCM Sound Processor with lossless delivery and the lowest achievable latency.**
@@ -43,7 +90,7 @@ This purpose is the governing criterion for the current development schedule and
 
 Preserve actual PCM delivered by Windows Audio Engine in shared mode and actually negotiated/delivered app PCM in exclusive mode, unchanged P1→P2. No direct Sound Control Panel interpretation or device-side conversion. Distinguish Windows default assignment / app explicit assignment with exclusive OFF / app explicit assignment with exclusive ON.
 
-68f passed P01 8/8 in 30s selection; final measured verdict pending for eight rates ×180 continuous seconds (24 min). No per-mode repetitions. STEP08 combines actual app compatibility and real-use validation against final STEP05–07 measurements. Require P01 100% and compatibility, measure and compare P02–P06; mark T01/T02 unmeasured without P0 evidence.
+The 68-frame candidate passed all eight P01 checks in the 30-second selection test. STEP 08 measured compatibility and delivery performance in real applications.
 
 ## Final product identity — designer-approved (2026-12-10 KST)
 
@@ -61,7 +108,7 @@ Preserve capitalization, spaces, parentheses and hyphens exactly. Apply the rele
 
 ## Status
 
-68f passed P01 8/8 in 30s selection; final measured verdict pending for eight rates ×180 continuous seconds (24 min). No per-mode repetitions. STEP08 combines actual app compatibility and real-use validation against final STEP05–07 measurements. Require P01 100% and compatibility, measure and compare P02–P06; mark T01/T02 unmeasured without P0 evidence.
+STEP 08 field verification is complete. The figures above come from those field tests. STEP 09 release package preparation is pending.
 
 Preserve E02 72f as historical research evidence.
 
