@@ -114,6 +114,7 @@ E02 72f는 역사적 연구 근거로 보존한다.
 
 ## 프로젝트 문서
 
+- [공개 PCM SDK 및 수신기 빠른 시작](product/e02/consumer/README_KO.md)
 - [역할별 개발 헌법](AGENTS_KO.md)
 - [개발 목적함수 및 계획 — 초기 정본](docs/PROJECT_CHARTER_KO.md)
 - [전체 구현지시서](docs/IMPLEMENTATION_DIRECTIVE_KO.md)

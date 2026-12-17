@@ -114,6 +114,7 @@ Preserve E02 72f as historical research evidence.
 
 ## Project documents
 
+- [Public PCM SDK and receiver quick start](product/e02/consumer/README.md)
 - [Development constitution](AGENTS.md)
 - [Development objectives and plan — initial charter](docs/PROJECT_CHARTER.md)
 - [Overall implementation directive](docs/IMPLEMENTATION_DIRECTIVE.md)
