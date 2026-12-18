@@ -2,7 +2,7 @@
 
 English | [한국어](STEP02_ASIO_PCM_HIGH_RATES_DIRECTIVE_KO.md)
 
-**Draft pending authorization.** Execute once the HOLD in the [STEP 01 baseline verdict](STEP01_ASIO_PCM_BASELINE_DIRECTIVE.md) is lifted. Reuse the STEP 01 raw data and avoid repeating baseline trials under identical conditions.
+**December 18, 2026 KST · Authorized to start.** Use the [independent STEP 01 measurements](STEP01_ASIO_PCM_BASELINE_DIRECTIVE.md) on the currently registered DLL as the comparison baseline. The DLL identity of the prior Research captures remains unverified. Reuse the STEP 01 raw data and avoid repeating baseline trials under identical conditions. Include the receiver verdict and actual rate reporting fixes in this STEP's verification request.
 
 ## Objective and scope
 
@@ -10,6 +10,6 @@ Negotiate stereo PCM32LE at 705600 Hz and 768000 Hz over ASIO and preserve sampl
 
 ## Verification and submission
 
-1. Record the requested and actual `getSampleRate` values, the minimum, preferred, and actual H, and the channel format at each new rate. Have the independent receiver verify the actual record rate and use that rate in any WAV header. Check start, stop, restart, and session boundaries.
+1. Record the requested and actual `getSampleRate` values, the minimum, preferred, and actual H, and the channel format at each new rate. Have the independent receiver verify and record the actual record rate and use that rate in any WAV header. Base the receiver's verdict on the first delivered record's actual position and sequence. Check start, stop, restart, and session boundaries.
 2. At each new rate, compare at least **30 continuous seconds** of synthetic PCM after receiver connection against the producer reference. Require zero channel value mismatches, missing frames, and duplicates, `S=H`, and matching delivery and receive totals through normal stop. Align the comparison to the first received position and record frames before connection. Compare the candidate regression results at 44.1/48/352.8/384 kHz with the approved baseline and reuse valid evidence for the same candidate.
 3. In the verification request, record the pinned source SHA, candidate DLL, independent receiver, and reference signal identifiers, raw data hashes and observation scope by rate, and recovery results if installation or registration was tested. Record source, build, and live test verdicts separately. Give the verifier the request title and pinned GitHub link.
