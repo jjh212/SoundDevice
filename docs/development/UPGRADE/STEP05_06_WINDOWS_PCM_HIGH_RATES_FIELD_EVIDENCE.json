@@ -1,0 +1,554 @@
+{
+  "source": {
+    "KernelSource": "7a451dde2989c084335dbb5d4ec3ff544bbb6abc",
+    "TestSource": "2a6c57a7f4518d50ea353acc63595c86827e9c42",
+    "BaseReleaseSource": "a26e9b6316d9adaa42a2628d2e94cf67ffe2aa43",
+    "Host": "I9-10900K",
+    "Stimulus": "PcmA06ExclusiveMatrixTest.cpp::sampleFrame/token",
+    "StimulusSeedHex": "A4A7A6A0",
+    "ArchiveFormat": "7z"
+  },
+  "field_candidate": {
+    "Source": "7a451dde2989c084335dbb5d4ec3ff544bbb6abc",
+    "DriverSourceBaseline": "a26e9b6316d9adaa42a2628d2e94cf67ffe2aa43",
+    "UnsignedDriverSHA256": "EC51B201DCCFE95B2AFF90ECA369AB75BB84712FFA233B9B5CDFF6FFB4E4121C",
+    "TestSignerThumbprint": "0E68E3B06A37FF62454387597B7BB463242015CB",
+    "Build": "Release x64 WDK 10.0.28000.0",
+    "SyntheticTrace": true,
+    "Files": [
+      {
+        "Name": "audiocodec.cat",
+        "Length": 2841,
+        "SHA256": "EBD14083194A51DAE35725A6645442E013F1F3D618CEE8DDA992EF11E18E7D5F"
+      },
+      {
+        "Name": "AudioCodec.inf",
+        "Length": 4271,
+        "SHA256": "8B4DB0E0E1BC1D648C2EFFCC62C25F196B80BF99AE188A942506F4BB49FA7669"
+      },
+      {
+        "Name": "AudioCodec.sys",
+        "Length": 72504,
+        "SHA256": "1DE9A0624C76804AD1DD1AC9110D1D5CEE2DB10B6EBDAD7C739DB6F5CF2B688C"
+      },
+      {
+        "Name": "SoundDevice-LabTest.cer",
+        "Length": 1072,
+        "SHA256": "F65F60AF5AE47F31783032B8A3BF1F9A5ECE2EB79F85F2CCCEFD6A5172330821"
+      }
+    ]
+  },
+  "test_kit_sha256": "9BFFAC16ECFCE199651DFC12F8650F2B2AB6039533F839FFE15D915FDED72F5B",
+  "tools": [
+    {
+      "Name": "Run-Step05-06.ps1",
+      "SHA256": "0F4D5115702D39C50BD07D8D6110B52B11E9C97ADBEF718CB037CA61BBD249A0"
+    },
+    {
+      "Name": "D3Query.cs",
+      "SHA256": "9BBAA219CE77EA4B5DFBDFE2056A26268B31A0BEFD7CC3494E48345385F44947"
+    },
+    {
+      "Name": "PcmUpgradeWindowsProbe.exe",
+      "SHA256": "AABAD6B07B5259DCF2100502C316419C5A820827406E8FBCE5AE5B007CCD84C6"
+    },
+    {
+      "Name": "AppObserver.exe",
+      "SHA256": "79B078DB3CBCAF0A64CAD9884FDB812844305018173F9F8378386BE6DAC6A85A"
+    },
+    {
+      "Name": "RcExclusiveCheck.exe",
+      "SHA256": "E48251770AFCAADDFE109ADAB9431DF8A0579316B7A9B668AF3FBC97309E9378"
+    },
+    {
+      "Name": "PcmUpgradeWindowsProbe.cpp",
+      "SHA256": "2351923CBA5F7403604211A94EEDEBF21C37A4E7364568156F39F67DA0CE2A6F"
+    },
+    {
+      "Name": "Baseline-Audio/AudioSettings.txt",
+      "SHA256": "0D29283785A8909E25104AEF5551A3FFDABB1A78F285FA493D62BA94AFF85124"
+    }
+  ],
+  "trials": [
+    {
+      "route": "exclusive",
+      "requested_rate": 705600,
+      "actual_p2": {
+        "rate": 705600,
+        "channels": 2,
+        "container_bits": 32,
+        "valid_bits": 32,
+        "block_align": 8,
+        "encoding": 1
+      },
+      "mix_rate": null,
+      "app_buffer_frames": 1000,
+      "acx_H_and_S": 1000,
+      "p2_frames": 22584000,
+      "p2_records": 22584,
+      "receive_seconds": 32.0054769,
+      "transfer_verdict": "PASS",
+      "requested_high_rate": "PASS",
+      "exit_code": 0,
+      "terminal_state": 5,
+      "terminal_reason": 3,
+      "accepted_and_delivered_frames": 22584000,
+      "missing_frames": 0,
+      "duplicate_records": 0,
+      "p0_signal_frames": 22583000,
+      "unobserved_zero_tail_frames": 1000
+    },
+    {
+      "route": "exclusive",
+      "requested_rate": 768000,
+      "actual_p2": {
+        "rate": 768000,
+        "channels": 2,
+        "container_bits": 32,
+        "valid_bits": 32,
+        "block_align": 8,
+        "encoding": 1
+      },
+      "mix_rate": null,
+      "app_buffer_frames": 1088,
+      "acx_H_and_S": 1088,
+      "p2_frames": 24581184,
+      "p2_records": 22593,
+      "receive_seconds": 32.0052513,
+      "transfer_verdict": "PASS",
+      "requested_high_rate": "PASS",
+      "exit_code": 0,
+      "terminal_state": 5,
+      "terminal_reason": 3,
+      "accepted_and_delivered_frames": 24581184,
+      "missing_frames": 0,
+      "duplicate_records": 0,
+      "p0_signal_frames": 24580096,
+      "unobserved_zero_tail_frames": 1088
+    },
+    {
+      "route": "app-shared",
+      "requested_rate": 705600,
+      "actual_p2": {
+        "rate": 44100,
+        "channels": 2,
+        "container_bits": 16,
+        "valid_bits": 16,
+        "block_align": 4,
+        "encoding": 1
+      },
+      "mix_rate": 44100,
+      "app_buffer_frames": 970,
+      "acx_H_and_S": 441,
+      "p2_frames": 1413405,
+      "p2_records": 3205,
+      "receive_seconds": 32.0403203,
+      "transfer_verdict": "PASS",
+      "requested_high_rate": "NOT_MET",
+      "exit_code": 1,
+      "terminal_state": 5,
+      "terminal_reason": 2,
+      "accepted_and_delivered_frames": 1413405,
+      "missing_frames": 0,
+      "duplicate_records": 0,
+      "requested_shared_support_hresult": "0x1,0"
+    },
+    {
+      "route": "default-shared",
+      "requested_rate": 705600,
+      "actual_p2": {
+        "rate": 44100,
+        "channels": 2,
+        "container_bits": 16,
+        "valid_bits": 16,
+        "block_align": 4,
+        "encoding": 1
+      },
+      "mix_rate": 44100,
+      "app_buffer_frames": 970,
+      "acx_H_and_S": 441,
+      "p2_frames": 1413846,
+      "p2_records": 3206,
+      "receive_seconds": 32.0497093,
+      "transfer_verdict": "PASS",
+      "requested_high_rate": "NOT_MET",
+      "exit_code": 1,
+      "terminal_state": 5,
+      "terminal_reason": 2,
+      "accepted_and_delivered_frames": 1413846,
+      "missing_frames": 0,
+      "duplicate_records": 0,
+      "requested_shared_support_hresult": "0x1,0"
+    },
+    {
+      "route": "app-shared",
+      "requested_rate": 768000,
+      "actual_p2": {
+        "rate": 44100,
+        "channels": 2,
+        "container_bits": 16,
+        "valid_bits": 16,
+        "block_align": 4,
+        "encoding": 1
+      },
+      "mix_rate": 44100,
+      "app_buffer_frames": 970,
+      "acx_H_and_S": 441,
+      "p2_frames": 1413846,
+      "p2_records": 3206,
+      "receive_seconds": 32.0493549,
+      "transfer_verdict": "PASS",
+      "requested_high_rate": "NOT_MET",
+      "exit_code": 1,
+      "terminal_state": 5,
+      "terminal_reason": 2,
+      "accepted_and_delivered_frames": 1413846,
+      "missing_frames": 0,
+      "duplicate_records": 0,
+      "requested_shared_support_hresult": "0x1,0"
+    },
+    {
+      "route": "default-shared",
+      "requested_rate": 768000,
+      "actual_p2": {
+        "rate": 44100,
+        "channels": 2,
+        "container_bits": 16,
+        "valid_bits": 16,
+        "block_align": 4,
+        "encoding": 1
+      },
+      "mix_rate": 44100,
+      "app_buffer_frames": 970,
+      "acx_H_and_S": 441,
+      "p2_frames": 1413846,
+      "p2_records": 3206,
+      "receive_seconds": 32.0495757,
+      "transfer_verdict": "PASS",
+      "requested_high_rate": "NOT_MET",
+      "exit_code": 1,
+      "terminal_state": 5,
+      "terminal_reason": 2,
+      "accepted_and_delivered_frames": 1413846,
+      "missing_frames": 0,
+      "duplicate_records": 0,
+      "requested_shared_support_hresult": "0x1,0"
+    }
+  ],
+  "restoration": {
+    "published_inf": "oem133.inf",
+    "candidate_published_inf": "oem137.inf",
+    "package_sha256": {
+      "SYS": "54041F8E8D4AE75665841E2BF2B86BDF6CA9190C27124097F6E261CDCC6B8E34",
+      "INF": "6FDE0D52EC0B9A53EADC63673CD8B8C0E8F820330E1CF84D8040F90D2DB0584A",
+      "CAT": "ACF4F1D66604F769A883FDE9D17DCD2FEAB5C7A28CC6C40E7BCC0C593313E1DD"
+    },
+    "default_roles_and_formats_match": true,
+    "sound_device_mix_rate": 44100,
+    "sound_device_endpoint_id_changed": true,
+    "smoke_test": "rate=44100 buffer_frames=441 sent_reference_frames=132300 received_frames=171549 alignment_prefix_frames=0 compared_frames=132300 differing_frames=0 missing_frames=0 normal=1"
+  },
+  "restricted_original_folder": "Run-20261218-152119",
+  "hashes": {
+    "AfterRecoveryPCM-20261218-152920-224.txt": {
+      "bytes": 1670,
+      "sha256": "61053CCED54481E7770AFF766E144401898B6EE22679691C65ACE71F1E5D7A7B"
+    },
+    "AfterRecoveryPCM-20261218-152920-224.txt.D3.json": {
+      "bytes": 155,
+      "sha256": "AB21FCF5355FAC53BE45085A78D66862FEF369E563B36EC798BBA48A11D41396"
+    },
+    "AfterRestore-20261218-152920-224/AudioSettings.txt": {
+      "bytes": 2081,
+      "sha256": "99DDE003BF286123625C48A8D11517B0C84C305886F87B31F233182E8A042964"
+    },
+    "AfterRestore-20261218-152920-224/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "A82D9FE869CBE365EC496ADBF7033668E3738E961E660D63EA74E1FB23241C0C"
+    },
+    "app-shared-705600/CaptureVerdict.txt": {
+      "bytes": 399,
+      "sha256": "DAE3219BE7801D58CF9FEF58BC36C1369D6C086C2F1F792734488092EE72A905"
+    },
+    "app-shared-705600/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "6F6FE57CE441670BA57FCDCEE6BF0CFD05F66AF889C7090F4B8A4BE32DFC9EFE"
+    },
+    "app-shared-705600/Negotiation.txt": {
+      "bytes": 1410,
+      "sha256": "2D556272F757D4E0A4680F82AC32F6F210201A2938942880AE4797738690BEE2"
+    },
+    "app-shared-705600/P0.bin": {
+      "bytes": 11315000,
+      "sha256": "66B07F23B0DAF65453898FF9A2DB6FFDED2A0AFEC6EE2B547155F40084DEF554"
+    },
+    "app-shared-705600/P1.etl": {
+      "bytes": 137101312,
+      "sha256": "2152615A5BA2F08B13ACD2CF95550B25B20EC1ACCEAA6616667D6E62BA266F9A"
+    },
+    "app-shared-705600/P2.bin": {
+      "bytes": 5986940,
+      "sha256": "D97C290847647F882DD7B74C6221192B47DE18F3CB15A41A079E1C20D3FDE5AF"
+    },
+    "app-shared-705600/P2_observations.csv": {
+      "bytes": 169507,
+      "sha256": "8E06A0CF2DEB24092C99F1AE6BE7F8DB80BE2EAA7A09DD6483DCEDC0F30B975B"
+    },
+    "app-shared-705600/TerminalStatus.bin": {
+      "bytes": 104,
+      "sha256": "9D6FB2FEB7E942CBCB92950A7F9E3BC18721563D2CD5E13AB27DCEE2A704782A"
+    },
+    "app-shared-768000/CaptureVerdict.txt": {
+      "bytes": 399,
+      "sha256": "529906C46F769B7F9CDA1788F634914E58A51C9A40F900F6B07E7674F64643BB"
+    },
+    "app-shared-768000/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "6F6FE57CE441670BA57FCDCEE6BF0CFD05F66AF889C7090F4B8A4BE32DFC9EFE"
+    },
+    "app-shared-768000/Negotiation.txt": {
+      "bytes": 1410,
+      "sha256": "97FB8C253AE04BB1454CAB36694502B12049BD96A229AD87626ABC4D656768A2"
+    },
+    "app-shared-768000/P0.bin": {
+      "bytes": 11318528,
+      "sha256": "8335548CB4669C7F8BB81F6E636CD04E803047BFD554F24EFEFFB5861D8E05B2"
+    },
+    "app-shared-768000/P1.etl": {
+      "bytes": 95682560,
+      "sha256": "60C6797A5FD8CC977AF3403D1565AB96E3A5C255BB87D7C979047D342D893E6A"
+    },
+    "app-shared-768000/P2.bin": {
+      "bytes": 5988808,
+      "sha256": "C128C208C287F785AE284DDA936BBC12721DA45417D44DBE229F608A4BDC5FD7"
+    },
+    "app-shared-768000/P2_observations.csv": {
+      "bytes": 169561,
+      "sha256": "3071D817A88F096D0E0E7F1BB1FBCC1A0793ED978260C4131274B2BB169FBC97"
+    },
+    "app-shared-768000/TerminalStatus.bin": {
+      "bytes": 104,
+      "sha256": "A697735DF5617D488B6B1367DB2242011BAFDA89F5C8BE86F47966DC13EEBAE6"
+    },
+    "Before/AudioSettings.txt": {
+      "bytes": 2081,
+      "sha256": "0D29283785A8909E25104AEF5551A3FFDABB1A78F285FA493D62BA94AFF85124"
+    },
+    "Before/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "91B74757285A2B52FB42C001F4C3F800907062C593EC461B8A4A25737D25F115"
+    },
+    "BeforeRestore-20261218-152920-224/AudioSettings.txt": {
+      "bytes": 2081,
+      "sha256": "F83D79D52AEC62F1606E76871546349500798297AF04A56A03A78D86EB91CDAB"
+    },
+    "BeforeRestore-20261218-152920-224/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "6F6FE57CE441670BA57FCDCEE6BF0CFD05F66AF889C7090F4B8A4BE32DFC9EFE"
+    },
+    "CandidateBinding.json": {
+      "bytes": 401,
+      "sha256": "43C347111000B20780767D9724812C01F46A02D1C38B2E14BEE923AA0D5302EE"
+    },
+    "CandidateUpdate.log": {
+      "bytes": 306,
+      "sha256": "8443C45C25226978C917F86C25C298359C94F3067555FE9005FFC8C1EAAA7FAC"
+    },
+    "default-shared-705600/CaptureVerdict.txt": {
+      "bytes": 399,
+      "sha256": "85B2B169B68D60A6BAE2F1C31F506F73D3B9782F157CA188CF5612B5344FCB99"
+    },
+    "default-shared-705600/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "6F6FE57CE441670BA57FCDCEE6BF0CFD05F66AF889C7090F4B8A4BE32DFC9EFE"
+    },
+    "default-shared-705600/Negotiation.txt": {
+      "bytes": 1425,
+      "sha256": "FC07F985A36AE26403CB1DD94913F7CD00F36AE6CB4DD7FC98F47398025795D8"
+    },
+    "default-shared-705600/P0.bin": {
+      "bytes": 11318528,
+      "sha256": "8335548CB4669C7F8BB81F6E636CD04E803047BFD554F24EFEFFB5861D8E05B2"
+    },
+    "default-shared-705600/P1.etl": {
+      "bytes": 114294784,
+      "sha256": "BC04AA2573F95283C6B3F766A33D773F5D55CB639503FEB2C2F1050F6895207A"
+    },
+    "default-shared-705600/P2.bin": {
+      "bytes": 5988808,
+      "sha256": "BF7EC0F08072502AE881BD5D72EA495D5672BA5C08C98999CF84EB9E1086836D"
+    },
+    "default-shared-705600/P2_observations.csv": {
+      "bytes": 169561,
+      "sha256": "9DC16A6C1DC93E5C04328E9D9057EB9B3CAC24C6DFEC1C356D85EB66D866C987"
+    },
+    "default-shared-705600/TerminalStatus.bin": {
+      "bytes": 104,
+      "sha256": "AA22BC4A69F09444CBFAF0866178271CEF50F6E4982C1BB67DA9A192F4B70E0B"
+    },
+    "default-shared-768000/CaptureVerdict.txt": {
+      "bytes": 399,
+      "sha256": "B15A507BE4C773915016A8EEC5FBBE0538F2B706633E2E49C1925CAEB00AD0F8"
+    },
+    "default-shared-768000/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "6F6FE57CE441670BA57FCDCEE6BF0CFD05F66AF889C7090F4B8A4BE32DFC9EFE"
+    },
+    "default-shared-768000/Negotiation.txt": {
+      "bytes": 1425,
+      "sha256": "DA830A44EFFC97B0B9D3BE62A6A41B98B7719E7D351FB9D84A625F4D74176DA6"
+    },
+    "default-shared-768000/P0.bin": {
+      "bytes": 11318528,
+      "sha256": "8335548CB4669C7F8BB81F6E636CD04E803047BFD554F24EFEFFB5861D8E05B2"
+    },
+    "default-shared-768000/P1.etl": {
+      "bytes": 94371840,
+      "sha256": "3C0E536C07548400C5E44F90F221521F9309104466E9F1E3016FB297C6D02EAB"
+    },
+    "default-shared-768000/P2.bin": {
+      "bytes": 5988808,
+      "sha256": "D7AB9BDDF650334EB7B820B830F6572BE44A71F81465BBFFC64A52903CC27A44"
+    },
+    "default-shared-768000/P2_observations.csv": {
+      "bytes": 169561,
+      "sha256": "00277A2A6B9A6014362BF28662453D3146A479F8A5C6675ADCA94B644110AB8A"
+    },
+    "default-shared-768000/TerminalStatus.bin": {
+      "bytes": 104,
+      "sha256": "6DD9CB8B9412D3B61CFB546CD6892AEBBDA840288D9F83FBDDC6DF828FEB7CA3"
+    },
+    "exclusive-705600/CaptureVerdict.txt": {
+      "bytes": 151,
+      "sha256": "9300E466F2116D1F3B787E21472E109791EA15BC39C1E0D764AF5403317E21A7"
+    },
+    "exclusive-705600/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "6F6FE57CE441670BA57FCDCEE6BF0CFD05F66AF889C7090F4B8A4BE32DFC9EFE"
+    },
+    "exclusive-705600/Negotiation.txt": {
+      "bytes": 433,
+      "sha256": "26CF999CD977E26048C3C89BFD7274A76CC005170CFCB6F4C9D62310C84A8163"
+    },
+    "exclusive-705600/P0.bin": {
+      "bytes": 180680000,
+      "sha256": "FCD21C623DD09B044C46F17B6EC33C89DC02BCECA8074D149FA9C97976F86681"
+    },
+    "exclusive-705600/P1.etl": {
+      "bytes": 261619712,
+      "sha256": "05BBA9F9F64DD0893F63FEE4C9E030D5316D662AB732E505DF041317E7D6E65D"
+    },
+    "exclusive-705600/P2.bin": {
+      "bytes": 183020736,
+      "sha256": "B313A48B0D4DC2576C3937D20BCE37BCE3EF84F01FD47C42F59435104938123B"
+    },
+    "exclusive-705600/P2_observations.csv": {
+      "bytes": 1321788,
+      "sha256": "3D774C99D732195645BCA134FAB5C615BA1059051B875CA6901577972A1399F1"
+    },
+    "exclusive-705600/Results.txt": {
+      "bytes": 921,
+      "sha256": "E99A7F8A8BCE8670F4BAA21B69A36791B24778EFA9CF733EF6A3FE79DC18D71C"
+    },
+    "exclusive-705600/TerminalStatus.bin": {
+      "bytes": 104,
+      "sha256": "5A1B1DD1B3AA3893C9FCD7B7283D93C252CFD83B6F139E73E76730D2CC6A5453"
+    },
+    "exclusive-705600.log": {
+      "bytes": 146,
+      "sha256": "2CD785242BA1B82D5C6BC797C554F8611DD9EC3EB703DCA8EFBA10A1F56E6877"
+    },
+    "exclusive-768000/CaptureVerdict.txt": {
+      "bytes": 151,
+      "sha256": "D5AE4C29C65F3DC0633284671D5E5C80B7679B6BA9D986B3C0E5B96590B21FF5"
+    },
+    "exclusive-768000/EndpointIdentity.txt": {
+      "bytes": 1134,
+      "sha256": "6F6FE57CE441670BA57FCDCEE6BF0CFD05F66AF889C7090F4B8A4BE32DFC9EFE"
+    },
+    "exclusive-768000/Negotiation.txt": {
+      "bytes": 433,
+      "sha256": "4E870370D0B26B3E412DFE7D7CE28F374E17BD937CED8C30BFA7804703AC8972"
+    },
+    "exclusive-768000/P0.bin": {
+      "bytes": 196658176,
+      "sha256": "0B07BEDE979EB07BC07412E8DC201426B18D4C6DB3945C412DD4AC9E9EF8FB77"
+    },
+    "exclusive-768000/P1.etl": {
+      "bytes": 281804800,
+      "sha256": "E22E42668E257BFD6BECFA39F4BAE1287E426D17B8D30F752B62F80EEFB5BC46"
+    },
+    "exclusive-768000/P2.bin": {
+      "bytes": 198999144,
+      "sha256": "D33559E014F396BAA0A51B9E5C36511F7B1A6DBE95CB0F3E5478CEFE91B409A8"
+    },
+    "exclusive-768000/P2_observations.csv": {
+      "bytes": 1323224,
+      "sha256": "6CB1DC7D20827B9B82AB9850A0310FA46D3A25614C8207A950E81DE543CB222C"
+    },
+    "exclusive-768000/Results.txt": {
+      "bytes": 921,
+      "sha256": "26CE8C2BA59CF8DF26C9FDD127C3D3BF33C809CCD58A4A62F02FC524D44D9E31"
+    },
+    "exclusive-768000/TerminalStatus.bin": {
+      "bytes": 104,
+      "sha256": "8C69C1AE27A3235177AD776F3D16342CAFE80C35EC4983DF46ED069AECEFC84C"
+    },
+    "exclusive-768000.log": {
+      "bytes": 146,
+      "sha256": "606B6C7A73D8965FEB894F428B5DE0281F6E1114A6473F6EFA667B05E0381B83"
+    },
+    "FinalBinding-20261218-152920-224.json": {
+      "bytes": 401,
+      "sha256": "2D7F81C0365FF0082897945EA63F8B4E13C1A6E8575DE6462A3EA7AB31705B2C"
+    },
+    "InitialBinding.json": {
+      "bytes": 401,
+      "sha256": "2D7F81C0365FF0082897945EA63F8B4E13C1A6E8575DE6462A3EA7AB31705B2C"
+    },
+    "InitialRoutes.txt": {
+      "bytes": 1702,
+      "sha256": "AD4B460634B43B8FD255C435C1065E345323A0DA5FE3C629C0A87CE69F14CEC3"
+    },
+    "InitialRoutes.txt.D3.json": {
+      "bytes": 154,
+      "sha256": "9875BA573DE2DF1D24C68E254119328F0F03B65CE4DA56F8F2890F1CC2DE39C2"
+    },
+    "RC1-Recovery-44100-20261218-152920-224.log": {
+      "bytes": 354,
+      "sha256": "7F87B8C5C8178444774CE71A8C586277716EBB4096440D33ADA1FA46F49F16EE"
+    },
+    "RecoveryStatus.txt": {
+      "bytes": 71,
+      "sha256": "E6BE4AD60FB85B197CD7BE1F3925F1EAD0459B6CDC43CAB9B561897F74BF8BC1"
+    },
+    "RestoredBinding-20261218-152920-224.json": {
+      "bytes": 401,
+      "sha256": "2D7F81C0365FF0082897945EA63F8B4E13C1A6E8575DE6462A3EA7AB31705B2C"
+    },
+    "RestoredIdle-20261218-152920-224.txt": {
+      "bytes": 1670,
+      "sha256": "1FA65167C744B58F476CEE98BF751EFF239C237B4872AC074BAA79BB35C80F56"
+    },
+    "RestoredIdle-20261218-152920-224.txt.D3.json": {
+      "bytes": 155,
+      "sha256": "5F4124608BA8E40A234B251E3AC16E39DAFFB56308EDE1C1D5F99D1841486A0C"
+    },
+    "RestoreRoutes-20261218-152920-224.txt": {
+      "bytes": 1670,
+      "sha256": "C01AEEF3DAA0800633E6DDBF3D837FF6AF6C7EBFF8327693983F2E297F1F7E1C"
+    },
+    "RestoreRoutes-20261218-152920-224.txt.D3.json": {
+      "bytes": 155,
+      "sha256": "0A5ED27D696F9FEF867E64848DFD37B24A3C53FF77A07D0EC7FACB6DA41D70FF"
+    },
+    "RestoreUpdate-20261218-152920-224.log": {
+      "bytes": 298,
+      "sha256": "A18C2456C70AA994CC4D8699075615F4AFE3E0A7601145CEEA483C9D92A08BE4"
+    },
+    "Trials.csv": {
+      "bytes": 195,
+      "sha256": "1B458605AC215EE3E5AAF1EB3C2681CC373217E5B6E06E3B44E800DDD45C7381"
+    }
+  }
+}
