@@ -1,1 +1,0 @@
-Core original outputs verified against archive Git blob hashes. Derived tables summarize 171 snapshots and 24 epochs. Full raw archive remains local under approved evidence policy. See bilingual reports in docs/development/STEP08. All archives were created and tested by 7-Zip.

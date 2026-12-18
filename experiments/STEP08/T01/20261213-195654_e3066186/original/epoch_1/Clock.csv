@@ -1,3 +1,0 @@
-boundary,intervals,span_frames,elapsed_ms,effective_rate_hz,rate_error_ppm,drift_ms,phase_pp_ms,min_gap_ms,max_gap_ms,mean_gap_ms,jitter_p99_ms,jitter_max_ms,gaps_over_2T,total_excess_ms,max_excess_ms,unrecovered_at_end
-P1,3003,1441440,30029.9174,48000.1320283,2.7505903164,-0.0826000000015,1.2368,9.1285,11.173,9.99997249417,0.6721,1.173,0,0,0,0
-P2,3003,1441440,30029.9187,48000.1299504,2.70730003682,-0.0813000000016,1.2993,9.0979,11.1592,9.99997292707,0.6935,1.1592,0,0,0,0

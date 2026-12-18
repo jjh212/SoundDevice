@@ -1,5 +1,0 @@
-mock_supervisor=PASS
-mock_ESC=0
-mock_DEADLINE=0
-spool=1
-decode=1

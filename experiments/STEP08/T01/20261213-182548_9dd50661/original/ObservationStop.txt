@@ -1,3 +1,0 @@
-reason=DEADLINE
-cutoff_qpc=176064221942
-stop_signal_qpc=176064475772

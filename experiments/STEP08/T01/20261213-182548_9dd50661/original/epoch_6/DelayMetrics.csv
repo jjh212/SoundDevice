@@ -1,4 +1,0 @@
-metric,measurement_status,records,weight,p50_ms,p99_ms,max_ms
-T01,NOT_MEASURED_NO_P0,,,,,
-T02,NOT_MEASURED_NO_P0,,,,,
-T12,MEASURED,1289,1289,0.0634,0.4598,0.4859

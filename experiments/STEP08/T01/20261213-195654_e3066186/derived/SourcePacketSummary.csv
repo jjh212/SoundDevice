@@ -1,4 +1,0 @@
-kind,source_id,packet_frames,samples,valid_samples,overlap_samples
-packet,1,480,282,282,109
-packet,2,68,774,773,774
-authorized_p1,1,480,173,173,0
