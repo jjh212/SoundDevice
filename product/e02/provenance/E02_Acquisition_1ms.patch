@@ -1,0 +1,161 @@
+﻿diff --git a/audio/Acx/Samples/AudioCodec/Driver/Device.cpp b/audio/Acx/Samples/AudioCodec/Driver/Device.cpp
+index 7e9a0a3..23ec74b 100644
+--- a/audio/Acx/Samples/AudioCodec/Driver/Device.cpp
++++ b/audio/Acx/Samples/AudioCodec/Driver/Device.cpp
+@@ -30,6 +30,16 @@ Environment:
+ #include "device.tmh"
+ #endif
+ 
++// SoundDeviceLab: experimental render-only 1 ms minimum; no PCM transformation.
++static const DEVPROPKEY SdLabPacketKey = {{0x9404f781,0x7191,0x409b,{0x8b,0x0b,0x80,0xbf,0x6e,0xc2,0x29,0xae}},2};
++static struct {
++    KSAUDIO_PACKETSIZE_CONSTRAINTS2 Base;
++    KSAUDIO_PACKETSIZE_PROCESSINGMODE_CONSTRAINT Additional[1];
++} SdLabPacketConstraints = {
++    {10000, FILE_BYTE_ALIGNMENT, 0, 2,
++        {{STATIC_AUDIO_SIGNALPROCESSINGMODE_RAW, 0, 10000}}},
++    {{STATIC_AUDIO_SIGNALPROCESSINGMODE_DEFAULT, 0, 10000}}
++};
+ UNICODE_STRING g_RegistryPath = { 0 };      // This is used to store the registry settings path for the driver
+ 
+ ULONG DeviceDriverTag = DRIVER_TAG;
+@@ -250,6 +260,30 @@ Return Value:
+ 
+     ASSERT(devCtx->Render);
+     RETURN_NTSTATUS_IF_FAILED(AcxDeviceAddCircuit(Device, devCtx->Render));
++    // Single-circuit symbolic link is available after AcxDeviceAddCircuit, before D0.
++    {
++        UNICODE_STRING acxLink = {};
++        UNICODE_STRING audioLink = {};
++        WDFSTRING link = AcxCircuitGetSymbolicLinkName(devCtx->Render);
++        if (link) {
++            WdfStringGetUnicodeString(link, &acxLink);
++            if (acxLink.Length && acxLink.Buffer) {
++                const GUID audioCategory = {0x6994ad04,0x93ef,0x11d0,{0xa3,0xcc,0x00,0xa0,0xc9,0x22,0x31,0x96}};
++                NTSTATUS propertyStatus = IoGetDeviceInterfaceAlias(&acxLink, &audioCategory, &audioLink);
++                if (NT_SUCCESS(propertyStatus)) {
++                    propertyStatus = IoSetDeviceInterfacePropertyData(&audioLink,
++                        &SdLabPacketKey, LOCALE_NEUTRAL, 0, DEVPROP_TYPE_BINARY,
++                        sizeof(SdLabPacketConstraints), &SdLabPacketConstraints);
++                    RtlFreeUnicodeString(&audioLink);
++                }
++                // Keep original device functional if property registration is not supported.
++                // Negotiation probe will expose the result; do not fake a supported period.
++                if (!NT_SUCCESS(propertyStatus)) {
++                    KdPrint(("SoundDeviceLab E02 packet property status=0x%08x\n", propertyStatus));
++                }
++            }
++        }
++    }
+ 
+     ASSERT(devCtx->Capture);
+     RETURN_NTSTATUS_IF_FAILED(AcxDeviceAddCircuit(Device, devCtx->Capture));
+diff --git a/audio/Acx/Samples/AudioCodec/Driver/Driver.cpp b/audio/Acx/Samples/AudioCodec/Driver/Driver.cpp
+index 452b0d9..2dd245f 100644
+--- a/audio/Acx/Samples/AudioCodec/Driver/Driver.cpp
++++ b/audio/Acx/Samples/AudioCodec/Driver/Driver.cpp
+@@ -23,6 +23,11 @@ Environment:
+ #include "driver.tmh"
+ #endif
+ 
++
++// SoundDeviceLab: temporary acquisition instrumentation.
++NTSTATUS SdLabRegister();
++void SdLabUnregister();
++ULONGLONG SdLabNext();
+ _Use_decl_annotations_
+ void AudioCodecDriverUnload(
+     _In_ WDFDRIVER Driver
+@@ -36,6 +41,7 @@ void AudioCodecDriverUnload(
+         return;
+     }
+ 
++    SdLabUnregister();
+     WPP_CLEANUP(WdfDriverWdmGetDriverObject(Driver));
+ 
+     if (g_RegistryPath.Buffer != nullptr)
+@@ -124,6 +130,7 @@ Return Value:
+     // object. ACX uses this call to apply any post driver settings.
+     //
+     RETURN_NTSTATUS_IF_FAILED(AcxDriverInitialize(driver, &acxCfg));
++    (void)SdLabRegister();
+ 
+     return status;
+ }
+diff --git a/audio/Acx/Samples/Common/SaveData.cpp b/audio/Acx/Samples/Common/SaveData.cpp
+index 72e9885..b677bae 100644
+--- a/audio/Acx/Samples/Common/SaveData.cpp
++++ b/audio/Acx/Samples/Common/SaveData.cpp
+@@ -36,6 +36,33 @@ Abstract:
+ #include "savedata.h"
+ #include <ntstrsafe.h>   // This is for using RtlStringCbPrintf
+ 
++// Test-only ETW event: sequence, raw QPC, native bytes, chunk offset/bytes, flags, PCM.
++// Native PCM is recorded only when the original save-data protection guard permits it.
++static const GUID SdLabGuid = { 0xd5014712,0x83f2,0x4c61,{0x92,0xa4,0x26,0x11,0x55,0x7a,0x10,0x02} };
++static REGHANDLE SdLabHandle = 0;
++static volatile LONG64 SdLabSequence = 0;
++static const EVENT_DESCRIPTOR SdLabEvent = {1,0,0,4,0,0,1};
++NTSTATUS SdLabRegister() { return EtwRegister(&SdLabGuid, NULL, NULL, &SdLabHandle); }
++void SdLabUnregister() { if (SdLabHandle) { EtwUnregister(SdLabHandle); SdLabHandle = 0; } }
++ULONGLONG SdLabNext() { return (ULONGLONG)InterlockedIncrement64(&SdLabSequence); }
++#pragma code_seg()
++void CSaveData::SdLabTrace(PBYTE data, ULONG count, ULONGLONG seq, LONGLONG qpc,
++                          ULONG total, ULONG offset, ULONG flags)
++{
++    if (m_fWriteDisabled || !SdLabHandle || !count || !EtwEventEnabled(SdLabHandle, &SdLabEvent)) return;
++    struct SD_HEADER { ULONGLONG seq; LONGLONG qpc; ULONG total, offset, bytes, flags; };
++    static_assert(sizeof(SD_HEADER) == 32, "ETW payload layout");
++    while (count) {
++        ULONG n = min(count, (ULONG)16384);
++        SD_HEADER h = {seq, qpc, total, offset, n, flags};
++        EVENT_DATA_DESCRIPTOR d[2] = {};
++        d[0].Ptr = (ULONGLONG)(ULONG_PTR)&h; d[0].Size = sizeof(h);
++        d[1].Ptr = (ULONGLONG)(ULONG_PTR)data; d[1].Size = n;
++        (void)EtwWrite(SdLabHandle, &SdLabEvent, NULL, 2, d);
++        count -= n; offset += n; data += n;
++    }
++}
++
+ #define SAVEDATA_POOLTAG  'TDVS'
+ #define SAVEDATA_POOLTAG1 '1DVS'
+ #define SAVEDATA_POOLTAG2 '2DVS'
+diff --git a/audio/Acx/Samples/Common/SaveData.h b/audio/Acx/Samples/Common/SaveData.h
+index 9138352..8ef0b84 100644
+--- a/audio/Acx/Samples/Common/SaveData.h
++++ b/audio/Acx/Samples/Common/SaveData.h
+@@ -78,6 +78,11 @@ __drv_maxIRQL(PASSIVE_LEVEL)
+ PAGED_CODE_SEG
+ IO_WORKITEM_ROUTINE SaveFrameWorkerCallback;
+ 
++
++// SoundDeviceLab: temporary acquisition instrumentation.
++NTSTATUS SdLabRegister();
++void SdLabUnregister();
++ULONGLONG SdLabNext();
+ class CSaveData
+ {
+ protected:
+@@ -208,6 +213,9 @@ public:
+         void
+         );
+ 
++    void SdLabTrace(_In_reads_bytes_(count) PBYTE data, ULONG count,
++                    ULONGLONG seq, LONGLONG qpc, ULONG total, ULONG offset, ULONG flags);
++
+     __drv_maxIRQL(DISPATCH_LEVEL)
+     void
+     WriteData(
+diff --git a/audio/Acx/Samples/Common/StreamEngine.cpp b/audio/Acx/Samples/Common/StreamEngine.cpp
+index be90bac..9379aed 100644
+--- a/audio/Acx/Samples/Common/StreamEngine.cpp
++++ b/audio/Acx/Samples/Common/StreamEngine.cpp
+@@ -864,6 +864,8 @@ CRenderStreamEngine::ProcessPacket()
+         packetBuffer += m_FirstPacketOffset;
+     }
+ 
++    m_SaveData.SdLabTrace(packetBuffer, m_PacketSize, SdLabNext(),
++                         KeQueryPerformanceCounter(NULL).QuadPart, m_PacketSize, 0, 0);
+     m_SaveData.WriteData(packetBuffer, m_PacketSize);
+ }
+ 

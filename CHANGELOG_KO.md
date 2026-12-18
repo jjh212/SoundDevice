@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) | 한국어
 
+## RC2 — 고레이트 PCM 및 ASIO Native DSD
+
+- WASAPI 독점 스테레오 PCM 상한을 384 kHz에서 705.6/768 kHz로 확장했다. 두 레이트의 16비트, packed 24비트, 32비트 정수 PCM을 실기 검증했다.
+- RC2 소스에 x64 ASIO 구성품을 포함했다. 스테레오 PCM32LE 705.6/768 kHz와 44.1/48 kHz 두 계열의 Native DSD16~DSD512를 받는다.
+- foobar2000에서 DSD64/128/256/512 두 계열의 8개 조합을 모두 검증했다. [RC1 대비 변경, 실측 결과와 빌드 입력](docs/releases/RC2_KO.md)에 기록했다.
+
 ## 미릴리스 — 2026-12-10 (연구 종료 및 개발 인수)
 - [R003 E02 64 frames 선행 연구 종료](research/R003_E02_64_CLOSURE_KO.md): 64 frames FAIL 보존, 추가 고도화 및 실험 금지.
 - E02 72 frames R20 성공 구현 동결 및 후속 개발 기반 채택. E03~E07 연구 보류, E01 기록 보존.
