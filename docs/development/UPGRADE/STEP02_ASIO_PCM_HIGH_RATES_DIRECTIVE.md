@@ -12,6 +12,18 @@ The product change is limited to accepting the two rates through the existing AS
 
 ## Verification and submission
 
-1. Record the requested and actual `getSampleRate` values, the minimum, preferred, and actual H, and the channel format at each new rate. Have the independent receiver verify and record the actual record rate and use that rate in any WAV header. Base the receiver's verdict on the first delivered record's actual position and sequence. Check start, stop, restart, and session boundaries.
-2. At each new rate, compare at least **30 continuous seconds** of synthetic PCM after receiver connection against the producer reference. Require zero channel value mismatches, missing frames, and duplicates, `S=H`, and matching delivery and receive totals through normal stop. Align the comparison to the first received position and record frames before connection. Compare the candidate regression results at 44.1/48/352.8/384 kHz with the approved baseline and reuse valid evidence for the same candidate.
-3. In the verification request, record the pinned source SHA, candidate DLL, independent receiver, and reference signal identifiers, raw data hashes and observation scope by rate, and recovery results if installation or registration was tested. Record source, build, and live test verdicts separately. Give the verifier the request title and pinned GitHub link.
+**Designer-approved scope: four additional live trials.** Match the candidate DLL SHA-256 to the execution record for the existing 32f-family trials. Use that same candidate for the 64f and 128f families. Record any gap in candidate identity in the verification request. Keep the existing product binary and reuse the 32f trials.
+
+| Rate | 32f family · reuse | 64f family · new trial | 128f family · new trial |
+| ---: | ---: | ---: | ---: |
+| 705600 Hz | 470f | 941f | 1882f |
+| 768000 Hz | 512f | 1024f | 2048f |
+
+Capture at least **30 continuous seconds** of synthetic PCM after the independent receiver connects in each new trial, and assess the four items below separately. Reference the existing 32f results and regression evidence in the verification request.
+
+1. **Negotiation.** Record requested and queried rates, minimum, preferred, requested, and actual H, stereo PCM32LE channel format, and buffer creation and start return values. Compare the rate in received records with the host negotiation. If WAV output is produced, write the actual rate to its header.
+2. **S=H and data integrity.** Align to the first delivered record's position and sequence. Compare the actual H and S for every normal block. Verify zero channel value mismatches, missing frames, and duplicates and equal delivery and receive totals through normal stop. Record frames before connection and the terminal result.
+3. **Adaptive operation.** These new combinations use the existing baseline adaptive path. Use existing instrumentation to check the selected path, timer observations and first-arm counts, applied lead, and its cap. Preserve existing selection conditions for targeted rate policies. Mark operation unverified if observations are insufficient.
+4. **Measurement verdict.** Record a P01 lossless and continuous delivery verdict and P02–P06 measurements for clock and phase, supply intervals, jitter, latency, and CPU and memory per combination. Apply existing acceptance criteria and record unmeasured or undetermined items as such where the evidence is missing.
+
+In the verification request, record the pinned source SHA, identifiers of the actual candidate DLL, receiver, and reference signal, the raw evidence hashes and four verdicts per combination, and recovery results where applicable. Record source, build, and run status separately. Give the verifier the request title and pinned GitHub link.
