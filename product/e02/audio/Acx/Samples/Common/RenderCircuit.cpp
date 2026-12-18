@@ -341,7 +341,7 @@ Render_AllocateSupportedFormats(
     // STEP05-07 integrated native stereo format candidates. Preserve the
     // original two registrations and add only the remaining representations.
     // Registration is not proof of actual OS negotiation or PCM delivery.
-    constexpr ULONG rates[] = {44100,48000,88200,96000,176400,192000,352800,384000};
+    constexpr ULONG rates[] = {44100,48000,88200,96000,176400,192000,352800,384000,705600,768000};
     struct NativeRepresentation { USHORT container; USHORT valid; BOOLEAN floating; };
     constexpr NativeRepresentation reps[] = {
         {16,16,FALSE}, {24,24,FALSE}, {32,24,FALSE}, {32,32,FALSE}, {32,32,TRUE}

@@ -1137,7 +1137,8 @@ NTSTATUS CRenderStreamEngine::AllocateRtPackets(ULONG PacketCount, ULONG PacketS
         const bool supportedRate = f.sampleRate == 44100 || f.sampleRate == 48000 ||
             f.sampleRate == 88200 || f.sampleRate == 96000 ||
             f.sampleRate == 176400 || f.sampleRate == 192000 ||
-            f.sampleRate == 352800 || f.sampleRate == 384000;
+            f.sampleRate == 352800 || f.sampleRate == 384000 ||
+            f.sampleRate == 705600 || f.sampleRate == 768000;
         const bool supportedRepresentation = f.encoding == 1 ?
             ((f.containerBits == 16 && f.validBits == 16) ||
              (f.containerBits == 24 && f.validBits == 24) ||
