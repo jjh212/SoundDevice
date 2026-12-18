@@ -1,0 +1,1459 @@
+{
+  "source": "2942f0a6891ae8e88edfbb80ec755c18aeb79f82",
+  "pcm_baseline": "f6b1ad7337f6dfe1745ce7c6400b6b902ea4f4ce",
+  "build": "Release x64; MSVC 19.51.36260; Windows SDK 10.0.28000.0; ASIO SDK 2.3.5; LateCapture/Preferred32/StopEvidence",
+  "artifact_sha256": {
+    "SoundDeviceAsio.dll": "885980AAB6E5334554F91AB56F717E69397DEB68E545776F9E0F7CAE6E9A058F",
+    "MeasureHost.exe": "26ABC7F28778FA963475FBC5586D7F9F09B18212F0F6FAB0123963D429815F9C",
+    "MeasureConsumer.exe": "3CBDA15F89D1BF30B5E2815DE7E0BC1F100D90B6A05557E6DAD8F88623D6B4AD",
+    "A0603LateCaptureTest.exe": "A78366D46A3ED56737AD79F83363DA1619246ECC2E2B07B3DE288A688FB0BA2A"
+  },
+  "run": "Run-20261218-154858",
+  "pairs": {
+    "DSD-to-PCM": [
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 768000,
+        "minimum": 512,
+        "preferred": 512,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 512,
+        "S": 512,
+        "sample_type": 32,
+        "epoch": 1,
+        "prefix_units": 4608,
+        "p1_units": 1544704,
+        "p2_units": 1540096,
+        "p2_bytes": 385024,
+        "p2_duration_units_over_rate": 2.005333333333333,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      },
+      {
+        "encoding": "pcm32le",
+        "rate": 768000,
+        "minimum": 512,
+        "preferred": 512,
+        "maximum": 4096,
+        "granularity": 1,
+        "H": 512,
+        "S": 512,
+        "sample_type": 18,
+        "epoch": 2,
+        "prefix_units": 10752,
+        "p1_units": 1547776,
+        "p2_units": 1537024,
+        "p2_bytes": 12296192,
+        "p2_duration_units_over_rate": 2.001333333333333,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      }
+    ],
+    "DSD128": [
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 5644800,
+        "minimum": 3760,
+        "preferred": 3760,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 3760,
+        "S": 3760,
+        "sample_type": 32,
+        "epoch": 1,
+        "prefix_units": 48880,
+        "p1_units": 11340160,
+        "p2_units": 11291280,
+        "p2_bytes": 2822820,
+        "p2_duration_units_over_rate": 2.000297619047619,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      },
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 6144000,
+        "minimum": 4096,
+        "preferred": 4096,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 4096,
+        "S": 4096,
+        "sample_type": 32,
+        "epoch": 2,
+        "prefix_units": 45056,
+        "p1_units": 12378112,
+        "p2_units": 12333056,
+        "p2_bytes": 3083264,
+        "p2_duration_units_over_rate": 2.0073333333333334,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      }
+    ],
+    "DSD16": [
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 705600,
+        "minimum": 472,
+        "preferred": 472,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 472,
+        "S": 472,
+        "sample_type": 32,
+        "epoch": 1,
+        "prefix_units": 5664,
+        "p1_units": 1417416,
+        "p2_units": 1411752,
+        "p2_bytes": 352938,
+        "p2_duration_units_over_rate": 2.0007823129251703,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      },
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 768000,
+        "minimum": 512,
+        "preferred": 512,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 512,
+        "S": 512,
+        "sample_type": 32,
+        "epoch": 2,
+        "prefix_units": 4608,
+        "p1_units": 1542144,
+        "p2_units": 1537536,
+        "p2_bytes": 384384,
+        "p2_duration_units_over_rate": 2.002,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      }
+    ],
+    "DSD256": [
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 11289600,
+        "minimum": 7528,
+        "preferred": 7528,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 7528,
+        "S": 7528,
+        "sample_type": 32,
+        "epoch": 1,
+        "prefix_units": 105392,
+        "p1_units": 22606584,
+        "p2_units": 22501192,
+        "p2_bytes": 5625298,
+        "p2_duration_units_over_rate": 1.9930902777777777,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      },
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 12288000,
+        "minimum": 8192,
+        "preferred": 8192,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 8192,
+        "S": 8192,
+        "sample_type": 32,
+        "epoch": 2,
+        "prefix_units": 122880,
+        "p1_units": 24608768,
+        "p2_units": 24485888,
+        "p2_bytes": 6121472,
+        "p2_duration_units_over_rate": 1.9926666666666666,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      }
+    ],
+    "DSD32": [
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 1411200,
+        "minimum": 944,
+        "preferred": 944,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 944,
+        "S": 944,
+        "sample_type": 32,
+        "epoch": 1,
+        "prefix_units": 8496,
+        "p1_units": 2836720,
+        "p2_units": 2828224,
+        "p2_bytes": 707056,
+        "p2_duration_units_over_rate": 2.004126984126984,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      },
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 1536000,
+        "minimum": 1024,
+        "preferred": 1024,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 1024,
+        "S": 1024,
+        "sample_type": 32,
+        "epoch": 2,
+        "prefix_units": 9216,
+        "p1_units": 3081216,
+        "p2_units": 3072000,
+        "p2_bytes": 768000,
+        "p2_duration_units_over_rate": 2.0,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      }
+    ],
+    "DSD512": [
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 22579200,
+        "minimum": 15056,
+        "preferred": 15056,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 15056,
+        "S": 15056,
+        "sample_type": 32,
+        "epoch": 1,
+        "prefix_units": 301120,
+        "p1_units": 45318560,
+        "p2_units": 45017440,
+        "p2_bytes": 11254360,
+        "p2_duration_units_over_rate": 1.9937570861678005,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      },
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 24576000,
+        "minimum": 16384,
+        "preferred": 16384,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 16384,
+        "S": 16384,
+        "sample_type": 32,
+        "epoch": 2,
+        "prefix_units": 344064,
+        "p1_units": 49315840,
+        "p2_units": 48971776,
+        "p2_bytes": 12242944,
+        "p2_duration_units_over_rate": 1.9926666666666666,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      }
+    ],
+    "DSD64": [
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 2822400,
+        "minimum": 1880,
+        "preferred": 1880,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 1880,
+        "S": 1880,
+        "sample_type": 32,
+        "epoch": 1,
+        "prefix_units": 18800,
+        "p1_units": 5685120,
+        "p2_units": 5666320,
+        "p2_bytes": 1416580,
+        "p2_duration_units_over_rate": 2.007624716553288,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      },
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 3072000,
+        "minimum": 2048,
+        "preferred": 2048,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 2048,
+        "S": 2048,
+        "sample_type": 32,
+        "epoch": 2,
+        "prefix_units": 20480,
+        "p1_units": 6125568,
+        "p2_units": 6105088,
+        "p2_bytes": 1526272,
+        "p2_duration_units_over_rate": 1.9873333333333334,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      }
+    ],
+    "PCM-to-DSD": [
+      {
+        "encoding": "pcm32le",
+        "rate": 705600,
+        "minimum": 470,
+        "preferred": 470,
+        "maximum": 4096,
+        "granularity": 1,
+        "H": 470,
+        "S": 470,
+        "sample_type": 18,
+        "epoch": 1,
+        "prefix_units": 9400,
+        "p1_units": 1419870,
+        "p2_units": 1410470,
+        "p2_bytes": 11283760,
+        "p2_duration_units_over_rate": 1.9989654195011337,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      },
+      {
+        "encoding": "dsd-lsb1",
+        "rate": 705600,
+        "minimum": 472,
+        "preferred": 472,
+        "maximum": 32768,
+        "granularity": 8,
+        "H": 472,
+        "S": 472,
+        "sample_type": 32,
+        "epoch": 2,
+        "prefix_units": 4248,
+        "p1_units": 1415528,
+        "p2_units": 1411280,
+        "p2_bytes": 352820,
+        "p2_duration_units_over_rate": 2.0001133786848073,
+        "terminal": "normal",
+        "missing_after_connection": 0,
+        "duplicate_after_connection": 0,
+        "sample_or_packed_byte_mismatches_per_channel": [
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "evidence": {
+    "Artifacts-After.json": {
+      "sha256": "7E1471CCEBDB939D627DAFF097753E306B75740359BE22497FD7AB0210926910",
+      "bytes": 986
+    },
+    "Artifacts-Before.json": {
+      "sha256": "7E1471CCEBDB939D627DAFF097753E306B75740359BE22497FD7AB0210926910",
+      "bytes": 986
+    },
+    "ContractTests.txt": {
+      "sha256": "5F1D6659FAFE12EBAF38CB5BE368787C68B3EB364E2FF1C37F4664C742DDB14B",
+      "bytes": 748
+    },
+    "DSD-to-PCM/console.txt": {
+      "sha256": "0E66A7A346E33A87B4CA2C77837ADF45DEBD3FD6161593BFB9B56E3581625711",
+      "bytes": 459
+    },
+    "DSD-to-PCM/first/ConsumerMeta.txt": {
+      "sha256": "2F2509C99888B0C7225B8F1541A0F36B5B98006FD5F37DB7402526817405DF4D",
+      "bytes": 387
+    },
+    "DSD-to-PCM/first/HostMeta.txt": {
+      "sha256": "66FAC6D63C050866CB717D0D36A97E9458A55A5BCB5A8BF61ED153252DED4723",
+      "bytes": 1502
+    },
+    "DSD-to-PCM/first/P0.csv": {
+      "sha256": "2043DDF2D863E67EF33723483BBD478779C6ECCB6807E1D3D72353A7666C4B2B",
+      "bytes": 159667
+    },
+    "DSD-to-PCM/first/P1.csv": {
+      "sha256": "C309C2DF6EAEA5EFC0FCD5D9257A59EE0BA2E39AFC749DA1ADB18901561327CF",
+      "bytes": 180837
+    },
+    "DSD-to-PCM/first/P1.dsd": {
+      "sha256": "109067DE7A878113D05AED0968E6CF7069E265F85781CEB667006E8C2803298A",
+      "bytes": 386176
+    },
+    "DSD-to-PCM/first/P2.csv": {
+      "sha256": "7CCA17A26A3BE4D2E1CFDFEE678D82F465ACCA57476C9DB3F92D8B18786126E1",
+      "bytes": 153254
+    },
+    "DSD-to-PCM/first/P2.dsd": {
+      "sha256": "560502DA98FA6456E5624D8351D6378CA117D33465313030CC0CAD020034639D",
+      "bytes": 385024
+    },
+    "DSD-to-PCM/first/P2_spans.csv": {
+      "sha256": "4010588291524EAEE9E8FCF145C69AC25EB521E4AE20F47FE2C5A10E3B1FCC5C",
+      "bytes": 103174
+    },
+    "DSD-to-PCM/first/R3Stats.txt": {
+      "sha256": "418F3460EE6AAE9DEB5FF7F1F40F4155B42BE9CDC929D17465DEAEFAA5B50A02",
+      "bytes": 183
+    },
+    "DSD-to-PCM/first/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD-to-PCM/first/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD-to-PCM/first/Resources.csv": {
+      "sha256": "873D7C2AA1C3B4E4B7C468EC1C4900A4524F7B43BE92155C7E7857D69C7151FE",
+      "bytes": 533
+    },
+    "DSD-to-PCM/first/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD-to-PCM/first/WakeStats.txt": {
+      "sha256": "912C6DFC4D6CF371D3C26F42E6F733B13AF9C4591BBA185A8D2A80019180B9B6",
+      "bytes": 292
+    },
+    "DSD-to-PCM/second/ConsumerMeta.txt": {
+      "sha256": "3479E83E2929901402BD4C333474981E4C2C09461C95134227944FFEAC570588",
+      "bytes": 389
+    },
+    "DSD-to-PCM/second/HostMeta.txt": {
+      "sha256": "AF4D3D77739A80B7CBBE6D8F00F2C232E927FDD632754E5ECE70CD26EB1B3FAF",
+      "bytes": 1498
+    },
+    "DSD-to-PCM/second/P0.csv": {
+      "sha256": "EC74EA8800C9655C44E7BA4E8AA15E479D8C8E7437C76BBA27688F488D735A01",
+      "bytes": 159991
+    },
+    "DSD-to-PCM/second/P1.csv": {
+      "sha256": "DE85B2AD4BFB15CC7F7ECDF5E2853F710DA8EED9B032953754ED1BE3A485E22A",
+      "bytes": 181203
+    },
+    "DSD-to-PCM/second/P1.pcm": {
+      "sha256": "94E221A50E044315AF97DFB4D4778991CCDA211EBCC14EF4A5054B25BD800EE0",
+      "bytes": 12382208
+    },
+    "DSD-to-PCM/second/P2.csv": {
+      "sha256": "7B4AC6EF4CD06BF401D1042122903EE9A26811946FE794571DD244D0FE5F8711",
+      "bytes": 153002
+    },
+    "DSD-to-PCM/second/P2.pcm": {
+      "sha256": "30940C4AF66DE6D59CF3123AC21B6B34239EEFD6A1C26EE8395CE5ED008F2E42",
+      "bytes": 12296192
+    },
+    "DSD-to-PCM/second/P2_spans.csv": {
+      "sha256": "E72BA89AF3669DBFB87593CFF484351EEA13E99C7AAC4F5827B8C7064BF45511",
+      "bytes": 103014
+    },
+    "DSD-to-PCM/second/R3Stats.txt": {
+      "sha256": "1F6A379C100DB22880F1D82D5006359F22A14348DF4F93DFD0BE4186C99DE1E0",
+      "bytes": 182
+    },
+    "DSD-to-PCM/second/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD-to-PCM/second/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD-to-PCM/second/Resources.csv": {
+      "sha256": "D0542B77EC52AF3D8B48B2DCC76CB42625566A3E95AF54A8C5C7413E29B51120",
+      "bytes": 571
+    },
+    "DSD-to-PCM/second/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD-to-PCM/second/WakeStats.txt": {
+      "sha256": "D68A3706A52CC815477645CC62AB5FC5ED5A38D0D843FC188FDC61FBD0CB8ACB",
+      "bytes": 291
+    },
+    "DSD128/console.txt": {
+      "sha256": "74801726BDCC73443FC78A3E62C04017D7D35C11A5C098186C68531B654FC6DE",
+      "bytes": 472
+    },
+    "DSD128/first/ConsumerMeta.txt": {
+      "sha256": "5383F4D341E24E60BB73C3902D16EF468246F271553E9F794CE010C1B4999362",
+      "bytes": 393
+    },
+    "DSD128/first/HostMeta.txt": {
+      "sha256": "F29FA5954B009048A43E1D971936D21407868DF69905739B02185ED2969BF784",
+      "bytes": 1523
+    },
+    "DSD128/first/P0.csv": {
+      "sha256": "C6BEC9399E43F1F8067FE828D6332978B1201BAEFE01C4096AA52DD0D29B67E3",
+      "bytes": 161843
+    },
+    "DSD128/first/P1.csv": {
+      "sha256": "5411D4FE7CC19D511677F1CA28EBC01F64952F4EF6AA1E99C3AE212F70094BF6",
+      "bytes": 186023
+    },
+    "DSD128/first/P1.dsd": {
+      "sha256": "F4D794E644B9B9DA2176C055BEF51C1C8CC86148F76103A442DD87EB0A0DFECD",
+      "bytes": 2835040
+    },
+    "DSD128/first/P2.csv": {
+      "sha256": "56A611D603671EB551508646A1862C3119F61B7BAE00A520A35630FE34CCBB6D",
+      "bytes": 161241
+    },
+    "DSD128/first/P2.dsd": {
+      "sha256": "336CE5D851246A391DFD26D2C82BEE49AF38D493C61FEA1E1E3D85AEC7DBABB4",
+      "bytes": 2822820
+    },
+    "DSD128/first/P2_spans.csv": {
+      "sha256": "CCA9B6FBDDF8E202E52745FEC2AB6824693E839690975C6CC5DB730A62100EB0",
+      "bytes": 109023
+    },
+    "DSD128/first/R3Stats.txt": {
+      "sha256": "5C700CEACB825D273B5D0D82F359F9CA64B8285C97A05BC2806A317AD58B235B",
+      "bytes": 181
+    },
+    "DSD128/first/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD128/first/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD128/first/Resources.csv": {
+      "sha256": "558306E3519125D53180D227340BCB1E384D4AEC97E35196F58662AF08904F43",
+      "bytes": 553
+    },
+    "DSD128/first/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD128/first/WakeStats.txt": {
+      "sha256": "899B032CFB93017826E8576275FFBB8482B6FD21E2AFCB94BC6232584561F3C6",
+      "bytes": 292
+    },
+    "DSD128/second/ConsumerMeta.txt": {
+      "sha256": "5C5520B9A20DA829D39BCE55AE7396E5860A45F959A9370317CACAE657AB5C52",
+      "bytes": 393
+    },
+    "DSD128/second/HostMeta.txt": {
+      "sha256": "A1657D85B979E4244E16883BB4B6361604690F67EB191A6C59CEED9AF3F8C641",
+      "bytes": 1522
+    },
+    "DSD128/second/P0.csv": {
+      "sha256": "4EF2782ECE96FED3FD7E0DDE5A18CE1B6FBEDDD97CE351BF1EF583BFFF9C3159",
+      "bytes": 162414
+    },
+    "DSD128/second/P1.csv": {
+      "sha256": "D690C8AEB48D162E851B4AA6C1B25D2D4EB1138673E6E1AAC23C0764C58EE9E2",
+      "bytes": 186642
+    },
+    "DSD128/second/P1.dsd": {
+      "sha256": "613021647D3360113D8E19520ED08F144B4C176A6F9B14BC941A03949671F6AD",
+      "bytes": 3094528
+    },
+    "DSD128/second/P2.csv": {
+      "sha256": "EFCB633D098B2B466EF52B8D359BE92977BF6AFA5E09598AED9C7CCC8CDE4FEA",
+      "bytes": 161912
+    },
+    "DSD128/second/P2.dsd": {
+      "sha256": "142D9E95365515A2368B9D52DA55B370F5591E0165BDC61D96162526A07B8190",
+      "bytes": 3083264
+    },
+    "DSD128/second/P2_spans.csv": {
+      "sha256": "1B726739FFFFCFD8F5F75487D7B93CF05C4436D2FE5C86FEBFDEE455164D7CC4",
+      "bytes": 109311
+    },
+    "DSD128/second/R3Stats.txt": {
+      "sha256": "A33E25FA0D341C1EF2B85EF1E7FB1B42590EDA85338C2ECA90D6DDF12FF3B0C2",
+      "bytes": 181
+    },
+    "DSD128/second/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD128/second/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD128/second/Resources.csv": {
+      "sha256": "89288529A3BC64137BA8D2DD426E74CD328056FB7B957BB5B982E7925E26AA33",
+      "bytes": 561
+    },
+    "DSD128/second/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD128/second/WakeStats.txt": {
+      "sha256": "AC7B149BCEFA9773ED3775BC8B22F969E4D6D43336713FD4F4DFC01EFD904933",
+      "bytes": 292
+    },
+    "DSD16/console.txt": {
+      "sha256": "67ED7C2680B8E9136F30C5E84C7E6766C37FEAC54492FCF4D4F5577A7F927D75",
+      "bytes": 457
+    },
+    "DSD16/first/ConsumerMeta.txt": {
+      "sha256": "262ACBDAD2893EC790EC11BDEDB7A9718DB3EF63D9BF8F8636E1082C6A6C4B74",
+      "bytes": 388
+    },
+    "DSD16/first/HostMeta.txt": {
+      "sha256": "1771941196E445755DE1155694F5719ECD20C183F56A888CCBB7D718551688B2",
+      "bytes": 1502
+    },
+    "DSD16/first/P0.csv": {
+      "sha256": "07A83E7E0287E3325BA6E59C3F2B56B0EA5501CC67BE0696F13D1444367DE653",
+      "bytes": 158727
+    },
+    "DSD16/first/P1.csv": {
+      "sha256": "3BAD58FE5469C533B2E4816FDF052135223A831517C5D178B3800C0DFB13726C",
+      "bytes": 179799
+    },
+    "DSD16/first/P1.dsd": {
+      "sha256": "14C442E4E184313780568E0DF24A8E774999D739F0FC83A1C8D339F327A8CE9E",
+      "bytes": 354354
+    },
+    "DSD16/first/P2.csv": {
+      "sha256": "88B166F8C8FFE9EA1AA8EF57D16EEB1BEF9D9C347D33EB091728ED7EB97A2BD8",
+      "bytes": 152203
+    },
+    "DSD16/first/P2.dsd": {
+      "sha256": "2F4B7BF5AF4331F900FF965EE529F98391C4CA8F7276E804AA6F2A331A4A73B4",
+      "bytes": 352938
+    },
+    "DSD16/first/P2_spans.csv": {
+      "sha256": "B431B64421A01707D92FFB11BDAA27676F965D50DFFE9FA4D1D2195795033A36",
+      "bytes": 102593
+    },
+    "DSD16/first/R3Stats.txt": {
+      "sha256": "9177BB45AA81286A96140F8D34CD443DFEA56377255D12A97B2D5AE4E552B5C1",
+      "bytes": 181
+    },
+    "DSD16/first/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD16/first/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD16/first/Resources.csv": {
+      "sha256": "3F1F764E65CFCAA2D5C64BABB2056C92FBFE5E01E9BD98E189373B6EC34A77EA",
+      "bytes": 520
+    },
+    "DSD16/first/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD16/first/WakeStats.txt": {
+      "sha256": "66A6D317AE814E6B44A419838DC2066C6DED7517DB71C05BE309BF8A808BA14E",
+      "bytes": 293
+    },
+    "DSD16/second/ConsumerMeta.txt": {
+      "sha256": "3B4848F44733C9850402448A453B02666D6CF0585004E6D0B489422084C96982",
+      "bytes": 387
+    },
+    "DSD16/second/HostMeta.txt": {
+      "sha256": "86622609C46A7D7EF60BEF9E217259892EB80521484F8A36CDDF37FF662241FC",
+      "bytes": 1501
+    },
+    "DSD16/second/P0.csv": {
+      "sha256": "F82B05C2B9FE9131D2EE88793CACBEE855FF8BD126766FF993A5377DBD2BD105",
+      "bytes": 159397
+    },
+    "DSD16/second/P1.csv": {
+      "sha256": "DE2D482AC256247D62D924164A87E24F87C1D45D4C4A44BA6A216290DE44D994",
+      "bytes": 180532
+    },
+    "DSD16/second/P1.dsd": {
+      "sha256": "E0DF3F168B56C0A46B6EFF631D9EB76EB3FFC691159ADF080B6F49D1732FBCAD",
+      "bytes": 385536
+    },
+    "DSD16/second/P2.csv": {
+      "sha256": "5B33D89695391FDE2C6D7ABB84BFA9730FB6A013CD83DCE00E68CC956C06242E",
+      "bytes": 152994
+    },
+    "DSD16/second/P2.dsd": {
+      "sha256": "817273F5E270AC76643E2334F2AE20B23F98F3D3F4A5FD9B3D23A274755FD8DD",
+      "bytes": 384384
+    },
+    "DSD16/second/P2_spans.csv": {
+      "sha256": "C455B6D8C3087610C0ED7030497C1AD9285229C687F8D98A0209887927F081C7",
+      "bytes": 102999
+    },
+    "DSD16/second/R3Stats.txt": {
+      "sha256": "382E3E28363FEE2F19860E5B5D2A0D65B4E274C2B281A94EAAAC7BE260D78ABB",
+      "bytes": 183
+    },
+    "DSD16/second/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD16/second/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD16/second/Resources.csv": {
+      "sha256": "9F22BB27FCC445D8994F888BA6332E1A496F9E42A2818D4C2AFFC7FB75696825",
+      "bytes": 539
+    },
+    "DSD16/second/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD16/second/WakeStats.txt": {
+      "sha256": "736C29DE69A2DAFB4FA79D40BD6D088989A2BCA3A1C1D0241BBCD5E0F660EAF0",
+      "bytes": 291
+    },
+    "DSD256/console.txt": {
+      "sha256": "4D2FF6921E81D0C4BB3B46C442835D6E80C7FBC191AC24210CA002FC463C0412",
+      "bytes": 478
+    },
+    "DSD256/first/ConsumerMeta.txt": {
+      "sha256": "F02F23EFCFB80F6C3752DC222496706F005263D7F5574D8AC553A6FBFE709919",
+      "bytes": 396
+    },
+    "DSD256/first/HostMeta.txt": {
+      "sha256": "F15DECE6BD523BA03A988CFC5F936D54333C8E796D77B3824F1BD2E045D7ECF5",
+      "bytes": 1526
+    },
+    "DSD256/first/P0.csv": {
+      "sha256": "99E8B3DC3DC95B2D36BA290E46A176984913A6D0D528329579C98451AEBE2DB9",
+      "bytes": 162606
+    },
+    "DSD256/first/P1.csv": {
+      "sha256": "84DAB95611DB1C53478F6F08EF75E5CF2CE81EF71C4FA77EF38D87130F24C3D2",
+      "bytes": 186682
+    },
+    "DSD256/first/P1.dsd": {
+      "sha256": "4BBEDAFB9A64A68793166991DAAB84305433835B2779754B728BAE8BC52BFCA3",
+      "bytes": 5651646
+    },
+    "DSD256/first/P2.csv": {
+      "sha256": "BFE8B0020C12523D3168437A558C05EFDE6450920D19073F10BCBAE01DF821CC",
+      "bytes": 164942
+    },
+    "DSD256/first/P2.dsd": {
+      "sha256": "BD2963584D95A2D128A29891918A55147C87803A0C2233C534C2424DB2AB9F68",
+      "bytes": 5625298
+    },
+    "DSD256/first/P2_spans.csv": {
+      "sha256": "4938D85AADF0BCEF95CCC12335B571D29B34549718A720137708E402FCBE4D1D",
+      "bytes": 108509
+    },
+    "DSD256/first/R3Stats.txt": {
+      "sha256": "51A20A2D29505408439BA9563B37AF123FCF0CBC62B4F72DB77EC1902A44ECAD",
+      "bytes": 180
+    },
+    "DSD256/first/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD256/first/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD256/first/Resources.csv": {
+      "sha256": "6E788F425BB48F574C52DCCB49D231553910A5F98E2A2C5DA01DB529FD42E193",
+      "bytes": 558
+    },
+    "DSD256/first/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD256/first/WakeStats.txt": {
+      "sha256": "D06CADD15A87476588743DF5C87E555DF737E9B3EE940FD866B2BF5997EAC1FB",
+      "bytes": 292
+    },
+    "DSD256/second/ConsumerMeta.txt": {
+      "sha256": "E3E27B05AE8F0A89720461FA79479BC02014494CED0C9163C8C00686812CB8E8",
+      "bytes": 396
+    },
+    "DSD256/second/HostMeta.txt": {
+      "sha256": "8904536868E4947451B2AD80C2EC0EEDC55E8D5B87782D6ED55AA9CE04776537",
+      "bytes": 1524
+    },
+    "DSD256/second/P0.csv": {
+      "sha256": "F90AC876CDEE6C9EB1D1683D27C3B4167C60028DF9A6EF1F8338C4FD36F11137",
+      "bytes": 162780
+    },
+    "DSD256/second/P1.csv": {
+      "sha256": "177A5075882ED3A2BCAF9A34237B8AAB46001347E1B9AFA167018B6CAAD79373",
+      "bytes": 186864
+    },
+    "DSD256/second/P1.dsd": {
+      "sha256": "71719587AE2AA60D569F2E95F583228F77C24143CA93A264E0CA42FFD744A04E",
+      "bytes": 6152192
+    },
+    "DSD256/second/P2.csv": {
+      "sha256": "18BEC79C47CA1C3D4159AF1B9A3796F6B934AC5F173ACB9D28B75D87E8EAEB9B",
+      "bytes": 165064
+    },
+    "DSD256/second/P2.dsd": {
+      "sha256": "C356194C48C87AABF7FCB814371C908FC66B4AF69A3675F0AA8B972CF909C765",
+      "bytes": 6121472
+    },
+    "DSD256/second/P2_spans.csv": {
+      "sha256": "B2E4B235F1B51E671F3ABAD30B644840BADFF2FC266F369F9DBE3C9A965840B7",
+      "bytes": 108513
+    },
+    "DSD256/second/R3Stats.txt": {
+      "sha256": "FB21AE53BC397E07A777C7023275554360E82213012FBCF2B4525E9349EE5668",
+      "bytes": 182
+    },
+    "DSD256/second/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD256/second/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD256/second/Resources.csv": {
+      "sha256": "FD50459B2CEABD0E680718754E063E24142C4F346A7AD081A12F37847EF562A0",
+      "bytes": 572
+    },
+    "DSD256/second/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD256/second/WakeStats.txt": {
+      "sha256": "73A62B5587A1A356755D4764BE7D2E48A3277D57FEAE5F805E697F625542B0D8",
+      "bytes": 291
+    },
+    "DSD32/console.txt": {
+      "sha256": "BAB004AB7DD7ED9519D06670EE4CE83AB468C0ACFB16E9C134883CFF2E30F628",
+      "bytes": 463
+    },
+    "DSD32/first/ConsumerMeta.txt": {
+      "sha256": "76E08E1B9B51B998D9D38DF825CDD9DCFA848A4B090A56770763FAEC2460AA69",
+      "bytes": 389
+    },
+    "DSD32/first/HostMeta.txt": {
+      "sha256": "C217119AB8C3684971B34A8EF60EDAFF81F09613819390A2A1D9D21F864E4900",
+      "bytes": 1508
+    },
+    "DSD32/first/P0.csv": {
+      "sha256": "C8FD058E21A2F567491427D9B5632052EEE1A2538BF1DC1870AAE422D346BF2E",
+      "bytes": 160012
+    },
+    "DSD32/first/P1.csv": {
+      "sha256": "EFCC3BC250CFDF89457102D76D0FB7EF29FDF05767D534BD9BA4A10491B45A2E",
+      "bytes": 181098
+    },
+    "DSD32/first/P1.dsd": {
+      "sha256": "AD0CDE728FF8F61F1683152F257DDBD12BFEBFAC17D5380D2589F507F6C1FEB0",
+      "bytes": 709180
+    },
+    "DSD32/first/P2.csv": {
+      "sha256": "B6AC857A0DB1A7376840044C4911CB6B1FA42762220FFD39AA31C5AB3D8FA9DC",
+      "bytes": 156619
+    },
+    "DSD32/first/P2.dsd": {
+      "sha256": "9F1C5241FDDC136776246B60572A5F9AE72FCF4790E80281593A6A03CEB8080F",
+      "bytes": 707056
+    },
+    "DSD32/first/P2_spans.csv": {
+      "sha256": "2F5971BCD56FC1A656DD120680BAF9926E52F6687C107668D479497F0C4E35CA",
+      "bytes": 102754
+    },
+    "DSD32/first/R3Stats.txt": {
+      "sha256": "354E30D2A3F413CE9C44622927A77C86D5225DCD6A57A495C6008267923F58EF",
+      "bytes": 181
+    },
+    "DSD32/first/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD32/first/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD32/first/Resources.csv": {
+      "sha256": "FF2F2EE00344F74F472B03712455639BFC3FEFB653D7720EBBB7BD2A44415B26",
+      "bytes": 538
+    },
+    "DSD32/first/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD32/first/WakeStats.txt": {
+      "sha256": "790831698E1FA8D9DD95494BC7F2D63ED5C153DC840222B3520948B4DE2CBBEF",
+      "bytes": 291
+    },
+    "DSD32/second/ConsumerMeta.txt": {
+      "sha256": "E9C551A3E8058E6549CE7623017B3F42E7210485F7232AC714E982C39D29535D",
+      "bytes": 389
+    },
+    "DSD32/second/HostMeta.txt": {
+      "sha256": "673A6E0AD9E2B9AD742BE14E310F2460BEDA03790CE296FF87F276C2386ED1E6",
+      "bytes": 1520
+    },
+    "DSD32/second/P0.csv": {
+      "sha256": "42F7D5CF96D86B56DACBDDB2D67BF5B727A14D858DF6FA557388412ADB061BC5",
+      "bytes": 160321
+    },
+    "DSD32/second/P1.csv": {
+      "sha256": "344CBE5396CA51884258FB07103634C0179F57FD52D55E7779550AE098EF3CA9",
+      "bytes": 184444
+    },
+    "DSD32/second/P1.dsd": {
+      "sha256": "1DFC274818B42C2212231919DB00720D2D218E2823341FB98C2216C0E2D17EAF",
+      "bytes": 770304
+    },
+    "DSD32/second/P2.csv": {
+      "sha256": "D31EAE4AAFE66599F9DA4D314BC84EA3C54D0D98343C0EDF39A29511E206B413",
+      "bytes": 159923
+    },
+    "DSD32/second/P2.dsd": {
+      "sha256": "3DCF83C8349B919D8445870F860F88544CBEF1DBC2448DB08E04E37F66847DB4",
+      "bytes": 768000
+    },
+    "DSD32/second/P2_spans.csv": {
+      "sha256": "AD55F9E86EB5F613BA2C729D87D8EBECF6E32BB586F30CF91DD241B1C1BA364E",
+      "bytes": 108894
+    },
+    "DSD32/second/R3Stats.txt": {
+      "sha256": "B72B874B776879183D4D4EB4CDF1776916E1969757C83E6EFF69E1F2CDFAB303",
+      "bytes": 188
+    },
+    "DSD32/second/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD32/second/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD32/second/Resources.csv": {
+      "sha256": "D0D8F6FDE9DE6CEB0AE0FDDEDA3A1C627F6E9A96767B77B772849D106D7E5E25",
+      "bytes": 557
+    },
+    "DSD32/second/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD32/second/WakeStats.txt": {
+      "sha256": "13ED6B5100DD7015E8EAB8498F63E660EB0FD0C898CB7CD3471487CC4E82A2A4",
+      "bytes": 291
+    },
+    "DSD512/console.txt": {
+      "sha256": "673A87C63AD2A58F9A1BF617417A3A066D489D30481DC33A57D5D0637329F07F",
+      "bytes": 480
+    },
+    "DSD512/first/ConsumerMeta.txt": {
+      "sha256": "BF73BF8A2AA07648A7456703F2CD76D62C64BC5D7D7D9AB3485DA9052B5EBC5C",
+      "bytes": 396
+    },
+    "DSD512/first/HostMeta.txt": {
+      "sha256": "1710636502BC91944DA5A52BC631F08A0A9B22B6A5FFD76EECAB78CD8F0F6774",
+      "bytes": 1539
+    },
+    "DSD512/first/P0.csv": {
+      "sha256": "36220257DE6CAA60D1B4014C84F7AF797B11C3E66A3950727079111170E64175",
+      "bytes": 163729
+    },
+    "DSD512/first/P1.csv": {
+      "sha256": "3E9436661942ECAD9A3AC623F6026708AA00896085BA5D7C90349718927F11A5",
+      "bytes": 190871
+    },
+    "DSD512/first/P1.dsd": {
+      "sha256": "8A6D735BD7E339F4ACD00E31EBB4C80AAE09B6387FAF3C06A02F19D4FDD3995D",
+      "bytes": 11329640
+    },
+    "DSD512/first/P2.csv": {
+      "sha256": "C94EADBADCB087CC42E80C9707193326D5991D000E97F953C4773D20FC016DED",
+      "bytes": 168742
+    },
+    "DSD512/first/P2.dsd": {
+      "sha256": "4009FE3BE2308D53D86BD2DC194AFE7EF1C22F7E8A7AEAFD9A00BEFDA2594D3F",
+      "bytes": 11254360
+    },
+    "DSD512/first/P2_spans.csv": {
+      "sha256": "4107A4A7BC81533039409D9DC9470469EE559BF09916951255642B3C73D19082",
+      "bytes": 114550
+    },
+    "DSD512/first/R3Stats.txt": {
+      "sha256": "65534B34EE90F087E28FEEEDC88F2DF49CD6364522E7C4BD6ACCC4DB492C6D69",
+      "bytes": 182
+    },
+    "DSD512/first/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD512/first/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD512/first/Resources.csv": {
+      "sha256": "96CD34BED3ECF132F1CB4EF71822C2B4AF603359E82E54199FC801FD918462B8",
+      "bytes": 550
+    },
+    "DSD512/first/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD512/first/WakeStats.txt": {
+      "sha256": "B1A5AF439E6E4FECE5033F8F9D8F2A1F15FBA4F8413CD0EA94348EA574380CF2",
+      "bytes": 291
+    },
+    "DSD512/second/ConsumerMeta.txt": {
+      "sha256": "8F8CF567B8D0CA663FE3A249A95D3072108FED226A2EDACBFF78E3FEEEB3C213",
+      "bytes": 395
+    },
+    "DSD512/second/HostMeta.txt": {
+      "sha256": "F02D7E9D6EEDF66352606E2B11645B1D5EDE19561CB3811249BC5C830B4810A8",
+      "bytes": 1537
+    },
+    "DSD512/second/P0.csv": {
+      "sha256": "A5DAF3B943480074A7A46D04A36EF7790D4C277EA66CD4E42DFB6369B865411E",
+      "bytes": 163788
+    },
+    "DSD512/second/P1.csv": {
+      "sha256": "0B7011967EFD5E0FA6B1D19D98D6E3DEAE1DB8D68FB0561BF7F1BBBB764FC54E",
+      "bytes": 190930
+    },
+    "DSD512/second/P1.dsd": {
+      "sha256": "EFEA1D0F0BE5F15FAC19D9B81A218E4328997DAEC5DE98AE140E624BE879BF99",
+      "bytes": 12328960
+    },
+    "DSD512/second/P2.csv": {
+      "sha256": "AA44D66A9DDDC7B3B8E83D60119701E5C1F056DE15D85C9FC53DC6B4EB9DF26B",
+      "bytes": 168748
+    },
+    "DSD512/second/P2.dsd": {
+      "sha256": "83BEC7A30C2D90A0E004E5F5F4886D1E9ED88297DF54AC77D85FC1125664D3E5",
+      "bytes": 12242944
+    },
+    "DSD512/second/P2_spans.csv": {
+      "sha256": "9454B86A8A806BB141BE1B13514B2A34F90B74017D7DFCA4CD7CBDB3E48E2820",
+      "bytes": 114515
+    },
+    "DSD512/second/R3Stats.txt": {
+      "sha256": "58B19F9D78C91D6F90D90AF9C7CB2A04EE738CB404C7DC54E5E48335DA769811",
+      "bytes": 186
+    },
+    "DSD512/second/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD512/second/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD512/second/Resources.csv": {
+      "sha256": "8D0D3E37ADD01B6B81912D964F7A1A40456D32B79A29E1D725ED94E8C070F494",
+      "bytes": 546
+    },
+    "DSD512/second/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD512/second/WakeStats.txt": {
+      "sha256": "CA9FA502967BB5C6662B88CBBEAD365124CDCCCD2581B5D0814377886F8215AE",
+      "bytes": 291
+    },
+    "DSD64/console.txt": {
+      "sha256": "45032611583CD0C32855B1E8FFECD4CB22E04559DF06B00E92F8995ECCE8A48F",
+      "bytes": 465
+    },
+    "DSD64/first/ConsumerMeta.txt": {
+      "sha256": "329FE6A12C7865425E144ACCAB194D73BE5A25E82E09A4DD31C5B87000685CBC",
+      "bytes": 390
+    },
+    "DSD64/first/HostMeta.txt": {
+      "sha256": "D83D8DCB9C168198C25998DC10851FDE5A5DC0B36DB871C1ABA22970F2204707",
+      "bytes": 1519
+    },
+    "DSD64/first/P0.csv": {
+      "sha256": "C7EC80E4150C458783016D9BE15C983318EC9BABC0430BE8B680C89F87630AC1",
+      "bytes": 161624
+    },
+    "DSD64/first/P1.csv": {
+      "sha256": "DA344276C4395F248A0CFD024A5D657DCF198813C896F3166DC93E557FBCD4F5",
+      "bytes": 185867
+    },
+    "DSD64/first/P1.dsd": {
+      "sha256": "C876E07DE7FB9B4224A62466CD3DD72D090C251FD56B9BF9DA9BF58A13CAA6F6",
+      "bytes": 1421280
+    },
+    "DSD64/first/P2.csv": {
+      "sha256": "BDD2131C0A562D0754A5C8468B5EA269481AA256A765518CB894307856706DA2",
+      "bytes": 161174
+    },
+    "DSD64/first/P2.dsd": {
+      "sha256": "50814BAF463A4584B29F32B41B7A11170CAF20F6C0CDB8B7052581E8973B1063",
+      "bytes": 1416580
+    },
+    "DSD64/first/P2_spans.csv": {
+      "sha256": "44D2C9A88B6AED999F6DA11B46E636133EB47CE8A0BF079C16F99382716DC0C6",
+      "bytes": 109418
+    },
+    "DSD64/first/R3Stats.txt": {
+      "sha256": "E415087454913495652539386EA41073C0BE164BBBDBFC44E5F58FDB0AD04A24",
+      "bytes": 180
+    },
+    "DSD64/first/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD64/first/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD64/first/Resources.csv": {
+      "sha256": "D7A336300D400E1F9DA28A0F96287130224BF8E6FC19BA1101D95DF045584770",
+      "bytes": 540
+    },
+    "DSD64/first/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD64/first/WakeStats.txt": {
+      "sha256": "2C9991906B3BECF904441EF10BC58B5E72CC0650393E9FE639222B5EC7059D20",
+      "bytes": 292
+    },
+    "DSD64/second/ConsumerMeta.txt": {
+      "sha256": "905CB818C4BE4D787B2F5B3F3C0EC5E9F1AE8412CF12EC3C41F4234BE67FF109",
+      "bytes": 391
+    },
+    "DSD64/second/HostMeta.txt": {
+      "sha256": "C7A246A23202D8D9EAED259D995A6C492FD6E867A7863D157768EE09A18ACDCD",
+      "bytes": 1520
+    },
+    "DSD64/second/P0.csv": {
+      "sha256": "6CD183DD45640A298B103326EA0F29ECB046148A365907410F6EFC5A00A2CCEA",
+      "bytes": 159891
+    },
+    "DSD64/second/P1.csv": {
+      "sha256": "C28C70651074F5873F1AD113B4AD3D7E8AE1F85FE865A19FC7AB141416637AA3",
+      "bytes": 183870
+    },
+    "DSD64/second/P1.dsd": {
+      "sha256": "99BBE3ED7B9738AC028C01AFC18ECDBDFB48EF6DACAADBC4134FC6643B5CA904",
+      "bytes": 1531392
+    },
+    "DSD64/second/P2.csv": {
+      "sha256": "BF728EB811CDC73B46031C3882136B7622F65827DAEDCBCAA934B4FF85B81349",
+      "bytes": 159440
+    },
+    "DSD64/second/P2.dsd": {
+      "sha256": "19D0CC6F0E17B2B8A3DE8A5602226357D63D15B5A01F41902CCCE2F8E92FBA1C",
+      "bytes": 1526272
+    },
+    "DSD64/second/P2_spans.csv": {
+      "sha256": "75676E3A5893F833A1209D80EBD65D2D4610FE84710241184620D201E65B492D",
+      "bytes": 108197
+    },
+    "DSD64/second/R3Stats.txt": {
+      "sha256": "E42EAB3419760EAA101EFAA409EC460C9072ECE598E74C10908A985936E3E531",
+      "bytes": 189
+    },
+    "DSD64/second/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "DSD64/second/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "DSD64/second/Resources.csv": {
+      "sha256": "A7186D6AC4097414F79237CC8B822A01CC2F7D708579708F37DE9F267E35BC6F",
+      "bytes": 552
+    },
+    "DSD64/second/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "DSD64/second/WakeStats.txt": {
+      "sha256": "810F4F72A00820A7063FCA0A4488876AC4CA224A221249C70CAF892EE12B86BC",
+      "bytes": 291
+    },
+    "PCM-to-DSD/console.txt": {
+      "sha256": "BAF2A5A05B053568F9D58787D68CE4C06BFB71AFC647D759E64F0E10460D47F1",
+      "bytes": 458
+    },
+    "PCM-to-DSD/first/ConsumerMeta.txt": {
+      "sha256": "1A582BFCEA9FB70822D8F715FDA8E2A951980267AD10B570FA17211251CAD5C1",
+      "bytes": 387
+    },
+    "PCM-to-DSD/first/HostMeta.txt": {
+      "sha256": "45CE4E5240E4EB535FD383623B23297FDD054ED3BA7B1FBDAD48AE4964D23800",
+      "bytes": 1497
+    },
+    "PCM-to-DSD/first/P0.csv": {
+      "sha256": "72E79E1C8CF53724F76978165D32CBD7B7090B5A513FA8DF6B8D42917D6A42D2",
+      "bytes": 159689
+    },
+    "PCM-to-DSD/first/P1.csv": {
+      "sha256": "3B8ECF545B74DDE7AD973EAE0448998BCAEB8D6EE7A7B0ED8AF4092DDD29CB8D",
+      "bytes": 180887
+    },
+    "PCM-to-DSD/first/P1.pcm": {
+      "sha256": "3D384E01C0ECAB70A56CAA955DA8114A060BB00F148BB0C17826023AAA6B16E6",
+      "bytes": 11358960
+    },
+    "PCM-to-DSD/first/P2.csv": {
+      "sha256": "744C997580942606A357752ADCD581B8064C8EF68E593D3813558DF4FC1A1764",
+      "bytes": 152753
+    },
+    "PCM-to-DSD/first/P2.pcm": {
+      "sha256": "9827C077AE69FCD4142C87CB0DCBF5509FE7BEB84972B0909F29B3EC30269E15",
+      "bytes": 11283760
+    },
+    "PCM-to-DSD/first/P2_spans.csv": {
+      "sha256": "920FB1F63D77135923F2C66C056F734BA3AEC58E2B25EDDA776CE447C410EDBC",
+      "bytes": 102975
+    },
+    "PCM-to-DSD/first/R3Stats.txt": {
+      "sha256": "E94D6D4B7E0AFCA8ADED49B3CAFEF4CBC8414747E458708D754A656407CD6971",
+      "bytes": 181
+    },
+    "PCM-to-DSD/first/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "PCM-to-DSD/first/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "PCM-to-DSD/first/Resources.csv": {
+      "sha256": "C8D66ABA8CAC886BDA81EFB999F171B30E0CBB4D479D0B9079167215EC9D5A4F",
+      "bytes": 532
+    },
+    "PCM-to-DSD/first/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "PCM-to-DSD/first/WakeStats.txt": {
+      "sha256": "535E453EBE0CB76C28E2A00D73C2CF001C7121ADAD74E472FEEBC291A7D01DBC",
+      "bytes": 292
+    },
+    "PCM-to-DSD/second/ConsumerMeta.txt": {
+      "sha256": "D6705847DA4D5C92D80DD480D6D1D24309DD1060421DAD57B161FE6DF27257AF",
+      "bytes": 387
+    },
+    "PCM-to-DSD/second/HostMeta.txt": {
+      "sha256": "F2DD364B4C5FDDF10FF320D36A3C2BE60901014D50E5E65C0475C9C226D4A6F6",
+      "bytes": 1503
+    },
+    "PCM-to-DSD/second/P0.csv": {
+      "sha256": "29BC9CCC672C9C4EBC72BF2AC2BDF614F001D840D5791D8FBB462E7101809292",
+      "bytes": 158511
+    },
+    "PCM-to-DSD/second/P1.csv": {
+      "sha256": "D99EA6948DAAB365D6EB87F78DA6107843581FB2FBCD3FF6FA4149F30059664A",
+      "bytes": 179555
+    },
+    "PCM-to-DSD/second/P1.dsd": {
+      "sha256": "1090931696C116FFD74BA4FAD80D7C1C6F0A0636764459BA89E303E20054548D",
+      "bytes": 353882
+    },
+    "PCM-to-DSD/second/P2.csv": {
+      "sha256": "CB5EB9CCF1F65BC0534436938AB3A7EEA1EB45A7C8775A94A52F8054F13A3345",
+      "bytes": 152135
+    },
+    "PCM-to-DSD/second/P2.dsd": {
+      "sha256": "41A97BBBBEEA73BABAA57D869CDC9DACFFE41DC29F47E708987EC6E135455E79",
+      "bytes": 352820
+    },
+    "PCM-to-DSD/second/P2_spans.csv": {
+      "sha256": "5829399E818A205B1158BCEAA5B3D3A20CE787DE4D664DE9BEADB9F5FC0EEF6D",
+      "bytes": 102544
+    },
+    "PCM-to-DSD/second/R3Stats.txt": {
+      "sha256": "B4B816CF6B149A5E2BA5D5C6ED6B8111F191888BB46E42A8E49B699792BBD59D",
+      "bytes": 189
+    },
+    "PCM-to-DSD/second/RecoveryStats.txt": {
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+      "bytes": 288
+    },
+    "PCM-to-DSD/second/RepaymentStats.txt": {
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+      "bytes": 140
+    },
+    "PCM-to-DSD/second/Resources.csv": {
+      "sha256": "6F2878FBD806747648EEB4E0EFF68CE23C2B82E023C5AAF57BCCAF7499B837CC",
+      "bytes": 548
+    },
+    "PCM-to-DSD/second/StabilityStats.txt": {
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+      "bytes": 494
+    },
+    "PCM-to-DSD/second/WakeStats.txt": {
+      "sha256": "7ABAFCDE9786E9D51C4A70E4102BC33F42FE5407597A6AA3C77B4340FC248317",
+      "bytes": 291
+    },
+    "Status.txt": {
+      "sha256": "05363ED07A86180A7F3C7B9D79BDCC2E861ED5FAA90B443449422B2349B137B4",
+      "bytes": 109
+    }
+  },
+  "legacy_receiver": {
+    "run": "Legacy-PCM-20261218-155017",
+    "result": {
+      "encoding": "pcm32le",
+      "rate": 48000,
+      "minimum": 32,
+      "preferred": 32,
+      "maximum": 4096,
+      "granularity": 1,
+      "H": 32,
+      "S": 32,
+      "sample_type": 18,
+      "epoch": 1,
+      "prefix_units": 512,
+      "p1_units": 1680160,
+      "p2_units": 1679648,
+      "p2_bytes": 13437184,
+      "p2_duration_units_over_rate": 34.992666666666665,
+      "terminal": "normal",
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "sample_or_packed_byte_mismatches_per_channel": [
+        0,
+        0
+      ]
+    },
+    "artifact_sha256": {
+      "SoundDeviceAsio.dll": "885980AAB6E5334554F91AB56F717E69397DEB68E545776F9E0F7CAE6E9A058F",
+      "MeasureConsumer.exe": "D958A8D3E44E5E1F1E1460D43203479065A5F5B460261CA429442ACF96597723"
+    },
+    "evidence": {
+      "Artifacts.json": {
+        "sha256": "3ADD7BF02E085D9DC5DA1C644F20A529E553E67430235753314A948D6CCC355E",
+        "bytes": 495
+      },
+      "Console.txt": {
+        "sha256": "813FECE9FF10CB2F4E05BF8B78BE2E0C1C7FD22EFF5E9A0C57D18FD784A20040",
+        "bytes": 226
+      },
+      "ConsumerMeta.txt": {
+        "sha256": "EDC701C0932D8C642C75FDD2092DD25E7B31C7F6F899B9639BDEB0EFD1F40DC9",
+        "bytes": 369
+      },
+      "HostMeta.txt": {
+        "sha256": "E230071CEB20B53849849934E0C7A760438F11A348B824132830423309DA8C30",
+        "bytes": 1486
+      },
+      "P0.csv": {
+        "sha256": "1A18DA66A2D3E75318942858B7D8D7916D06D1C1E7FDA3D35D40A44329817449",
+        "bytes": 2841973
+      },
+      "P1.csv": {
+        "sha256": "AB08CA3AB11464711CEAA2BD9FA88A2B87D3C09F18C1A6F372E738A46A5ED951",
+        "bytes": 3157054
+      },
+      "P1.pcm": {
+        "sha256": "0E690BBE64A02C8EBDE86458647B7CD521404D31EC6E05E56FA9047A63774C96",
+        "bytes": 13441280
+      },
+      "P2.csv": {
+        "sha256": "0B2F24CC838F75E7CD9D3D59C8EE2A81A38BCF4FB74211E5B70F6E41EF5B06A2",
+        "bytes": 2631295
+      },
+      "P2.pcm": {
+        "sha256": "4ACDE676E6ECB9BF2636727B5570A8EB571F639032015E463C0941B28D6C2C89",
+        "bytes": 13437184
+      },
+      "P2_spans.csv": {
+        "sha256": "2A180DD8D99341C1AF89C2067F963793A9B28E2DAE4D944F7AC269C6CC74B27C",
+        "bytes": 1815071
+      },
+      "R3Stats.txt": {
+        "sha256": "14143607EFEDB97A2890BF13BAFCB99E6418E775422DBD721B7BDD8710BAFD63",
+        "bytes": 190
+      },
+      "RecoveryStats.txt": {
+        "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134",
+        "bytes": 288
+      },
+      "RepaymentStats.txt": {
+        "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB",
+        "bytes": 140
+      },
+      "Resources.csv": {
+        "sha256": "852584014A765FE72557896D52CA0C80F84A55F687EAAA8305421B08BA2444EA",
+        "bytes": 4736
+      },
+      "StabilityStats.txt": {
+        "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE",
+        "bytes": 494
+      },
+      "WakeStats.txt": {
+        "sha256": "180546E1FDABBFA4ACC8853AF401EDBF14619FFDF34A01A9922BA01034CE6801",
+        "bytes": 299
+      }
+    }
+  },
+  "candidate_folder": "Candidate-2942f0a",
+  "candidate_manifest_sha256": "45168835904ADD8C29F3020FBEADB7933CA9969CC2F79C3E0CCFEC0B46F3183E"
+}
