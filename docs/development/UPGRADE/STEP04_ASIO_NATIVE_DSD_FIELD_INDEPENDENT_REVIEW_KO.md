@@ -2,7 +2,7 @@
 
 [English](STEP04_ASIO_NATIVE_DSD_FIELD_INDEPENDENT_REVIEW.md) | 한국어
 
-**합성 비트 전송 12/12 PASS. 정시성은 종료 부채가 남은 네 조합 HOLD.** 실제 플레이어와 Sound-Scope 연동은 이번 합성 시험 범위에서 미시험이다. [고정 검증 요청 및 원자료 매니페스트](https://github.com/jjh212/SoundDevice/blob/e6b2f9b33c2e75ba96d08dc341ca08444eec7e45/docs/development/UPGRADE/STEP04_ASIO_NATIVE_DSD_FIELD_REVIEW_REQUEST_KO.md)
+**합성 비트 전송 12/12 PASS. 정시성은 종료 부채가 남은 네 조합 HOLD.** 설계자 결정에 따라 실제 플레이어부터 Sound-Scope까지의 연동 시험은 **Sound-Scope 완성 후 STEP 07에서 진행**한다. 해당 연동은 시험 완료까지 미검증으로 기록한다. [고정 검증 요청 및 원자료 매니페스트](https://github.com/jjh212/SoundDevice/blob/e6b2f9b33c2e75ba96d08dc341ca08444eec7e45/docs/development/UPGRADE/STEP04_ASIO_NATIVE_DSD_FIELD_REVIEW_REQUEST_KO.md)
 
 ## 합성 전송 판정
 

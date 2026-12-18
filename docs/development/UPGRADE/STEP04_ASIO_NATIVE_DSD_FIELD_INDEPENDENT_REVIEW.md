@@ -2,7 +2,7 @@
 
 English | [한국어](STEP04_ASIO_NATIVE_DSD_FIELD_INDEPENDENT_REVIEW_KO.md)
 
-**Synthetic bit transfer: 12/12 PASS. Timing: HOLD for the four combinations with outstanding scheduling debt at stop.** Real-player and Sound-Scope integration were untested in this synthetic scope. [Pinned review request and raw evidence manifest](https://github.com/jjh212/SoundDevice/blob/e6b2f9b33c2e75ba96d08dc341ca08444eec7e45/docs/development/UPGRADE/STEP04_ASIO_NATIVE_DSD_FIELD_REVIEW_REQUEST_KO.md)
+**Synthetic bit transfer: 12/12 PASS. Timing: HOLD for the four combinations with outstanding scheduling debt at stop.** The designer has scheduled end-to-end testing from a real player to Sound-Scope for **STEP 07 after Sound-Scope is complete**. That integration remains unverified until the test is complete. [Pinned review request and raw evidence manifest](https://github.com/jjh212/SoundDevice/blob/e6b2f9b33c2e75ba96d08dc341ca08444eec7e45/docs/development/UPGRADE/STEP04_ASIO_NATIVE_DSD_FIELD_REVIEW_REQUEST_KO.md)
 
 ## Synthetic transfer verdict
 
