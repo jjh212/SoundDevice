@@ -39,7 +39,8 @@ function Run([string]$Exe, [string[]]$Arguments, [string]$Log) {
 }
 
 function Check-Inputs {
-    foreach ($item in Get-Content (Join-Path $kit ToolManifest.json) -Raw | ConvertFrom-Json) {
+    $tools = ConvertFrom-Json -InputObject (Get-Content (Join-Path $kit ToolManifest.json) -Raw)
+    foreach ($item in $tools) {
         if ((Hash (Join-Path $kit $item.Name)) -ne $item.SHA256) {
             throw "Test tool hash mismatch: $($item.Name)"
         }
