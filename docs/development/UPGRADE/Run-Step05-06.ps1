@@ -96,7 +96,7 @@ function Wait-Binding($Expected, [string]$File) {
     for ($attempt = 0; $attempt -lt 20; ++$attempt) {
         try {
             $current = Binding
-            if ((Matches $current $Expected) -and (Get-Service AudioCodec).Status -eq 'Running') {
+            if ((Matches $current $Expected) -and (Get-CimInstance Win32_SystemDriver -Filter "Name='AudioCodec'").State -eq 'Running') {
                 $current | ConvertTo-Json | Set-Content -LiteralPath $File -Encoding UTF8
                 return $current
             }
