@@ -1,0 +1,914 @@
+{
+  "candidate_source_commit": "f6b1ad7337f6dfe1745ce7c6400b6b902ea4f4ce",
+  "candidate_source_baseline": "e1b762d519d80899764cbf3a61e9560b0f25cef4",
+  "directive_commit": "f4e7f1d085a1f26e4281aa2177d4be4936be4852",
+  "artifact_sha256": {
+    "SoundDeviceAsio.dll": {
+      "before": "6498C33FA00DE631CFC0A0615920A1EDDFF48B21920C5D284108990CF6631879",
+      "after": "6498C33FA00DE631CFC0A0615920A1EDDFF48B21920C5D284108990CF6631879"
+    },
+    "MeasureHost.exe": {
+      "before": "0E1AA34AA1CBF0A0EE3D0B23120BBC93745C6477BD1B724BB5AD6E8E13098FA9",
+      "after": "0E1AA34AA1CBF0A0EE3D0B23120BBC93745C6477BD1B724BB5AD6E8E13098FA9"
+    },
+    "MeasureConsumer.exe": {
+      "before": "D958A8D3E44E5E1F1E1460D43203479065A5F5B460261CA429442ACF96597723",
+      "after": "D958A8D3E44E5E1F1E1460D43203479065A5F5B460261CA429442ACF96597723"
+    }
+  },
+  "recorded_32f_dll_sha256": "6498C33FA00DE631CFC0A0615920A1EDDFF48B21920C5D284108990CF6631879",
+  "stimulus": {
+    "source": "measure/Measure.h::token",
+    "git_blob": "6efb43129465148620e61ea2d05a5b193e4568d5",
+    "format": "stereo PCM32LE; independent channel tokens keyed by absolute frame"
+  },
+  "restricted_workspace_relative_path": "tmp/Upgrade-STEP02",
+  "analysis_tool_sha256": "aa33c966d38fbcf9d89ebb2a49dbe4f0a27810a05404c78e8c1fc6a23ec2233f",
+  "additional_trials": {
+    "raw_directory": "Additional-20261218-144234",
+    "results": {
+      "705600-1882": {
+        "negotiation": "PASS",
+        "rate_hz": 705600,
+        "minimum": 470,
+        "preferred": 470,
+        "actual_H": 1882,
+        "actual_S": 1882,
+        "epoch": 1,
+        "first_sequence": 20,
+        "frames_before_connection": 37640,
+        "received_frames": 24663610,
+        "producer_frames": 24701250,
+        "seconds_at_negotiated_rate": 34.95409580498866,
+        "seconds_first_to_last_record_p1": 34.9510557,
+        "seconds_first_to_last_record_p2": 34.9510531,
+        "missing_frames": 0,
+        "duplicate_frames": 0,
+        "sample_mismatches_per_channel": [
+          0,
+          0
+        ],
+        "pcm_and_terminal": "PASS",
+        "adaptive_path": "PASS baseline T/8",
+        "wake": {
+          "cap": 5000,
+          "onThreshold": 3334,
+          "offThreshold": 1667,
+          "estimate": 3460,
+          "peakEstimate": 4635,
+          "lead": 3460,
+          "peakLead": 4635,
+          "firstArms": 13124,
+          "compensatedArms": 10580,
+          "samples": 13124,
+          "clipped": 2258,
+          "earlySignals": 0,
+          "maxExcess": 12984,
+          "guardRearms": 0,
+          "tailWaits": 5071,
+          "tailTicks": 7243160,
+          "maxTailTicks": 4353,
+          "frequency": 10000000
+        },
+        "r3": {
+          "planned": 13124,
+          "entries": 13124,
+          "overdue": 0,
+          "extensions": 0,
+          "repayments": 0,
+          "repaid_ticks": 0,
+          "peak_debt_ticks": 0,
+          "end_debt_ticks": 0,
+          "max_wake_late_ticks": 11658,
+          "frequency": 10000000
+        },
+        "p01": "PASS",
+        "p02_p03_p04_p1": {
+          "endpoint_rate_hz": 705607.5276146809,
+          "fitted_rate_hz": 705599.5464593885,
+          "end_phase_ms": -0.37287142857313155,
+          "gap_ms": {
+            "p50": 2.6669,
+            "p95": 3.0291,
+            "p99": 3.1865,
+            "p100": 3.6077,
+            "mean": 2.6672051053113552,
+            "count": 13104
+          },
+          "gaps_over_2T": 0,
+          "gaps_under_T_over_2": 0,
+          "abs_interval_error_us": {
+            "p50": 100.76643990929696,
+            "p95": 428.66643990929697,
+            "p99": 596.766439909297,
+            "p100": 1107.533560090703,
+            "mean": 139.95554979317734,
+            "count": 13104
+          }
+        },
+        "p02_p03_p04_p2": {
+          "endpoint_rate_hz": 705607.5801046464,
+          "fitted_rate_hz": 705599.8373142447,
+          "end_phase_ms": -0.37547142857313154,
+          "gap_ms": {
+            "p50": 2.6651,
+            "p95": 3.0351,
+            "p99": 3.1991,
+            "p100": 3.6779,
+            "mean": 2.6672049068986565,
+            "count": 13104
+          },
+          "gaps_over_2T": 0,
+          "gaps_under_T_over_2": 0,
+          "abs_interval_error_us": {
+            "p50": 102.33356009070303,
+            "p95": 436.766439909297,
+            "p99": 609.966439909297,
+            "p100": 1139.2335600907031,
+            "mean": 144.76640123387574,
+            "count": 13104
+          }
+        },
+        "p05_p1_to_p2_ms": {
+          "p50": 0.0178,
+          "p95": 0.1012,
+          "p99": 0.1264,
+          "p100": 0.5273,
+          "mean": 0.03953251430751622,
+          "count": 13105
+        },
+        "p06_resources": {
+          "producer": {
+            "cpu_machine_percent": 0.18077981902640644,
+            "max_sampled_working_bytes": 267186176,
+            "max_sampled_private_bytes": 258502656,
+            "sampled_peak_working_bytes": 267206656,
+            "samples": 37
+          },
+          "receiver": {
+            "cpu_machine_percent": 0.03347774311649179,
+            "max_sampled_working_bytes": 262062080,
+            "max_sampled_private_bytes": 257159168,
+            "sampled_peak_working_bytes": 262062080,
+            "samples": 37
+          }
+        },
+        "raw_sha256": {
+          "ConsumerMeta.txt": "9c31ad3178a3b94126ba92ad9cc2c3485c92c317edf18ea96479b33eabac9ddb",
+          "host-console.txt": "951be296c6520a8e065ed72c6dd77d0037cc201e2aac1743969782c61e10834c",
+          "HostMeta.txt": "6b6e70b011c6483c52538009c8028da9627e062e62f3adaeca4744e0b9efe46c",
+          "P0.csv": "458e1195e2732786d15461e8e6150a062aff00ba276aeabffc77c566752b71cb",
+          "P1.csv": "8e0ca1b766aae7af11bc24c6042288d2f76dfa718731db9e43dc3a1c0c7277a7",
+          "P1.pcm": "41b2bb008b7fa8beab1ff978784bf991267d46698f7ec52f2b0fa61120f54d0f",
+          "P2.csv": "48a5a3c3e6114052998c1dbd3cbd502e247ef5234e4d60971c27599d0de4e7d2",
+          "P2.pcm": "92d8abfceed77ad84a1f80710970c49e4f3e50b1dcae02c45c38e29a4b35ae3d",
+          "P2_spans.csv": "c54c32cbae998c4e5c79b0bf4a0b385adb281e987633fd67a1b54cdb4c5d3a58",
+          "R3Stats.txt": "99be8d98c280991cd6ea02519087c9cee3db9f246c20a260f1cf8656e427004f",
+          "RecoveryStats.txt": "c466684dfb10c69dd312021bf93790a13a3be300b35c58024e911ffe0e7eb134",
+          "RepaymentStats.txt": "f76f7fd1dc925bab9d88c7cc0de8af22c244fb6e629493b158b452da93e43eab",
+          "Resources.csv": "3475b7b2ba9c822857767cb30ca1213bedb249a5ce2f835a2f6c5971b84e6768",
+          "StabilityStats.txt": "cc81b88a6b55311919ae786706e2440cef47169dd146f8cf9a8073f29b0c5ede",
+          "WakeStats.txt": "b24df20438af6fc129a3d9b328a86acac07087f82990dd7eaaffa54646841ef3"
+        }
+      },
+      "705600-941": {
+        "negotiation": "PASS",
+        "rate_hz": 705600,
+        "minimum": 470,
+        "preferred": 470,
+        "actual_H": 941,
+        "actual_S": 941,
+        "epoch": 1,
+        "first_sequence": 28,
+        "frames_before_connection": 26348,
+        "received_frames": 24674902,
+        "producer_frames": 24701250,
+        "seconds_at_negotiated_rate": 34.970099206349204,
+        "seconds_first_to_last_record_p1": 34.9685339,
+        "seconds_first_to_last_record_p2": 34.9685274,
+        "missing_frames": 0,
+        "duplicate_frames": 0,
+        "sample_mismatches_per_channel": [
+          0,
+          0
+        ],
+        "pcm_and_terminal": "PASS",
+        "adaptive_path": "PASS baseline T/8",
+        "wake": {
+          "cap": 5000,
+          "onThreshold": 1667,
+          "offThreshold": 833,
+          "estimate": 2922,
+          "peakEstimate": 4907,
+          "lead": 2922,
+          "peakLead": 4907,
+          "firstArms": 26249,
+          "compensatedArms": 26241,
+          "samples": 26248,
+          "clipped": 11173,
+          "earlySignals": 0,
+          "maxExcess": 18931,
+          "guardRearms": 0,
+          "tailWaits": 10398,
+          "tailTicks": 15394680,
+          "maxTailTicks": 4579,
+          "frequency": 10000000
+        },
+        "r3": {
+          "planned": 26249,
+          "entries": 26249,
+          "overdue": 3,
+          "extensions": 404,
+          "repayments": 16,
+          "repaid_ticks": 23113,
+          "peak_debt_ticks": 8618,
+          "end_debt_ticks": 0,
+          "max_wake_late_ticks": 15074,
+          "frequency": 10000000
+        },
+        "p01": "PASS",
+        "p02_p03_p04_p1": {
+          "endpoint_rate_hz": 705604.6750647444,
+          "fitted_rate_hz": 705600.2084253838,
+          "end_phase_ms": -0.23168956916332245,
+          "gap_ms": {
+            "p50": 1.3319,
+            "p95": 1.775,
+            "p99": 1.9995,
+            "p100": 2.5797,
+            "mean": 1.3336079440143398,
+            "count": 26221
+          },
+          "gaps_over_2T": 0,
+          "gaps_under_T_over_2": 0,
+          "abs_interval_error_us": {
+            "p50": 180.8832199546485,
+            "p95": 526.2167800453515,
+            "p99": 665.8832199546484,
+            "p100": 1246.0832199546485,
+            "mean": 196.2153773770673,
+            "count": 26221
+          }
+        },
+        "p02_p03_p04_p2": {
+          "endpoint_rate_hz": 705604.8062235529,
+          "fitted_rate_hz": 705600.2156869023,
+          "end_phase_ms": -0.23818956916332246,
+          "gap_ms": {
+            "p50": 1.3287,
+            "p95": 1.7859,
+            "p99": 2.0235,
+            "p100": 2.5771,
+            "mean": 1.3336076961214294,
+            "count": 26221
+          },
+          "gaps_over_2T": 0,
+          "gaps_under_T_over_2": 87,
+          "abs_interval_error_us": {
+            "p50": 180.41678004535152,
+            "p95": 537.6167800453516,
+            "p99": 705.5832199546485,
+            "p100": 1243.4832199546483,
+            "mean": 200.96783701696233,
+            "count": 26221
+          }
+        },
+        "p05_p1_to_p2_ms": {
+          "p50": 0.0186,
+          "p95": 0.0875,
+          "p99": 0.1177,
+          "p100": 0.7699,
+          "mean": 0.036374586225306996,
+          "count": 26222
+        },
+        "p06_resources": {
+          "producer": {
+            "cpu_machine_percent": 0.3615533013725119,
+            "max_sampled_working_bytes": 268808192,
+            "max_sampled_private_bytes": 260087808,
+            "sampled_peak_working_bytes": 268828672,
+            "samples": 37
+          },
+          "receiver": {
+            "cpu_machine_percent": 0.026781728169812717,
+            "max_sampled_working_bytes": 263204864,
+            "max_sampled_private_bytes": 258777088,
+            "sampled_peak_working_bytes": 263204864,
+            "samples": 37
+          }
+        },
+        "raw_sha256": {
+          "ConsumerMeta.txt": "a096904ccd5550a6c547530189697dfb67eb18b1637f86cf3e185cc8d7dd7196",
+          "host-console.txt": "26a306f35ea1a3dc01f41c153fa2bf73eb6e6758f909f06513a355ff2e2250ff",
+          "HostMeta.txt": "10a199541116996c77a9dbb80bd1e2872111c95314b6695d86620e72bd9674db",
+          "P0.csv": "355905325a037c6026f04ccaaeaa9f9a498c173237bc7bc144ad066ad166c598",
+          "P1.csv": "a389c2ef9fd46bdf76ee41e32b2e2ca12cf47ec7964cdfbe1b756b4501644ce8",
+          "P1.pcm": "41b2bb008b7fa8beab1ff978784bf991267d46698f7ec52f2b0fa61120f54d0f",
+          "P2.csv": "5f80a07b9fe212a9925d4b4720b6a520bca9e5bea6455b3d318195d45427bd31",
+          "P2.pcm": "1ed7e01b7b3a0b396c0c74fdc50b4e4afa1372bf1262c9f0467ed72c968a8adf",
+          "P2_spans.csv": "bc3db01a107d721304567b8a79e5a71df63069fab7a1a3b9df3674150ce2b01d",
+          "R3Stats.txt": "204b3b6573fa0272262b98e9609bcdc76a4c747afb0b6f52b43f98da16b091f1",
+          "RecoveryStats.txt": "c466684dfb10c69dd312021bf93790a13a3be300b35c58024e911ffe0e7eb134",
+          "RepaymentStats.txt": "f76f7fd1dc925bab9d88c7cc0de8af22c244fb6e629493b158b452da93e43eab",
+          "Resources.csv": "f4cb373f4952e59b6b936f72b3506fa787aeae744579376ee6ac35d4d4aa2f33",
+          "StabilityStats.txt": "cc81b88a6b55311919ae786706e2440cef47169dd146f8cf9a8073f29b0c5ede",
+          "WakeStats.txt": "e7a6cc444721fb283fb5a032c6dcd33e21cb7f00e4f9cb002659003957d12539"
+        }
+      },
+      "768000-1024": {
+        "negotiation": "PASS",
+        "rate_hz": 768000,
+        "minimum": 512,
+        "preferred": 512,
+        "actual_H": 1024,
+        "actual_S": 1024,
+        "epoch": 2,
+        "first_sequence": 30,
+        "frames_before_connection": 30720,
+        "received_frames": 26857472,
+        "producer_frames": 26888192,
+        "seconds_at_negotiated_rate": 34.970666666666666,
+        "seconds_first_to_last_record_p1": 34.9693378,
+        "seconds_first_to_last_record_p2": 34.9693795,
+        "missing_frames": 0,
+        "duplicate_frames": 0,
+        "sample_mismatches_per_channel": [
+          0,
+          0
+        ],
+        "pcm_and_terminal": "PASS",
+        "adaptive_path": "PASS baseline T/8",
+        "wake": {
+          "cap": 5000,
+          "onThreshold": 1666,
+          "offThreshold": 833,
+          "estimate": 4348,
+          "peakEstimate": 4933,
+          "lead": 4348,
+          "peakLead": 4933,
+          "firstArms": 26257,
+          "compensatedArms": 26251,
+          "samples": 26256,
+          "clipped": 11327,
+          "earlySignals": 0,
+          "maxExcess": 20603,
+          "guardRearms": 0,
+          "tailWaits": 10487,
+          "tailTicks": 15363743,
+          "maxTailTicks": 4430,
+          "frequency": 10000000
+        },
+        "r3": {
+          "planned": 26257,
+          "entries": 26257,
+          "overdue": 9,
+          "extensions": 427,
+          "repayments": 50,
+          "repaid_ticks": 75245,
+          "peak_debt_ticks": 9733,
+          "end_debt_ticks": 0,
+          "max_wake_late_ticks": 16351,
+          "frequency": 10000000
+        },
+        "p01": "PASS",
+        "p02_p03_p04_p1": {
+          "endpoint_rate_hz": 767999.901902632,
+          "fitted_rate_hz": 767999.8299969173,
+          "end_phase_ms": 0.004466666662693024,
+          "gap_ms": {
+            "p50": 1.3322,
+            "p95": 1.776,
+            "p99": 2.0029,
+            "p100": 2.8272,
+            "mean": 1.3333335036412857,
+            "count": 26227
+          },
+          "gaps_over_2T": 3,
+          "gaps_under_T_over_2": 0,
+          "abs_interval_error_us": {
+            "p50": 182.4666666666666,
+            "p95": 530.6333333333334,
+            "p99": 669.5666666666666,
+            "p100": 1493.8666666666666,
+            "mean": 196.67908897955033,
+            "count": 26227
+          }
+        },
+        "p02_p03_p04_p2": {
+          "endpoint_rate_hz": 767998.9860843827,
+          "fitted_rate_hz": 767999.5469152052,
+          "end_phase_ms": 0.04616666666269302,
+          "gap_ms": {
+            "p50": 1.33,
+            "p95": 1.7828,
+            "p99": 2.0199,
+            "p100": 2.8423,
+            "mean": 1.3333350936058261,
+            "count": 26227
+          },
+          "gaps_over_2T": 2,
+          "gaps_under_T_over_2": 85,
+          "abs_interval_error_us": {
+            "p50": 182.1666666666666,
+            "p95": 537.5666666666666,
+            "p99": 702.5333333333334,
+            "p100": 1508.9666666666667,
+            "mean": 200.0872650322187,
+            "count": 26227
+          }
+        },
+        "p05_p1_to_p2_ms": {
+          "p50": 0.0159,
+          "p95": 0.0837,
+          "p99": 0.1103,
+          "p100": 0.6644,
+          "mean": 0.033533563367393625,
+          "count": 26228
+        },
+        "p06_resources": {
+          "producer": {
+            "cpu_machine_percent": 0.3816047594761072,
+            "max_sampled_working_bytes": 291450880,
+            "max_sampled_private_bytes": 389025792,
+            "sampled_peak_working_bytes": 543272960,
+            "samples": 37
+          },
+          "receiver": {
+            "cpu_machine_percent": 0.03124249626651098,
+            "max_sampled_working_bytes": 285724672,
+            "max_sampled_private_bytes": 281300992,
+            "sampled_peak_working_bytes": 285724672,
+            "samples": 37
+          }
+        },
+        "raw_sha256": {
+          "ConsumerMeta.txt": "157423fcba8638384ce1df07652093c054a99ba25d4d26d304d4891092af2d02",
+          "HostMeta.txt": "6e11179b77e819325a6b6a7209ac2ad9511f1e8609bc1235fce915e95fd6f9ec",
+          "P0.csv": "03fcfeb33e60044aecdf56b2bf79af3550026173b4395a10bf5a114ebc526a89",
+          "P1.csv": "505caae172a2db703f5af925310006b03327ff6f5adf4b2db870f7206ef44e8c",
+          "P1.pcm": "0a073f4af0225a5c2afface0c31533e256050570ea213420b692d4fdbcfd2d42",
+          "P2.csv": "e369f8823f53a1035a5c51f6eea8c88ad7cf6f9e6d3bf7d1b07f7fe5d0e5fa19",
+          "P2.pcm": "be964e83978315ed1933b40ed0b6a20efb9cdb365179c3073ee4a85c5e4cc975",
+          "P2_spans.csv": "286318970309db2b0e218333afbc664772e8745e8d224963a577533ac2b56b1e",
+          "R3Stats.txt": "96f0ffab89a0919e0022c0d4dfe60d388bb8f3f87f84e05b934302bf699464b5",
+          "RecoveryStats.txt": "c466684dfb10c69dd312021bf93790a13a3be300b35c58024e911ffe0e7eb134",
+          "RepaymentStats.txt": "f76f7fd1dc925bab9d88c7cc0de8af22c244fb6e629493b158b452da93e43eab",
+          "Resources.csv": "645109e3cf3a1e6642cdaf086a0a21ecdd22f8851a62f729186f546c5fb2dc15",
+          "StabilityStats.txt": "cc81b88a6b55311919ae786706e2440cef47169dd146f8cf9a8073f29b0c5ede",
+          "WakeStats.txt": "8d7471574ccb862479a149e4feabb720467cb7be1c106f942794297769919ead"
+        }
+      },
+      "768000-2048": {
+        "negotiation": "PASS",
+        "rate_hz": 768000,
+        "minimum": 512,
+        "preferred": 512,
+        "actual_H": 2048,
+        "actual_S": 2048,
+        "epoch": 2,
+        "first_sequence": 17,
+        "frames_before_connection": 34816,
+        "received_frames": 26855424,
+        "producer_frames": 26890240,
+        "seconds_at_negotiated_rate": 34.968,
+        "seconds_first_to_last_record_p1": 34.9649053,
+        "seconds_first_to_last_record_p2": 34.9649003,
+        "missing_frames": 0,
+        "duplicate_frames": 0,
+        "sample_mismatches_per_channel": [
+          0,
+          0
+        ],
+        "pcm_and_terminal": "PASS",
+        "adaptive_path": "PASS baseline T/8",
+        "wake": {
+          "cap": 5000,
+          "onThreshold": 3333,
+          "offThreshold": 1666,
+          "estimate": 2312,
+          "peakEstimate": 4544,
+          "lead": 2312,
+          "peakLead": 4544,
+          "firstArms": 13129,
+          "compensatedArms": 10439,
+          "samples": 13128,
+          "clipped": 2347,
+          "earlySignals": 0,
+          "maxExcess": 15035,
+          "guardRearms": 0,
+          "tailWaits": 4997,
+          "tailTicks": 7151439,
+          "maxTailTicks": 4398,
+          "frequency": 10000000
+        },
+        "r3": {
+          "planned": 13129,
+          "entries": 13129,
+          "overdue": 0,
+          "extensions": 0,
+          "repayments": 0,
+          "repaid_ticks": 0,
+          "peak_debt_ticks": 0,
+          "end_debt_ticks": 0,
+          "max_wake_late_ticks": 11922,
+          "frequency": 10000000
+        },
+        "p01": "PASS",
+        "p02_p03_p04_p1": {
+          "endpoint_rate_hz": 768009.4017014254,
+          "fitted_rate_hz": 768000.2569616048,
+          "end_phase_ms": -0.428033333337307,
+          "gap_ms": {
+            "p50": 2.6664,
+            "p95": 3.0326,
+            "p99": 3.1885,
+            "p100": 3.8792,
+            "mean": 2.6666340222696765,
+            "count": 13112
+          },
+          "gaps_over_2T": 0,
+          "gaps_under_T_over_2": 0,
+          "abs_interval_error_us": {
+            "p50": 101.6666666666668,
+            "p95": 432.1666666666668,
+            "p99": 608.8333333333333,
+            "p100": 1212.5333333333333,
+            "mean": 140.22414836282286,
+            "count": 13112
+          }
+        },
+        "p02_p03_p04_p2": {
+          "endpoint_rate_hz": 768009.5115271929,
+          "fitted_rate_hz": 768000.4151495562,
+          "end_phase_ms": -0.433033333337307,
+          "gap_ms": {
+            "p50": 2.6647,
+            "p95": 3.0369,
+            "p99": 3.194,
+            "p100": 3.8979,
+            "mean": 2.6666336409395974,
+            "count": 13112
+          },
+          "gaps_over_2T": 0,
+          "gaps_under_T_over_2": 0,
+          "abs_interval_error_us": {
+            "p50": 104.43333333333321,
+            "p95": 436.9333333333332,
+            "p99": 625.0333333333332,
+            "p100": 1257.5666666666668,
+            "mean": 144.49264541387026,
+            "count": 13112
+          }
+        },
+        "p05_p1_to_p2_ms": {
+          "p50": 0.0176,
+          "p95": 0.0989,
+          "p99": 0.1224,
+          "p100": 1.0634,
+          "mean": 0.03909983222756044,
+          "count": 13113
+        },
+        "p06_resources": {
+          "producer": {
+            "cpu_machine_percent": 0.16066803168322172,
+            "max_sampled_working_bytes": 289816576,
+            "max_sampled_private_bytes": 386613248,
+            "sampled_peak_working_bytes": 541618176,
+            "samples": 37
+          },
+          "receiver": {
+            "cpu_machine_percent": 0.022315004974096726,
+            "max_sampled_working_bytes": 284635136,
+            "max_sampled_private_bytes": 279687168,
+            "sampled_peak_working_bytes": 284635136,
+            "samples": 37
+          }
+        },
+        "raw_sha256": {
+          "ConsumerMeta.txt": "ecc4604c32d16716be7beedcdd59e494b4dce5c8498f780189e84e14832ac63c",
+          "HostMeta.txt": "9594e5ba6e69ad3d34a4c90339d3c16f574665d49949de2b815ebd93fb521ae8",
+          "P0.csv": "1aef9536fd3711e3573666ce921315f5723fc4bc641319006f936d5ad280ee4f",
+          "P1.csv": "4c8e3cee4e718ce69c0891c33fce3e4af145e627c183c646426abd43ea84c7df",
+          "P1.pcm": "8fc1d6f744f4337345b925f7008b4e16f6adfe6e6e3c2236e3ab806c8676d936",
+          "P2.csv": "117236ba44cc576ba46f90586c372b30903cd93fa1f9e4dfba3cf3bee58107f4",
+          "P2.pcm": "5518c3bf9cd2dc79321e84a449ecbef8a990d8240aa8cf95a95341e6db2bdd75",
+          "P2_spans.csv": "25be99b227d7222db051bcf79556f776f52c61f7b7040084d9e04ef07936bb00",
+          "R3Stats.txt": "4864b4c2c28e1424dac1ff9fd7a810c71ea6c8f1046d3e550bf04427d64f71ec",
+          "RecoveryStats.txt": "c466684dfb10c69dd312021bf93790a13a3be300b35c58024e911ffe0e7eb134",
+          "RepaymentStats.txt": "f76f7fd1dc925bab9d88c7cc0de8af22c244fb6e629493b158b452da93e43eab",
+          "Resources.csv": "5cb3b4522110a8b04703bec9ff63361bbc7fc105d5c30d51962e08585e2fdee4",
+          "StabilityStats.txt": "cc81b88a6b55311919ae786706e2440cef47169dd146f8cf9a8073f29b0c5ede",
+          "WakeStats.txt": "5e8994181063a6a9e883747b286c0f0d81b059a1e496358cabdccc0daf67b3a1"
+        }
+      }
+    }
+  },
+  "reused_32f_trials": {
+    "raw_directory": "Run-20261218-142654",
+    "results": {
+      "705600": {
+        "negotiation": "PASS",
+        "rate_hz": 705600,
+        "minimum": 470,
+        "preferred": 470,
+        "actual_H": 470,
+        "actual_S": 470,
+        "epoch": 1,
+        "first_sequence": 55,
+        "frames_before_connection": 25850,
+        "received_frames": 24672180,
+        "producer_frames": 24698030,
+        "seconds_at_negotiated_rate": 34.96624149659864,
+        "seconds_first_to_last_record_p1": 34.9653583,
+        "seconds_first_to_last_record_p2": 34.9653577,
+        "missing_frames": 0,
+        "duplicate_frames": 0,
+        "sample_mismatches_per_channel": [
+          0,
+          0
+        ],
+        "pcm_and_terminal": "PASS",
+        "adaptive_path": "PASS baseline T/8",
+        "wake": {
+          "cap": 3330,
+          "onThreshold": 832,
+          "offThreshold": 416,
+          "estimate": 2648,
+          "peakEstimate": 3327,
+          "lead": 2648,
+          "peakLead": 3327,
+          "firstArms": 52431,
+          "compensatedArms": 52426,
+          "samples": 52431,
+          "clipped": 26100,
+          "earlySignals": 0,
+          "maxExcess": 19339,
+          "guardRearms": 0,
+          "tailWaits": 18263,
+          "tailTicks": 18731802,
+          "maxTailTicks": 3473,
+          "frequency": 10000000
+        },
+        "r3": {
+          "planned": 52548,
+          "entries": 52548,
+          "overdue": 1022,
+          "extensions": 4114,
+          "repayments": 6585,
+          "repaid_ticks": 5092110,
+          "peak_debt_ticks": 301572,
+          "end_debt_ticks": 0,
+          "max_wake_late_ticks": 16972,
+          "frequency": 10000000
+        },
+        "p01": "PASS",
+        "p02_p03_p04_p1": {
+          "endpoint_rate_hz": 705604.3810081591,
+          "fitted_rate_hz": 705497.1417575687,
+          "end_phase_ms": -0.2170968253970146,
+          "gap_ms": {
+            "p50": 0.6121,
+            "p95": 0.9823,
+            "p99": 1.1878,
+            "p100": 2.3672,
+            "mean": 0.6660956375135733,
+            "count": 52493
+          },
+          "gaps_over_2T": 151,
+          "gaps_under_T_over_2": 0,
+          "abs_interval_error_us": {
+            "p50": 146.39977324263037,
+            "p95": 329.2002267573696,
+            "p99": 521.7002267573696,
+            "p100": 1701.10022675737,
+            "mean": 140.36185054454728,
+            "count": 52493
+          }
+        },
+        "p02_p03_p04_p2": {
+          "endpoint_rate_hz": 705604.3931162186,
+          "fitted_rate_hz": 705496.9176295556,
+          "end_phase_ms": -0.21769682539701463,
+          "gap_ms": {
+            "p50": 0.6149,
+            "p95": 0.9968,
+            "p99": 1.2019,
+            "p100": 2.6007,
+            "mean": 0.6660956260834778,
+            "count": 52493
+          },
+          "gaps_over_2T": 189,
+          "gaps_under_T_over_2": 376,
+          "abs_interval_error_us": {
+            "p50": 151.49977324263037,
+            "p95": 344.0002267573696,
+            "p99": 547.2002267573696,
+            "p100": 1934.60022675737,
+            "mean": 144.6205251986303,
+            "count": 52493
+          }
+        },
+        "p05_p1_to_p2_ms": {
+          "p50": 0.0078,
+          "p95": 0.0369,
+          "p99": 0.0726,
+          "p100": 1.4971,
+          "mean": 0.013631331199756161,
+          "count": 52494
+        },
+        "p06_resources": {
+          "producer": {
+            "cpu_machine_percent": 0.3682772248759038,
+            "max_sampled_working_bytes": 272048128,
+            "max_sampled_private_bytes": 263344128,
+            "sampled_peak_working_bytes": 272068608,
+            "samples": 37
+          },
+          "receiver": {
+            "cpu_machine_percent": 0.03794371754701515,
+            "max_sampled_working_bytes": 266223616,
+            "max_sampled_private_bytes": 262033408,
+            "sampled_peak_working_bytes": 266223616,
+            "samples": 37
+          }
+        },
+        "raw_sha256": {
+          "ConsumerMeta.txt": "33331daabb9cc4229330d027a9a50363d8a706c0aa26371b6fd2491348150309",
+          "HostMeta.txt": "e6063737234266cff5f453559a473d680b3b3ad96e210314b2b36fff4b9e0258",
+          "P0.csv": "3bab13065ffb27aeb747764e007487ff5f507b5a4de77ef36e6cd29e81b36307",
+          "P1.csv": "2e05ed7d8d1140525c4c59c2c8a6bb4beac732e4d9d0fb0a2310190161a17c3f",
+          "P1.pcm": "12b1101cb0773ca542f152037135fac8a8f5af490371b67baea227464bc11bb1",
+          "P2.csv": "5d104555de8959100888314d1ccb5a2a5563db571df9e2c99b8c8f259cd41d7a",
+          "P2.pcm": "9734d721d280bc6cd4407f63101fb5c8caff635e38eedd5a90b1d5290b5c02f9",
+          "P2_spans.csv": "493bf6b60c59a304e5cb194d2ec2e39f4f8bb5016865767d128f4eddc5e1c300",
+          "R3Stats.txt": "21e6f4b79458aa6d9e16dc9bcf7d1af9aa22dafda36e0921027fa6182f979668",
+          "RecoveryStats.txt": "c466684dfb10c69dd312021bf93790a13a3be300b35c58024e911ffe0e7eb134",
+          "RepaymentStats.txt": "f76f7fd1dc925bab9d88c7cc0de8af22c244fb6e629493b158b452da93e43eab",
+          "Resources.csv": "34322a580af6d8862693e2a15a7e9b8611db77d8854309f3b761b13d13beed59",
+          "StabilityStats.txt": "cc81b88a6b55311919ae786706e2440cef47169dd146f8cf9a8073f29b0c5ede",
+          "WakeStats.txt": "a2d7cc25d09211897b93875bbf34b0d72b0d52cf39a99d24b500ca536432bb67"
+        }
+      },
+      "768000": {
+        "negotiation": "PASS",
+        "rate_hz": 768000,
+        "minimum": 512,
+        "preferred": 512,
+        "actual_H": 512,
+        "actual_S": 512,
+        "epoch": 2,
+        "first_sequence": 58,
+        "frames_before_connection": 29696,
+        "received_frames": 26860544,
+        "producer_frames": 26890240,
+        "seconds_at_negotiated_rate": 34.974666666666664,
+        "seconds_first_to_last_record_p1": 34.9736226,
+        "seconds_first_to_last_record_p2": 34.9735519,
+        "missing_frames": 0,
+        "duplicate_frames": 0,
+        "sample_mismatches_per_channel": [
+          0,
+          0
+        ],
+        "pcm_and_terminal": "PASS",
+        "adaptive_path": "PASS baseline T/8",
+        "wake": {
+          "cap": 3333,
+          "onThreshold": 833,
+          "offThreshold": 416,
+          "estimate": 2945,
+          "peakEstimate": 3330,
+          "lead": 2945,
+          "peakLead": 3330,
+          "firstArms": 51834,
+          "compensatedArms": 51831,
+          "samples": 51833,
+          "clipped": 37416,
+          "earlySignals": 0,
+          "maxExcess": 20753,
+          "guardRearms": 0,
+          "tailWaits": 12576,
+          "tailTicks": 10916950,
+          "maxTailTicks": 3488,
+          "frequency": 10000000
+        },
+        "r3": {
+          "planned": 52519,
+          "entries": 52519,
+          "overdue": 4880,
+          "extensions": 10270,
+          "repayments": 31811,
+          "repaid_ticks": 24875043,
+          "peak_debt_ticks": 983273,
+          "end_debt_ticks": 0,
+          "max_wake_late_ticks": 17529,
+          "frequency": 10000000
+        },
+        "p01": "PASS",
+        "p02_p03_p04_p1": {
+          "endpoint_rate_hz": 768008.2874800622,
+          "fitted_rate_hz": 768670.4759519784,
+          "end_phase_ms": -0.3774,
+          "gap_ms": {
+            "p50": 0.5844,
+            "p95": 1.1599,
+            "p99": 1.2704,
+            "p100": 2.4076,
+            "mean": 0.6666594727511866,
+            "count": 52461
+          },
+          "gaps_over_2T": 297,
+          "gaps_under_T_over_2": 0,
+          "abs_interval_error_us": {
+            "p50": 118.4666666666667,
+            "p95": 493.2333333333333,
+            "p99": 603.7333333333333,
+            "p100": 1740.9333333333332,
+            "mean": 156.57129168969968,
+            "count": 52461
+          }
+        },
+        "p02_p03_p04_p2": {
+          "endpoint_rate_hz": 768009.8400300028,
+          "fitted_rate_hz": 768670.5363806243,
+          "end_phase_ms": -0.4481,
+          "gap_ms": {
+            "p50": 0.5863,
+            "p95": 1.1656,
+            "p99": 1.2763,
+            "p100": 2.4095,
+            "mean": 0.6666581250833953,
+            "count": 52461
+          },
+          "gaps_over_2T": 314,
+          "gaps_under_T_over_2": 1176,
+          "abs_interval_error_us": {
+            "p50": 123.1333333333333,
+            "p95": 505.4333333333333,
+            "p99": 637.4333333333333,
+            "p100": 1742.8333333333333,
+            "mean": 163.8286962378402,
+            "count": 52461
+          }
+        },
+        "p05_p1_to_p2_ms": {
+          "p50": 0.0109,
+          "p95": 0.0593,
+          "p99": 0.0974,
+          "p100": 0.6966,
+          "mean": 0.021172084556440852,
+          "count": 52462
+        },
+        "p06_resources": {
+          "producer": {
+            "cpu_machine_percent": 0.3190783577275875,
+            "max_sampled_working_bytes": 294600704,
+            "max_sampled_private_bytes": 390627328,
+            "sampled_peak_working_bytes": 546418688,
+            "samples": 37
+          },
+          "receiver": {
+            "cpu_machine_percent": 0.044626344757777554,
+            "max_sampled_working_bytes": 288702464,
+            "max_sampled_private_bytes": 284545024,
+            "sampled_peak_working_bytes": 288702464,
+            "samples": 37
+          }
+        },
+        "raw_sha256": {
+          "ConsumerMeta.txt": "c121f60928fb58cabeec47e9fabc0f8b2d5c70fbd8791b2a7fa883d282db2704",
+          "HostMeta.txt": "410805e5e96fff19d1293957dcc4db12672951b0b0424b6514567eb81406d6d6",
+          "P0.csv": "5cfbd784701ce99485798f2c04b20b671dc4d131a82d48c12f9b8f6148f99c38",
+          "P1.csv": "3e48d6fff6feddb71d79060e256f0268ba66d57dea15bd93ddd2e2f5edf2903a",
+          "P1.pcm": "8fc1d6f744f4337345b925f7008b4e16f6adfe6e6e3c2236e3ab806c8676d936",
+          "P2.csv": "5cb970c1bbf7672e3e36b6707f964ba3ff746201951c13290f576bdc202d07dc",
+          "P2.pcm": "0911ea14b5de7f9f3ff44894e342a3fe4c15ccba9de2e0ba3b8cf36607122d82",
+          "P2_spans.csv": "05af19f16042a597777f18317394c47c15f93bbea4e94a9e944d96e8b765db8b",
+          "R3Stats.txt": "7b863c51a80b38d2bd2876defbea1f53a77133e7fcc2a53d5cdc293274178e67",
+          "RecoveryStats.txt": "c466684dfb10c69dd312021bf93790a13a3be300b35c58024e911ffe0e7eb134",
+          "RepaymentStats.txt": "f76f7fd1dc925bab9d88c7cc0de8af22c244fb6e629493b158b452da93e43eab",
+          "Resources.csv": "58b23f9ed51787939f5a340269aba1d053f46fb998b9af3284f3902b4fdc6df9",
+          "StabilityStats.txt": "cc81b88a6b55311919ae786706e2440cef47169dd146f8cf9a8073f29b0c5ede",
+          "WakeStats.txt": "a95d92da405289663316c41c3d93176c5cdbb2b6a3c15675d5f2a53298a4d716"
+        }
+      }
+    }
+  },
+  "failed_32f_attempt": {
+    "raw_directory": "Run-20261218-142613/705600",
+    "start_return": -999,
+    "raw_sha256": {
+      "ConsumerMeta.txt": "52762ac965d265279d02dcc8fa03f5a69f1d3da8c5226e4972ad4660ea254b7b",
+      "HostMeta.txt": "36905abff01abfe0f3773982700221624ea32eea79c1e7939d55706788b0c9e7",
+      "P0.csv": "0950c5928827bbcf291081f3a61ba7ffec56c29f509cb4d358e2b4b51e3b5242",
+      "P1.csv": "f789bd3a7c3d1348b5258842e65647afb070dfd4eab5b3c1e05cbc9d60dcbece",
+      "P1.pcm": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "R3Stats.txt": "525ac1f08e3e6943fe4796996a30f988a83ffb076e2c21db61f5e5d210265c64",
+      "RecoveryStats.txt": "c466684dfb10c69dd312021bf93790a13a3be300b35c58024e911ffe0e7eb134",
+      "RepaymentStats.txt": "f76f7fd1dc925bab9d88c7cc0de8af22c244fb6e629493b158b452da93e43eab",
+      "Resources.csv": "278ba5906e08f28945f59bd523065e6daaaf465f9b8b25530b1eeb859fd12e35",
+      "StabilityStats.txt": "cc81b88a6b55311919ae786706e2440cef47169dd146f8cf9a8073f29b0c5ede",
+      "WakeStats.txt": "d4ce62de0cf87557c83cfcf7cf135003e48974d5afade38e677434263197d5fb"
+    }
+  }
+}
