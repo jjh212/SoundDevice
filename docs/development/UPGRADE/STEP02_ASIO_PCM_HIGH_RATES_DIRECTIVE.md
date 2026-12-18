@@ -8,6 +8,8 @@ English | [한국어](STEP02_ASIO_PCM_HIGH_RATES_DIRECTIVE_KO.md)
 
 Negotiate stereo PCM32LE at 705600 Hz and 768000 Hz over ASIO and preserve sample values and channel order. Extend `canSampleRate` and `setSampleRate` in `NativeDriver.cpp` and the allowed rate list in `CaptureCore.h` together. Reuse the existing buffer calculation and transport format. Round-half-up conversion from 32 frames at 48 kHz gives **470f at 705600 Hz** and **512f at 768000 Hz**. Keep `S=H` during normal delivery and verify buffer creation, queue capacity, and the last frame at normal stop. This change covers ASIO PCM and the necessary test tools.
 
+The product change is limited to accepting the two rates through the existing ASIO negotiation path. Use the existing adaptive parameter selection, scheduling policies, and PCM transport. Reuse ASIO results from the same candidate and test conditions in the combined PCM verdict with the three Windows paths.
+
 ## Verification and submission
 
 1. Record the requested and actual `getSampleRate` values, the minimum, preferred, and actual H, and the channel format at each new rate. Have the independent receiver verify and record the actual record rate and use that rate in any WAV header. Base the receiver's verdict on the first delivered record's actual position and sequence. Check start, stop, restart, and session boundaries.
