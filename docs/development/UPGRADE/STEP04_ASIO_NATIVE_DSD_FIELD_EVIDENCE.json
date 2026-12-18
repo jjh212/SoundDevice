@@ -1,0 +1,1637 @@
+{
+  "source": "2942f0a6891ae8e88edfbb80ec755c18aeb79f82",
+  "candidate_artifact_sha256": {
+    "SoundDeviceAsio.dll": "885980AAB6E5334554F91AB56F717E69397DEB68E545776F9E0F7CAE6E9A058F",
+    "MeasureHost.exe": "26ABC7F28778FA963475FBC5586D7F9F09B18212F0F6FAB0123963D429815F9C",
+    "MeasureConsumer.exe": "3CBDA15F89D1BF30B5E2815DE7E0BC1F100D90B6A05557E6DAD8F88623D6B4AD"
+  },
+  "raw_run_directory": "Run-20261218-155937",
+  "frequency_basis": "record QPC frequency",
+  "trials": {
+    "DSD128/5644800": {
+      "verdict": "PASS",
+      "rate_hz": 5644800,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 3760,
+      "preferred": 3760,
+      "max": 32768,
+      "epoch": 1,
+      "H": 3760,
+      "S": 3760,
+      "bytes_per_block": 940,
+      "bits_per_channel_per_block": 3760,
+      "first_bit": 116560,
+      "first_sequence": 31,
+      "produced_bits_per_channel": 197610560,
+      "received_bits_per_channel": 197494000,
+      "received_bytes_stereo": 49373500,
+      "receive_seconds_qpc": 34.9860739,
+      "p1_seconds_qpc": 34.9860757,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52524,
+        "gaps_over_2T": 157,
+        "gap_p99_ms": 1.2262,
+        "gap_max_ms": 1.6981,
+        "absolute_interval_error_p99_us": 560.1002267573696
+      },
+      "p2_cadence": {
+        "observations": 52524,
+        "gaps_over_2T": 174,
+        "gap_p99_ms": 1.2347,
+        "gap_max_ms": 1.8877,
+        "absolute_interval_error_p99_us": 571.2002267573696
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3330,
+        "onThreshold": 832,
+        "offThreshold": 416,
+        "estimate": 2912,
+        "peakEstimate": 3327,
+        "lead": 2912,
+        "peakLead": 3327,
+        "firstArms": 52460,
+        "compensatedArms": 52456,
+        "samples": 52459,
+        "clipped": 30688,
+        "earlySignals": 0,
+        "maxExcess": 15270,
+        "guardRearms": 0,
+        "tailWaits": 16590,
+        "tailTicks": 15534076,
+        "maxTailTicks": 3492,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52555,
+        "entries": 52555,
+        "overdue": 2292,
+        "extensions": 6815,
+        "repayments": 15129,
+        "repaid_ticks": 11666463,
+        "peak_debt_ticks": 259628,
+        "end_debt_ticks": 0,
+        "max_wake_late_ticks": 12063,
+        "frequency": 10000000
+      }
+    },
+    "DSD128/6144000": {
+      "verdict": "PASS",
+      "rate_hz": 6144000,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 4096,
+      "preferred": 4096,
+      "max": 32768,
+      "epoch": 2,
+      "H": 4096,
+      "S": 4096,
+      "bytes_per_block": 1024,
+      "bits_per_channel_per_block": 4096,
+      "first_bit": 98304,
+      "first_sequence": 24,
+      "produced_bits_per_channel": 215068672,
+      "received_bits_per_channel": 214970368,
+      "received_bytes_stereo": 53742592,
+      "receive_seconds_qpc": 34.9879358,
+      "p1_seconds_qpc": 34.9879401,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52482,
+        "gaps_over_2T": 254,
+        "gap_p99_ms": 1.2582,
+        "gap_max_ms": 2.3693,
+        "absolute_interval_error_p99_us": 591.5333333333333
+      },
+      "p2_cadence": {
+        "observations": 52482,
+        "gaps_over_2T": 280,
+        "gap_p99_ms": 1.2662,
+        "gap_max_ms": 3.0221,
+        "absolute_interval_error_p99_us": 607.7333333333333
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3333,
+        "onThreshold": 833,
+        "offThreshold": 416,
+        "estimate": 2517,
+        "peakEstimate": 3330,
+        "lead": 2517,
+        "peakLead": 3330,
+        "firstArms": 52282,
+        "compensatedArms": 52278,
+        "samples": 52281,
+        "clipped": 31748,
+        "earlySignals": 0,
+        "maxExcess": 19586,
+        "guardRearms": 0,
+        "tailWaits": 16488,
+        "tailTicks": 14661935,
+        "maxTailTicks": 3494,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52506,
+        "entries": 52506,
+        "overdue": 3814,
+        "extensions": 7783,
+        "repayments": 25007,
+        "repaid_ticks": 19605295,
+        "peak_debt_ticks": 751092,
+        "end_debt_ticks": 0,
+        "max_wake_late_ticks": 17029,
+        "frequency": 10000000
+      }
+    },
+    "DSD16/705600": {
+      "verdict": "PASS",
+      "rate_hz": 705600,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 472,
+      "preferred": 472,
+      "max": 32768,
+      "epoch": 1,
+      "H": 472,
+      "S": 472,
+      "bytes_per_block": 118,
+      "bits_per_channel_per_block": 472,
+      "first_bit": 6608,
+      "first_sequence": 14,
+      "produced_bits_per_channel": 24699288,
+      "received_bits_per_channel": 24692680,
+      "received_bytes_stereo": 6173170,
+      "receive_seconds_qpc": 34.9948459,
+      "p1_seconds_qpc": 34.9947818,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52314,
+        "gaps_over_2T": 128,
+        "gap_p99_ms": 1.2254,
+        "gap_max_ms": 2.1525,
+        "absolute_interval_error_p99_us": 556.4657596371883
+      },
+      "p2_cadence": {
+        "observations": 52314,
+        "gaps_over_2T": 140,
+        "gap_p99_ms": 1.2344,
+        "gap_max_ms": 2.1503,
+        "absolute_interval_error_p99_us": 570.8657596371883
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3344,
+        "onThreshold": 836,
+        "offThreshold": 418,
+        "estimate": 2980,
+        "peakEstimate": 3341,
+        "lead": 2980,
+        "peakLead": 3341,
+        "firstArms": 52176,
+        "compensatedArms": 52171,
+        "samples": 52176,
+        "clipped": 29808,
+        "earlySignals": 0,
+        "maxExcess": 17355,
+        "guardRearms": 0,
+        "tailWaits": 16813,
+        "tailTicks": 15814149,
+        "maxTailTicks": 3494,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52328,
+        "entries": 52328,
+        "overdue": 2060,
+        "extensions": 6612,
+        "repayments": 13535,
+        "repaid_ticks": 10523658,
+        "peak_debt_ticks": 451103,
+        "end_debt_ticks": 0,
+        "max_wake_late_ticks": 14846,
+        "frequency": 10000000
+      }
+    },
+    "DSD16/768000": {
+      "verdict": "PASS",
+      "rate_hz": 768000,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 512,
+      "preferred": 512,
+      "max": 32768,
+      "epoch": 2,
+      "H": 512,
+      "S": 512,
+      "bytes_per_block": 128,
+      "bits_per_channel_per_block": 512,
+      "first_bit": 5632,
+      "first_sequence": 11,
+      "produced_bits_per_channel": 26877440,
+      "received_bits_per_channel": 26871808,
+      "received_bytes_stereo": 6717952,
+      "receive_seconds_qpc": 35.0016957,
+      "p1_seconds_qpc": 35.0016514,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52483,
+        "gaps_over_2T": 284,
+        "gap_p99_ms": 1.2678,
+        "gap_max_ms": 2.3111,
+        "absolute_interval_error_p99_us": 601.1333333333333
+      },
+      "p2_cadence": {
+        "observations": 52483,
+        "gaps_over_2T": 310,
+        "gap_p99_ms": 1.2792,
+        "gap_max_ms": 3.0041,
+        "absolute_interval_error_p99_us": 629.8333333333333
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3333,
+        "onThreshold": 833,
+        "offThreshold": 416,
+        "estimate": 3246,
+        "peakEstimate": 3330,
+        "lead": 3246,
+        "peakLead": 3330,
+        "firstArms": 52038,
+        "compensatedArms": 52034,
+        "samples": 52037,
+        "clipped": 33804,
+        "earlySignals": 0,
+        "maxExcess": 20462,
+        "guardRearms": 0,
+        "tailWaits": 14894,
+        "tailTicks": 13628133,
+        "maxTailTicks": 3479,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52494,
+        "entries": 52494,
+        "overdue": 4070,
+        "extensions": 8364,
+        "repayments": 26527,
+        "repaid_ticks": 20744042,
+        "peak_debt_ticks": 1148885,
+        "end_debt_ticks": 131186,
+        "max_wake_late_ticks": 17278,
+        "frequency": 10000000
+      }
+    },
+    "DSD256/11289600": {
+      "verdict": "PASS",
+      "rate_hz": 11289600,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 7528,
+      "preferred": 7528,
+      "max": 32768,
+      "epoch": 1,
+      "H": 7528,
+      "S": 7528,
+      "bytes_per_block": 1882,
+      "bits_per_channel_per_block": 7528,
+      "first_bit": 331232,
+      "first_sequence": 44,
+      "produced_bits_per_channel": 395257640,
+      "received_bits_per_channel": 394926408,
+      "received_bytes_stereo": 98731602,
+      "receive_seconds_qpc": 34.9808877,
+      "p1_seconds_qpc": 34.9808659,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52460,
+        "gaps_over_2T": 244,
+        "gap_p99_ms": 1.2478,
+        "gap_max_ms": 2.3345,
+        "absolute_interval_error_p99_us": 580.9916099773242
+      },
+      "p2_cadence": {
+        "observations": 52460,
+        "gaps_over_2T": 281,
+        "gap_p99_ms": 1.2589,
+        "gap_max_ms": 4.7011,
+        "absolute_interval_error_p99_us": 611.1916099773242
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3334,
+        "onThreshold": 833,
+        "offThreshold": 416,
+        "estimate": 2878,
+        "peakEstimate": 3331,
+        "lead": 2878,
+        "peakLead": 3331,
+        "firstArms": 52179,
+        "compensatedArms": 52175,
+        "samples": 52179,
+        "clipped": 33231,
+        "earlySignals": 0,
+        "maxExcess": 18826,
+        "guardRearms": 0,
+        "tailWaits": 15363,
+        "tailTicks": 13600434,
+        "maxTailTicks": 3587,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52504,
+        "entries": 52504,
+        "overdue": 2809,
+        "extensions": 7787,
+        "repayments": 18821,
+        "repaid_ticks": 14570781,
+        "peak_debt_ticks": 430978,
+        "end_debt_ticks": 0,
+        "max_wake_late_ticks": 16629,
+        "frequency": 10000000
+      }
+    },
+    "DSD256/12288000": {
+      "verdict": "PASS",
+      "rate_hz": 12288000,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 8192,
+      "preferred": 8192,
+      "max": 32768,
+      "epoch": 2,
+      "H": 8192,
+      "S": 8192,
+      "bytes_per_block": 2048,
+      "bits_per_channel_per_block": 8192,
+      "first_bit": 368640,
+      "first_sequence": 45,
+      "produced_bits_per_channel": 430022656,
+      "received_bits_per_channel": 429654016,
+      "received_bytes_stereo": 107413504,
+      "receive_seconds_qpc": 34.9829608,
+      "p1_seconds_qpc": 34.9829618,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52447,
+        "gaps_over_2T": 300,
+        "gap_p99_ms": 1.2744,
+        "gap_max_ms": 1.8139,
+        "absolute_interval_error_p99_us": 607.7333333333333
+      },
+      "p2_cadence": {
+        "observations": 52447,
+        "gaps_over_2T": 319,
+        "gap_p99_ms": 1.2815,
+        "gap_max_ms": 2.01,
+        "absolute_interval_error_p99_us": 633.3333333333333
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3333,
+        "onThreshold": 833,
+        "offThreshold": 416,
+        "estimate": 3329,
+        "peakEstimate": 3330,
+        "lead": 3329,
+        "peakLead": 3330,
+        "firstArms": 52012,
+        "compensatedArms": 52006,
+        "samples": 52011,
+        "clipped": 34930,
+        "earlySignals": 0,
+        "maxExcess": 17900,
+        "guardRearms": 0,
+        "tailWaits": 14174,
+        "tailTicks": 12656306,
+        "maxTailTicks": 3480,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52492,
+        "entries": 52492,
+        "overdue": 4304,
+        "extensions": 8940,
+        "repayments": 28430,
+        "repaid_ticks": 22223278,
+        "peak_debt_ticks": 520447,
+        "end_debt_ticks": 183921,
+        "max_wake_late_ticks": 14606,
+        "frequency": 10000000
+      }
+    },
+    "DSD32/1411200": {
+      "verdict": "PASS",
+      "rate_hz": 1411200,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 944,
+      "preferred": 944,
+      "max": 32768,
+      "epoch": 1,
+      "H": 944,
+      "S": 944,
+      "bytes_per_block": 236,
+      "bits_per_channel_per_block": 944,
+      "first_bit": 11328,
+      "first_sequence": 12,
+      "produced_bits_per_channel": 49394800,
+      "received_bits_per_channel": 49383472,
+      "received_bytes_stereo": 12345868,
+      "receive_seconds_qpc": 34.9931537,
+      "p1_seconds_qpc": 34.993134,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52312,
+        "gaps_over_2T": 205,
+        "gap_p99_ms": 1.2407,
+        "gap_max_ms": 2.1389,
+        "absolute_interval_error_p99_us": 571.7657596371882
+      },
+      "p2_cadence": {
+        "observations": 52312,
+        "gaps_over_2T": 241,
+        "gap_p99_ms": 1.251,
+        "gap_max_ms": 2.1394,
+        "absolute_interval_error_p99_us": 598.0657596371882
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3344,
+        "onThreshold": 836,
+        "offThreshold": 418,
+        "estimate": 2390,
+        "peakEstimate": 3341,
+        "lead": 2390,
+        "peakLead": 3341,
+        "firstArms": 52042,
+        "compensatedArms": 52038,
+        "samples": 52042,
+        "clipped": 30628,
+        "earlySignals": 0,
+        "maxExcess": 17393,
+        "guardRearms": 0,
+        "tailWaits": 16321,
+        "tailTicks": 15571023,
+        "maxTailTicks": 3505,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52324,
+        "entries": 52324,
+        "overdue": 2251,
+        "extensions": 6357,
+        "repayments": 14637,
+        "repaid_ticks": 11397706,
+        "peak_debt_ticks": 468114,
+        "end_debt_ticks": 0,
+        "max_wake_late_ticks": 14695,
+        "frequency": 10000000
+      }
+    },
+    "DSD32/1536000": {
+      "verdict": "PASS",
+      "rate_hz": 1536000,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 1024,
+      "preferred": 1024,
+      "max": 32768,
+      "epoch": 2,
+      "H": 1024,
+      "S": 1024,
+      "bytes_per_block": 256,
+      "bits_per_channel_per_block": 1024,
+      "first_bit": 13312,
+      "first_sequence": 13,
+      "produced_bits_per_channel": 53768192,
+      "received_bits_per_channel": 53754880,
+      "received_bytes_stereo": 13438720,
+      "receive_seconds_qpc": 34.9959208,
+      "p1_seconds_qpc": 34.9958265,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52494,
+        "gaps_over_2T": 327,
+        "gap_p99_ms": 1.2744,
+        "gap_max_ms": 2.4538,
+        "absolute_interval_error_p99_us": 607.7333333333333
+      },
+      "p2_cadence": {
+        "observations": 52494,
+        "gaps_over_2T": 376,
+        "gap_p99_ms": 1.2889,
+        "gap_max_ms": 2.4812,
+        "absolute_interval_error_p99_us": 625.8333333333333
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3333,
+        "onThreshold": 833,
+        "offThreshold": 416,
+        "estimate": 2761,
+        "peakEstimate": 3330,
+        "lead": 2761,
+        "peakLead": 3330,
+        "firstArms": 52349,
+        "compensatedArms": 52346,
+        "samples": 52349,
+        "clipped": 31986,
+        "earlySignals": 0,
+        "maxExcess": 19922,
+        "guardRearms": 0,
+        "tailWaits": 16028,
+        "tailTicks": 14866692,
+        "maxTailTicks": 3481,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52506,
+        "entries": 52507,
+        "overdue": 3047,
+        "extensions": 7519,
+        "repayments": 19748,
+        "repaid_ticks": 15346420,
+        "peak_debt_ticks": 982330,
+        "end_debt_ticks": 0,
+        "max_wake_late_ticks": 17646,
+        "frequency": 10000000
+      }
+    },
+    "DSD512/22579200": {
+      "verdict": "PASS",
+      "rate_hz": 22579200,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 15056,
+      "preferred": 15056,
+      "max": 32768,
+      "epoch": 1,
+      "H": 15056,
+      "S": 15056,
+      "bytes_per_block": 3764,
+      "bits_per_channel_per_block": 15056,
+      "first_bit": 1309872,
+      "first_sequence": 87,
+      "produced_bits_per_channel": 790364720,
+      "received_bits_per_channel": 789054848,
+      "received_bytes_stereo": 197263712,
+      "receive_seconds_qpc": 34.9487277,
+      "p1_seconds_qpc": 34.9487242,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52407,
+        "gaps_over_2T": 122,
+        "gap_p99_ms": 1.2062,
+        "gap_max_ms": 1.8704,
+        "absolute_interval_error_p99_us": 539.3916099773242
+      },
+      "p2_cadence": {
+        "observations": 52407,
+        "gaps_over_2T": 144,
+        "gap_p99_ms": 1.2151,
+        "gap_max_ms": 2.9637,
+        "absolute_interval_error_p99_us": 555.4916099773242
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3334,
+        "onThreshold": 833,
+        "offThreshold": 416,
+        "estimate": 3313,
+        "peakEstimate": 3331,
+        "lead": 3313,
+        "peakLead": 3331,
+        "firstArms": 52407,
+        "compensatedArms": 52402,
+        "samples": 52407,
+        "clipped": 27628,
+        "earlySignals": 0,
+        "maxExcess": 16883,
+        "guardRearms": 0,
+        "tailWaits": 18221,
+        "tailTicks": 17117737,
+        "maxTailTicks": 3487,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52494,
+        "entries": 52494,
+        "overdue": 1438,
+        "extensions": 5625,
+        "repayments": 9406,
+        "repaid_ticks": 7282348,
+        "peak_debt_ticks": 253139,
+        "end_debt_ticks": 28433,
+        "max_wake_late_ticks": 13876,
+        "frequency": 10000000
+      }
+    },
+    "DSD512/24576000": {
+      "verdict": "PASS",
+      "rate_hz": 24576000,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 16384,
+      "preferred": 16384,
+      "max": 32768,
+      "epoch": 2,
+      "H": 16384,
+      "S": 16384,
+      "bytes_per_block": 4096,
+      "bits_per_channel_per_block": 16384,
+      "first_bit": 1130496,
+      "first_sequence": 69,
+      "produced_bits_per_channel": 860356608,
+      "received_bits_per_channel": 859226112,
+      "received_bytes_stereo": 214806528,
+      "receive_seconds_qpc": 34.9613601,
+      "p1_seconds_qpc": 34.961366,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52442,
+        "gaps_over_2T": 234,
+        "gap_p99_ms": 1.2577,
+        "gap_max_ms": 2.0521,
+        "absolute_interval_error_p99_us": 591.0333333333333
+      },
+      "p2_cadence": {
+        "observations": 52442,
+        "gaps_over_2T": 243,
+        "gap_p99_ms": 1.262,
+        "gap_max_ms": 2.0775,
+        "absolute_interval_error_p99_us": 598.5333333333333
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3333,
+        "onThreshold": 833,
+        "offThreshold": 416,
+        "estimate": 2749,
+        "peakEstimate": 3330,
+        "lead": 2749,
+        "peakLead": 3330,
+        "firstArms": 52310,
+        "compensatedArms": 52306,
+        "samples": 52309,
+        "clipped": 32164,
+        "earlySignals": 0,
+        "maxExcess": 19030,
+        "guardRearms": 0,
+        "tailWaits": 15259,
+        "tailTicks": 13916832,
+        "maxTailTicks": 3498,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52511,
+        "entries": 52511,
+        "overdue": 3313,
+        "extensions": 7143,
+        "repayments": 21931,
+        "repaid_ticks": 17084752,
+        "peak_debt_ticks": 347368,
+        "end_debt_ticks": 0,
+        "max_wake_late_ticks": 15831,
+        "frequency": 10000000
+      }
+    },
+    "DSD64/2822400": {
+      "verdict": "PASS",
+      "rate_hz": 2822400,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 1880,
+      "preferred": 1880,
+      "max": 32768,
+      "epoch": 1,
+      "H": 1880,
+      "S": 1880,
+      "bytes_per_block": 470,
+      "bits_per_channel_per_block": 1880,
+      "first_bit": 37600,
+      "first_sequence": 20,
+      "produced_bits_per_channel": 98799640,
+      "received_bits_per_channel": 98762040,
+      "received_bytes_stereo": 24690510,
+      "receive_seconds_qpc": 34.9915505,
+      "p1_seconds_qpc": 34.9915559,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52532,
+        "gaps_over_2T": 200,
+        "gap_p99_ms": 1.2211,
+        "gap_max_ms": 2.3195,
+        "absolute_interval_error_p99_us": 555.0002267573697
+      },
+      "p2_cadence": {
+        "observations": 52532,
+        "gaps_over_2T": 228,
+        "gap_p99_ms": 1.2339,
+        "gap_max_ms": 2.3222,
+        "absolute_interval_error_p99_us": 576.8002267573696
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3330,
+        "onThreshold": 832,
+        "offThreshold": 416,
+        "estimate": 2743,
+        "peakEstimate": 3327,
+        "lead": 2743,
+        "peakLead": 3327,
+        "firstArms": 52330,
+        "compensatedArms": 52326,
+        "samples": 52330,
+        "clipped": 30368,
+        "earlySignals": 0,
+        "maxExcess": 20277,
+        "guardRearms": 0,
+        "tailWaits": 16822,
+        "tailTicks": 15847806,
+        "maxTailTicks": 3488,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52552,
+        "entries": 52552,
+        "overdue": 1783,
+        "extensions": 6110,
+        "repayments": 11745,
+        "repaid_ticks": 9016018,
+        "peak_debt_ticks": 230694,
+        "end_debt_ticks": 0,
+        "max_wake_late_ticks": 17362,
+        "frequency": 10000000
+      }
+    },
+    "DSD64/3072000": {
+      "verdict": "PASS",
+      "rate_hz": 3072000,
+      "sample_type": 32,
+      "encoding": "dsd-lsb1",
+      "min": 2048,
+      "preferred": 2048,
+      "max": 32768,
+      "epoch": 2,
+      "H": 2048,
+      "S": 2048,
+      "bytes_per_block": 512,
+      "bits_per_channel_per_block": 2048,
+      "first_bit": 30720,
+      "first_sequence": 15,
+      "produced_bits_per_channel": 107220992,
+      "received_bits_per_channel": 107190272,
+      "received_bytes_stereo": 26797568,
+      "receive_seconds_qpc": 35.0006313,
+      "p1_seconds_qpc": 35.0005864,
+      "channel_bit_mismatches": [
+        0,
+        0
+      ],
+      "missing_after_connection": 0,
+      "duplicate_after_connection": 0,
+      "normal_terminal": true,
+      "p1_cadence": {
+        "observations": 52338,
+        "gaps_over_2T": 235,
+        "gap_p99_ms": 1.2554,
+        "gap_max_ms": 2.2643,
+        "absolute_interval_error_p99_us": 588.7333333333333
+      },
+      "p2_cadence": {
+        "observations": 52338,
+        "gaps_over_2T": 270,
+        "gap_p99_ms": 1.2648,
+        "gap_max_ms": 2.5758,
+        "absolute_interval_error_p99_us": 614.0333333333333
+      },
+      "adaptive_baseline": true,
+      "adaptive": {
+        "cap": 3333,
+        "onThreshold": 833,
+        "offThreshold": 416,
+        "estimate": 3315,
+        "peakEstimate": 3330,
+        "lead": 3315,
+        "peakLead": 3330,
+        "firstArms": 51959,
+        "compensatedArms": 51955,
+        "samples": 51958,
+        "clipped": 31907,
+        "earlySignals": 0,
+        "maxExcess": 21381,
+        "guardRearms": 0,
+        "tailWaits": 15951,
+        "tailTicks": 15009499,
+        "maxTailTicks": 3476,
+        "frequency": 10000000
+      },
+      "scheduler": {
+        "planned": 52353,
+        "entries": 52353,
+        "overdue": 3589,
+        "extensions": 8103,
+        "repayments": 21797,
+        "repaid_ticks": 16946611,
+        "peak_debt_ticks": 1089024,
+        "end_debt_ticks": 1081593,
+        "max_wake_late_ticks": 18108,
+        "frequency": 10000000
+      }
+    }
+  },
+  "file_sha256": {
+    "Artifacts-After.json": {
+      "bytes": 745,
+      "sha256": "2543F01891EAF64FCDD6BB39C8CFC5F5D8B1C2E1CDFAF63C071E198247D6789A"
+    },
+    "Artifacts-Before.json": {
+      "bytes": 745,
+      "sha256": "2543F01891EAF64FCDD6BB39C8CFC5F5D8B1C2E1CDFAF63C071E198247D6789A"
+    },
+    "DSD128/5644800/ConsumerMeta.txt": {
+      "bytes": 396,
+      "sha256": "18711CF6A156815711C22555839CE999FC99144EA3F8C1A2207B605C7816E4B1"
+    },
+    "DSD128/5644800/HostMeta.txt": {
+      "bytes": 1525,
+      "sha256": "0B0E5FAF61EC80F958FF21BC44C13B1B8626771617D45028D5713C0146884BCE"
+    },
+    "DSD128/5644800/P0.csv": {
+      "bytes": 2955058,
+      "sha256": "4B13301FB118FB17DD86CCDECF205ADCB4A7978958305CCA61080D6D0FD78240"
+    },
+    "DSD128/5644800/P1.csv": {
+      "bytes": 3375559,
+      "sha256": "FFCAC61002B9A39A66F1B16F1FA5B62C340E2EB24CA2024E26E51B9FD8022DF0"
+    },
+    "DSD128/5644800/P1.dsd": {
+      "bytes": 49402640,
+      "sha256": "41BCD889EFCF6456D256F35B21BE30C4A6A31D9E83F9AB889862DF153AF3BA87"
+    },
+    "DSD128/5644800/P2.csv": {
+      "bytes": 2953553,
+      "sha256": "493114949FB3AA93DDA97A1506A636BF3FFD0533CDF797A25431ECDF29FAEB84"
+    },
+    "DSD128/5644800/P2.dsd": {
+      "bytes": 49373500,
+      "sha256": "13A4FF869598350F564F3C574421A5BE40F2D4597E73E7E650B9C62FB95351C9"
+    },
+    "DSD128/5644800/P2_spans.csv": {
+      "bytes": 2026521,
+      "sha256": "D3E59B0A7745742DD8FB00F9C81ED18085D2DCFFA1F6BD1D67D8831A3E88607A"
+    },
+    "DSD128/5644800/R3Stats.txt": {
+      "bytes": 191,
+      "sha256": "D955A2F3B29663514A26712F3ED56B2BAB3BB2DB35E0CB59CC1D5E46AD7ACE12"
+    },
+    "DSD128/5644800/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD128/5644800/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD128/5644800/Resources.csv": {
+      "bytes": 4731,
+      "sha256": "AFDADB310A6765C199CDECC3288504E774AE295CB3724B0178430884B940F452"
+    },
+    "DSD128/5644800/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD128/5644800/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "5EB426FCB51DE218BDCDB093A32A239409C2B39AA1778E24E1E986C9D2ACC67F"
+    },
+    "DSD128/6144000/ConsumerMeta.txt": {
+      "bytes": 396,
+      "sha256": "9E7BCC5456954A5E5011774CE10EE5AE1CA127256A39D3072BF7D0C77E5B8B0C"
+    },
+    "DSD128/6144000/HostMeta.txt": {
+      "bytes": 1524,
+      "sha256": "CA22A1399FD7948D9E61089C79B889885E6D0213ADFA97F783E423E8BF431B09"
+    },
+    "DSD128/6144000/P0.csv": {
+      "bytes": 2954687,
+      "sha256": "0C4A0F5628AB391ACA1F0901BFE13BE945BFEE9A70CC1A5587D036A4E04AD060"
+    },
+    "DSD128/6144000/P1.csv": {
+      "bytes": 3374796,
+      "sha256": "0D19753F825B6031B908382839E104F97634C0ACFE70B48A4DDB059A049C88A7"
+    },
+    "DSD128/6144000/P1.dsd": {
+      "bytes": 53767168,
+      "sha256": "BA76B35071F977F658797CDCEE8E6533FBBCCEF7ACC5E01DB0099A24B9EBFEF7"
+    },
+    "DSD128/6144000/P2.csv": {
+      "bytes": 2953536,
+      "sha256": "7AD8EA5FC3464D784467DD9B8701C3D52A24F2FA4019C77A632BA3D7A1495FE5"
+    },
+    "DSD128/6144000/P2.dsd": {
+      "bytes": 53742592,
+      "sha256": "F9C20EC552E4405549266D0BB41FB35E96C8ED534D63421BE63E2376BA8D3535"
+    },
+    "DSD128/6144000/P2_spans.csv": {
+      "bytes": 2024841,
+      "sha256": "72DACE7DF9E734ECBA0110B9948CC21C920ADABEE0E7DB7B5234D55C7245A3E7"
+    },
+    "DSD128/6144000/R3Stats.txt": {
+      "bytes": 191,
+      "sha256": "425A6D909485778147C0DA95B80725ED08BB51DE180A493BF743C96778D2A3D2"
+    },
+    "DSD128/6144000/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD128/6144000/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD128/6144000/Resources.csv": {
+      "bytes": 4890,
+      "sha256": "E9E411B7D17EE2BB092AA52B94FCBCC7F832DFBC3F49E39B3E44EEDBE17ED42F"
+    },
+    "DSD128/6144000/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD128/6144000/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "E36CC8F19A38B87BFE4C031567A075F498A9C559C48F42294AF3A5F762CF00D6"
+    },
+    "DSD128/console.txt": {
+      "bytes": 480,
+      "sha256": "70DEA6D1CB3CF68B7B2917E55FC934B6D3261764CE91B9E94916746F11BE2B28"
+    },
+    "DSD16/705600/ConsumerMeta.txt": {
+      "bytes": 390,
+      "sha256": "5FB190DB6573EDB957A4AEAF527405339A236FA49DB12BEE07281CC1B977CE4E"
+    },
+    "DSD16/705600/HostMeta.txt": {
+      "bytes": 1505,
+      "sha256": "DEA6AF8DBD0A63E13553817BDE8BA53F73C5A8AF3DC9E03E2BED65E08937EC45"
+    },
+    "DSD16/705600/P0.csv": {
+      "bytes": 2895801,
+      "sha256": "3432EE488694B7CDF1C96FA648BF599060624905C0BB8B685CF46FFE3D552C2D"
+    },
+    "DSD16/705600/P1.csv": {
+      "bytes": 3262156,
+      "sha256": "7213B1097D453261B17256F400B85B2C715B79087E33755E98370A327917A0D6"
+    },
+    "DSD16/705600/P1.dsd": {
+      "bytes": 6174822,
+      "sha256": "8A995F927CB2498A9C4CDFAA916980F750E09DEADCCFA37F10137ED08C29B782"
+    },
+    "DSD16/705600/P2.csv": {
+      "bytes": 2790532,
+      "sha256": "BB475BA59FB501072270D80E78B15211B549F7E7D404E95659DAA0C1B532F10F"
+    },
+    "DSD16/705600/P2.dsd": {
+      "bytes": 6173170,
+      "sha256": "939DE1AF3B7F9747BF749A26039782D21CBCAF7CFFA5AF31FF5B4ACC6C228134"
+    },
+    "DSD16/705600/P2_spans.csv": {
+      "bytes": 1913599,
+      "sha256": "5327D53736B164DC019F23E7F6182F7154A9C03261724F3B8C8999313A3BC6C6"
+    },
+    "DSD16/705600/R3Stats.txt": {
+      "bytes": 191,
+      "sha256": "64830D23C640EAE6631F20191212633385CC572E6C603F541961C44FFA884FD9"
+    },
+    "DSD16/705600/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD16/705600/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD16/705600/Resources.csv": {
+      "bytes": 4714,
+      "sha256": "5669DA25F4E190F1DE68CD5EEC8CE8F340D3C336DC8CEEC7CA29F179F6C5A3D7"
+    },
+    "DSD16/705600/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD16/705600/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "5C55446C1870786D89AAB725344DEEF787D6DB7DACD3E7F93FC4642E8CACCA0C"
+    },
+    "DSD16/768000/ConsumerMeta.txt": {
+      "bytes": 390,
+      "sha256": "5AFA92490574244C1C849890E18A522332085FABA9369F9158CA2E6CD4333CC0"
+    },
+    "DSD16/768000/HostMeta.txt": {
+      "bytes": 1505,
+      "sha256": "BFFA30A4F8E15928AD1FD8013897F3C740BCB6088EA2E22664F20D581F8F867D"
+    },
+    "DSD16/768000/P0.csv": {
+      "bytes": 2906936,
+      "sha256": "2FFC140F034B4E1C56B6FBD5F70550B00857B2C855ACD2FF3BDAAB3C643193E7"
+    },
+    "DSD16/768000/P1.csv": {
+      "bytes": 3274453,
+      "sha256": "9B7060131D531274E135A3CE0C16E73CD20737D088E15CD59D7004E18DD860D3"
+    },
+    "DSD16/768000/P1.dsd": {
+      "bytes": 6719360,
+      "sha256": "19BCA045AC596A55A56EA1DFE8CBAA2A9A0A535856E916B69515E9F1CFB00585"
+    },
+    "DSD16/768000/P2.csv": {
+      "bytes": 2801475,
+      "sha256": "D28C7406A1DD8ED1868998F80A0EFA267A8859813BA0F5A03D4ABB4F328D52CC"
+    },
+    "DSD16/768000/P2.dsd": {
+      "bytes": 6717952,
+      "sha256": "160E78105D6517DDBB37886B9A3025DBB45D92E3A5CC2196D350C171F33F1DC9"
+    },
+    "DSD16/768000/P2_spans.csv": {
+      "bytes": 1919834,
+      "sha256": "53205C3135A9C7B598C1DE645B358DA3C2EE73ECF412C8AA797E68D9DBF001EC"
+    },
+    "DSD16/768000/R3Stats.txt": {
+      "bytes": 197,
+      "sha256": "8F9147D6012EC8B3EA0C09E76770C645C464EA33FF8D065C915A0263D5468028"
+    },
+    "DSD16/768000/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD16/768000/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD16/768000/Resources.csv": {
+      "bytes": 4776,
+      "sha256": "15056B05EF2C554BA75B58745CAAE8EC34AAE5BBF5711C442B1AF796ACF5ED44"
+    },
+    "DSD16/768000/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD16/768000/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "F05A67927D0001151B3A2ED3287ED76BACC557220F46F80882B3EB924C1B1F88"
+    },
+    "DSD16/console.txt": {
+      "bytes": 466,
+      "sha256": "2ABDA3CDB2EB0CBF2C51AAA90273A7808A10FFC9EA33AFD9DF0CF80A05AECDF8"
+    },
+    "DSD256/11289600/ConsumerMeta.txt": {
+      "bytes": 400,
+      "sha256": "CD8E038EB4A2E0BE62A11FB7D34F42612F973A74D2CB68A585BC59CC9304D3CF"
+    },
+    "DSD256/11289600/HostMeta.txt": {
+      "bytes": 1529,
+      "sha256": "2EC78ABD3D7F3E17EFAFD5CE492211E209D1A18707967B65D648B7A76DD02E31"
+    },
+    "DSD256/11289600/P0.csv": {
+      "bytes": 2966941,
+      "sha256": "410E70C1F1D59365E2195B6267E502EB503B40D1A0A5196D7F6A44A9A6C8A7C9"
+    },
+    "DSD256/11289600/P1.csv": {
+      "bytes": 3387034,
+      "sha256": "156D94DEA1599A7901DCB32C4336A0EEB77D6DB28BDA19F99092216C735B066F"
+    },
+    "DSD256/11289600/P1.dsd": {
+      "bytes": 98814410,
+      "sha256": "523586B53BBE4F039BE12D979AF4909DBEA3288CA8A7DD93243EB167B2A6D423"
+    },
+    "DSD256/11289600/P2.csv": {
+      "bytes": 3017220,
+      "sha256": "2B0A0B966B0DBD7F3C0CCF486BD504C5E06DFE96253CE921920C17C44955E053"
+    },
+    "DSD256/11289600/P2.dsd": {
+      "bytes": 98731602,
+      "sha256": "D64A21CBBA9A7318F2F1F12FFF98325E6A96FF60983BE80514ABC9B098524778"
+    },
+    "DSD256/11289600/P2_spans.csv": {
+      "bytes": 2024103,
+      "sha256": "C859DD879BB02B5AFDA9CDD027061197A540C35196A4934B434D900175E8CD23"
+    },
+    "DSD256/11289600/R3Stats.txt": {
+      "bytes": 191,
+      "sha256": "F046F37E1AF514844BD34632C20873215CE7510F82226C859419A63296ABA7D1"
+    },
+    "DSD256/11289600/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD256/11289600/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD256/11289600/Resources.csv": {
+      "bytes": 4971,
+      "sha256": "4D70E5D9580D6C84D20EBF8426416B8D6C28C9B4A720AB62A7F24D7D9DCEB587"
+    },
+    "DSD256/11289600/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD256/11289600/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "037B1C00E9979E100B41A3AEB357577B1B0635282A4328569A5A99AFA2183D46"
+    },
+    "DSD256/12288000/ConsumerMeta.txt": {
+      "bytes": 400,
+      "sha256": "9EB3EA551460ADA200EFF8E3944B20F1AA16E5A0D417C82FA00BCF44C210E1AC"
+    },
+    "DSD256/12288000/HostMeta.txt": {
+      "bytes": 1529,
+      "sha256": "E6A3E3A0B0AC1FB55CE14993E9128E9F954934FF49726F73F87D4A97A579AD8F"
+    },
+    "DSD256/12288000/P0.csv": {
+      "bytes": 2967452,
+      "sha256": "6CD27D493CB021FAD9F2D07B8DAAC8A4C3C78D7BA16BC97E47135B5C267F6DEF"
+    },
+    "DSD256/12288000/P1.csv": {
+      "bytes": 3387449,
+      "sha256": "4E7DA687C3F3935A4CF3A51EC6FCA0B7A4EAA1AFE975BD522DD69F4884816584"
+    },
+    "DSD256/12288000/P1.dsd": {
+      "bytes": 107505664,
+      "sha256": "13746F5218292F8D0B6516428C08343B6D7A7658BBD32070D9629D1E36EB16AF"
+    },
+    "DSD256/12288000/P2.csv": {
+      "bytes": 3017666,
+      "sha256": "EF488F66E2888F254B82B9AE11E72536880F4E73EBB249E3903CD807B2536C91"
+    },
+    "DSD256/12288000/P2.dsd": {
+      "bytes": 107413504,
+      "sha256": "2AC143FF9B520FC75A8D8CD5D77AF5887AEF6C16669878E127D366101D5D6EC2"
+    },
+    "DSD256/12288000/P2_spans.csv": {
+      "bytes": 2023602,
+      "sha256": "27BF28784F26CF1CF27E8F3E0BC6FD9D390551E599EE50675867A9D05B821DFA"
+    },
+    "DSD256/12288000/R3Stats.txt": {
+      "bytes": 196,
+      "sha256": "A90AF7B261CE7129D8501CC5B898072C8DB6EA580539967C63D202FECB534EC2"
+    },
+    "DSD256/12288000/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD256/12288000/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD256/12288000/Resources.csv": {
+      "bytes": 5004,
+      "sha256": "D42EFF48DBD67A7190FFC0B6834AA3E7D6B4AF5C6D3A7A319D3CB6393312D60A"
+    },
+    "DSD256/12288000/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD256/12288000/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "0A33C9EA9C2E313D755235360EC6FFB8B4056575DD5A9BC32340585BE24FB8DF"
+    },
+    "DSD256/console.txt": {
+      "bytes": 486,
+      "sha256": "7E99A449FF5B417967A274F951B20D216CDB062BB30801DE57FF4C3931CCF4A6"
+    },
+    "DSD32/1411200/ConsumerMeta.txt": {
+      "bytes": 394,
+      "sha256": "9010DE555FBE94AD7EC6903F54B79DC621BBBC25A26B0CB4274FB3E406EBC8D2"
+    },
+    "DSD32/1411200/HostMeta.txt": {
+      "bytes": 1513,
+      "sha256": "FE28D95E2FDCAD17DA056FC75EB64564BDAFB1105C2116EEE9BBBA0CAA48DB80"
+    },
+    "DSD32/1411200/P0.csv": {
+      "bytes": 2907347,
+      "sha256": "A3F5A7B2B2437C78B4CA41E046FCC1DA37845F2600C3A0952E9F06F0AEB96B14"
+    },
+    "DSD32/1411200/P1.csv": {
+      "bytes": 3273674,
+      "sha256": "D532540680D66977639D70A8233E700225ABF3E90391F573A1E284E575A736AA"
+    },
+    "DSD32/1411200/P1.dsd": {
+      "bytes": 12348700,
+      "sha256": "9C76BDE295810BE758C8A219447070DAFFBEC600020DF397838DF493EAF02A59"
+    },
+    "DSD32/1411200/P2.csv": {
+      "bytes": 2854491,
+      "sha256": "21531ECC1C3A41353FBEB77C93EFFE96ABA272AA62A8BE3B411F179BA777E449"
+    },
+    "DSD32/1411200/P2.dsd": {
+      "bytes": 12345868,
+      "sha256": "4B4B8276E6575541AE9BAF899FFEA1EE0EE1F9E1F1B30894C79F13130BA3C1C2"
+    },
+    "DSD32/1411200/P2_spans.csv": {
+      "bytes": 1913513,
+      "sha256": "D28259BB3A607F62A2D148106CADC9A5F0F573AD811FEDC710ADDE21117B74A5"
+    },
+    "DSD32/1411200/R3Stats.txt": {
+      "bytes": 191,
+      "sha256": "9DE4C70FACA1812473F1CD6DE41B3E58B144519C37A345AF9B86D46FF208D0CB"
+    },
+    "DSD32/1411200/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD32/1411200/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD32/1411200/Resources.csv": {
+      "bytes": 4715,
+      "sha256": "11CB864EDA7BE7E259829FFE870100426679EBD8159ACA3061CC98A3FC14D42A"
+    },
+    "DSD32/1411200/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD32/1411200/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "CC5985E95C2B30F44890A36C3FF80A5AD96E5F096F1C46ECB3D6BD9149B127A2"
+    },
+    "DSD32/1536000/ConsumerMeta.txt": {
+      "bytes": 395,
+      "sha256": "A932D8B0ED45A2677705AAF04D952A6A27CC8D0CA1D3D61517BF109D759D6022"
+    },
+    "DSD32/1536000/HostMeta.txt": {
+      "bytes": 1525,
+      "sha256": "93A8C869502504CB24AFF046F1E1B6C8042820BBF63E1A946260E2720D0934E4"
+    },
+    "DSD32/1536000/P0.csv": {
+      "bytes": 2918516,
+      "sha256": "C22D102484591CE80A420E20E9564F88BDDEAD58A70B9E799C01FB9D47CDADC4"
+    },
+    "DSD32/1536000/P1.csv": {
+      "bytes": 3338632,
+      "sha256": "02ACB9C045D4B8F49711621E0A4386493537ECA9BE9166265AF6101D90845C63"
+    },
+    "DSD32/1536000/P1.dsd": {
+      "bytes": 13442048,
+      "sha256": "11DC827FDAE4963342A6E5DD545E92BC0DE4E1B2A6959067B5DA063D3412CAB8"
+    },
+    "DSD32/1536000/P2.csv": {
+      "bytes": 2917921,
+      "sha256": "6B7AC17BF546EB2A17D0ABB34E9BFD5303FA35B662083D8CE09C3C96C3514825"
+    },
+    "DSD32/1536000/P2.dsd": {
+      "bytes": 13438720,
+      "sha256": "7D31764DCB125D3E0C3A739BA7FCCA1C66C6B02ECE42E3B6EBC8D526146D32D0"
+    },
+    "DSD32/1536000/P2_spans.csv": {
+      "bytes": 2025243,
+      "sha256": "877715D1D8F4A1E95120D9537A124C38EEA81602DD598AD1B59AE2CB6785C212"
+    },
+    "DSD32/1536000/R3Stats.txt": {
+      "bytes": 191,
+      "sha256": "6A3CFA9473CAA34207A89401A2D0E8FB1B964F2A147D882F0AB0DA7F1C8C6A7F"
+    },
+    "DSD32/1536000/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD32/1536000/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD32/1536000/Resources.csv": {
+      "bytes": 4790,
+      "sha256": "81439E04A95EAF882D0B4CB1BBD0C069D1603D0EFE65446397A7C8C6D42C308C"
+    },
+    "DSD32/1536000/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD32/1536000/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "AB73C5B2CB4E99890CA7E753C362466C1AA685E60827A29A8EEB29E5C4B9F743"
+    },
+    "DSD32/console.txt": {
+      "bytes": 473,
+      "sha256": "F3F3169009F22FC57C0E6B1D659C83446BB8BB784D99CD0ACA86C50F85F61ADF"
+    },
+    "DSD512/22579200/ConsumerMeta.txt": {
+      "bytes": 400,
+      "sha256": "BDC9FB49AB921062C4E272C94C0906051B692C4D95692168AFC019C5FA1E344D"
+    },
+    "DSD512/22579200/HostMeta.txt": {
+      "bytes": 1542,
+      "sha256": "4EAF889699282E94B47F7C9659B450212230B7428A1A59CC9B49B73CC4F65095"
+    },
+    "DSD512/22579200/P0.csv": {
+      "bytes": 2973751,
+      "sha256": "C26214CEA619FCDCA5023A39CD65BE9A95C0D9AB680630624EF96429A5EDED9A"
+    },
+    "DSD512/22579200/P1.csv": {
+      "bytes": 3446259,
+      "sha256": "EF4D17F79BC0C9AB30AA9701C787379641475B342B992A6ACD2F7C6ADE3ECE4C"
+    },
+    "DSD512/22579200/P1.dsd": {
+      "bytes": 197591180,
+      "sha256": "2951469BF131489CD0995C2B1631E9AB31EA811FE357484954F197550A68F877"
+    },
+    "DSD512/22579200/P2.csv": {
+      "bytes": 3074164,
+      "sha256": "67E48091641ACC9E9AC300CF1419A7EBB03B41FFD42C042FD0A982BEAA4E50EA"
+    },
+    "DSD512/22579200/P2.dsd": {
+      "bytes": 197263712,
+      "sha256": "783B4744667B3BDDCDD7ACFECFFB721828FDC00F96FA8F2B82EEFC0A968475C7"
+    },
+    "DSD512/22579200/P2_spans.csv": {
+      "bytes": 2127110,
+      "sha256": "05C4916B6B8DAAD49C9B63D9F995DCA8B22D126ED24C0CE7535D40666FC2FF6F"
+    },
+    "DSD512/22579200/R3Stats.txt": {
+      "bytes": 193,
+      "sha256": "65B830035A086E2FF7DE05BEAE714C134996F5ED1D4745223F4D8AD96E1D109C"
+    },
+    "DSD512/22579200/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD512/22579200/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD512/22579200/Resources.csv": {
+      "bytes": 4943,
+      "sha256": "7E2C7F8F9B13AB079FC21879225BADECE73C1D3820F1E8606F6873C0F8AF380F"
+    },
+    "DSD512/22579200/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD512/22579200/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "651587E7A4927499CB838A3EE7B330F01F7FC9F3A9A0867532AC7F426F489C73"
+    },
+    "DSD512/24576000/ConsumerMeta.txt": {
+      "bytes": 400,
+      "sha256": "8FFB978DDEB2D23A625D77107DB227DE4E7DB02579A3F2F04DABF5BC93910388"
+    },
+    "DSD512/24576000/HostMeta.txt": {
+      "bytes": 1541,
+      "sha256": "5A3AA7145E142B998B8A713D131B22DCB4E62D9CBDF708BA270E2EB878DFFE67"
+    },
+    "DSD512/24576000/P0.csv": {
+      "bytes": 2975317,
+      "sha256": "A61FE52630604867AF303B64BA100FB2CC7B7E2C0D932041AF64DFEC3B2F18FB"
+    },
+    "DSD512/24576000/P1.csv": {
+      "bytes": 3447978,
+      "sha256": "84DF661313A05BD42DF199A2F3AC09E62C94C820821B0B6C8BCF1F7E344B89F8"
+    },
+    "DSD512/24576000/P1.dsd": {
+      "bytes": 215089152,
+      "sha256": "70479DEF269E8223B6B0EC7DD965A75F68FF42C4EDA18545360E85B8B582AEED"
+    },
+    "DSD512/24576000/P2.csv": {
+      "bytes": 3076731,
+      "sha256": "EE1D2E62137DD832F36F9322D5EDC9628CB09D995D6636D17F7B7CCED671F4D6"
+    },
+    "DSD512/24576000/P2.dsd": {
+      "bytes": 214806528,
+      "sha256": "1210C55EFE8714C9B618C83FD35B28F659E2A877577FD124D16BB2E8C8410617"
+    },
+    "DSD512/24576000/P2_spans.csv": {
+      "bytes": 2128437,
+      "sha256": "F8C4C7DA4864CF460926A7DD4392818705E099CA09CBFEDC043D589D06DDC809"
+    },
+    "DSD512/24576000/R3Stats.txt": {
+      "bytes": 191,
+      "sha256": "DF7340631DF8DC567C823E4D064291948BE316AAAA7F1C6974BB88C17DD18FB7"
+    },
+    "DSD512/24576000/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD512/24576000/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD512/24576000/Resources.csv": {
+      "bytes": 4983,
+      "sha256": "AB2F534F002EDAAE9BB84AAC66328BDC1D95141DCC3154066278572AFFEE3E95"
+    },
+    "DSD512/24576000/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD512/24576000/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "CCAEED58877777E3D5506F6BEE902989182CDD05B6A941598F8C50980969958A"
+    },
+    "DSD512/console.txt": {
+      "bytes": 490,
+      "sha256": "6BF98F5C838F2E1B1356C7736F087566A6EFBCDE79F85ADE39930B7770B73080"
+    },
+    "DSD64/2822400/ConsumerMeta.txt": {
+      "bytes": 394,
+      "sha256": "F1882574E962EBA7C804D1A93A7C470996A08FF35D76656408E27E50649431BE"
+    },
+    "DSD64/2822400/HostMeta.txt": {
+      "bytes": 1525,
+      "sha256": "E793E41B1FF78C73DF101DAE1B1D43E9FB8703EBC41EF280ED994BF87501BBE7"
+    },
+    "DSD64/2822400/P0.csv": {
+      "bytes": 2925975,
+      "sha256": "F4349DEDEFB059029F7C476DD9DB63B89FA07E206AA64CBE5C4A453193F5E68C"
+    },
+    "DSD64/2822400/P1.csv": {
+      "bytes": 3346451,
+      "sha256": "BDDAA19F82A64FF674A0D4FFD5D04A57B5A2D1A65C2A171C74FAA1B9CA29A696"
+    },
+    "DSD64/2822400/P1.dsd": {
+      "bytes": 24699910,
+      "sha256": "E153868E680FCCC42B1CBA5DA871A855DBA9E84B27022AD33BB991B497B7F96C"
+    },
+    "DSD64/2822400/P2.csv": {
+      "bytes": 2925026,
+      "sha256": "F4417E2E0F97D80A34EC72FA035C351C7ADDFC4EBF976602BA3532011B4865AC"
+    },
+    "DSD64/2822400/P2.dsd": {
+      "bytes": 24690510,
+      "sha256": "C1C03A6BD68220F65E56BC00A200E8FA6239127DEE4A539A3BFFDB2D0A63D27A"
+    },
+    "DSD64/2822400/P2_spans.csv": {
+      "bytes": 2026767,
+      "sha256": "9894AEBFF105ED1E4897D9A76931A00D5E7A1EE3AFD815C8A7142316EA1AC70F"
+    },
+    "DSD64/2822400/R3Stats.txt": {
+      "bytes": 190,
+      "sha256": "92CA011692875D36443A14B6F66B21C24E2F26C3BFC0D995D313304DF0E66490"
+    },
+    "DSD64/2822400/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD64/2822400/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD64/2822400/Resources.csv": {
+      "bytes": 4731,
+      "sha256": "EEE02C5C4BEB337EA60041D8501FBFACF115EF606298BE4C71E348A1F1E4D86A"
+    },
+    "DSD64/2822400/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD64/2822400/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "D49BD96BC8F380A417C5D9C2D504915780DD85A7B85FC1A9E9FC80D1661FACAE"
+    },
+    "DSD64/3072000/ConsumerMeta.txt": {
+      "bytes": 395,
+      "sha256": "72BA966A13F5271BBA13E0CC7509801752A5A006B36CA16DEC6A486939517120"
+    },
+    "DSD64/3072000/HostMeta.txt": {
+      "bytes": 1524,
+      "sha256": "13354F56D703D6FE7079DEB68989AC0E45D59154EB572FA9DC9FB9861872245F"
+    },
+    "DSD64/3072000/P0.csv": {
+      "bytes": 2918841,
+      "sha256": "1C522B366E005677C0801C0B2E63A8503D3F19DF2ABE33906B5B8549A24EFF94"
+    },
+    "DSD64/3072000/P1.csv": {
+      "bytes": 3337726,
+      "sha256": "E851141CA6DD5C7280FC848F26F6A1BC89CA2D8AF6C7F1A6D3531F6987E2BB5F"
+    },
+    "DSD64/3072000/P1.dsd": {
+      "bytes": 26805248,
+      "sha256": "8FB2CA643250187AF59643A6C9D3A8F4C27FCEA8CD457EB9E369142366752515"
+    },
+    "DSD64/3072000/P2.csv": {
+      "bytes": 2918142,
+      "sha256": "C3584349A86B68F32A9BBF1406BA6CE19083525684B3DA0F1857E119EDC6BD69"
+    },
+    "DSD64/3072000/P2.dsd": {
+      "bytes": 26797568,
+      "sha256": "8D4CB51842DB096A8CA9EB9355BA1ACAB48530FA55EBD3204009C9EBED272DFD"
+    },
+    "DSD64/3072000/P2_spans.csv": {
+      "bytes": 2019171,
+      "sha256": "41A4F68C772182BB80FE14CF89C5CD1C109D041A5F2131BBA82D6F86D7ACBB5A"
+    },
+    "DSD64/3072000/R3Stats.txt": {
+      "bytes": 198,
+      "sha256": "04039FBE140C36B28825AA220DFDCB2D53ED2505FBA43B1BA13AC9C8F3F0B8AE"
+    },
+    "DSD64/3072000/RecoveryStats.txt": {
+      "bytes": 288,
+      "sha256": "C466684DFB10C69DD312021BF93790A13A3BE300B35C58024E911FFE0E7EB134"
+    },
+    "DSD64/3072000/RepaymentStats.txt": {
+      "bytes": 140,
+      "sha256": "F76F7FD1DC925BAB9D88C7CC0DE8AF22C244FB6E629493B158B452DA93E43EAB"
+    },
+    "DSD64/3072000/Resources.csv": {
+      "bytes": 4771,
+      "sha256": "60B0E1A919DCB1A26B9D7005CF1AE2A6BAB2374656935DA63CAA14563E6BF2F2"
+    },
+    "DSD64/3072000/StabilityStats.txt": {
+      "bytes": 494,
+      "sha256": "CC81B88A6B55311919AE786706E2440CEF47169DD146F8CF9A8073F29B0C5EDE"
+    },
+    "DSD64/3072000/WakeStats.txt": {
+      "bytes": 299,
+      "sha256": "60F65AA0FA2BD329DCA051EB47C20F377AEF5F86E2F2229C9334D2557A635354"
+    },
+    "DSD64/console.txt": {
+      "bytes": 477,
+      "sha256": "D2CC6B4A4AE21888FC768609B406CB2C01DE4D8BD70ED39592298C80205B221D"
+    },
+    "Registration-After.json": {
+      "bytes": 4,
+      "sha256": "A5338D955B09046EC0B16F3A9625B7955C763AAE07DC722E474E6078745F932F"
+    },
+    "Registration-Before.json": {
+      "bytes": 4,
+      "sha256": "A5338D955B09046EC0B16F3A9625B7955C763AAE07DC722E474E6078745F932F"
+    },
+    "Status.txt": {
+      "bytes": 140,
+      "sha256": "129C91BFF171B481D57B95E24D389CFF1D16AD5D9F4367AF96D920BE85EEFB73"
+    }
+  },
+  "registration_readback": {
+    "RegisteredDllSHA256": "1C52C97A225244D47B2CF9AAB5F8CDA3C8848A2816AEF2D26FC2DA5F3DF6C634",
+    "PathMatchesBefore": true,
+    "RawBeforeSHA256": "3C95E7D297D975116EE7A6528D119BD69958F8B197E3E1BD10D0D0EF3878DC87",
+    "RawAfterSHA256": "A1D0C0CA4B27CECD65A427A2CA102E911112707AAEBA3039E3A7E0E8FB8B6689"
+  },
+  "step03_reused_evidence": "fa928599004f75656d0e1b0137ece53937a176ed"
+}
